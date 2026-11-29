@@ -284,8 +284,8 @@ def screen_setup():
     for name, amount in rows:
         body.append(rect(16, y, 358, 52, 12, WHITE))
         body.append(txt(W - 32, y + 32, name, 14, INK, 500))
-        body.append(rect(W - 170, y + 12, 88, 28, 10, BG))
-        body.append(txt(W - 170 + 76, y + 31, amount, 13, NAVY, 700, "start"))
+        body.append(rect(24, y + 12, 96, 28, 10, BG))
+        body.append(txt(110, y + 31, amount, 13, NAVY, 700))
         y += 60
 
     body.append(rect(16, 700, 358, 52, 16, BLUE))
