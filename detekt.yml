@@ -1,0 +1,37 @@
+config:
+  rules:
+    Complexity:
+      MethodLength:
+        threshold: 60
+      ClassLength:
+        threshold: 500
+    Comments:
+      CommentOverPrivateFunction:
+        active: false
+    EmptyRuleSets:
+        active: false
+    Excludes:
+        active: false
+    ExplicitCollectionElementAccessMethod:
+        active: false
+    MagicNumber:
+        active: false
+    Naming:
+      MaximumLineLength:
+        active: false
+    PotentialBugg:
+      UnnecessaryLetUsage:
+        active: false
+    Style:
+      ForbiddenComment:
+        active: false
+      EqualsNullCall:
+        active: false
+      UnnecessaryAbstractClass:
+        active: false
+  rulesPath: {}
+  exclude:
+    - "app/build/**"
+    - ".gradle/**"
+    - "detekt-reports/**"
+    - "*.jar"

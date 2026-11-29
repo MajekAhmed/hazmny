@@ -1,0 +1,61 @@
+name: CI — بناء واختبار حزمنى
+
+on:
+  push:
+    branches: [ main, div ]
+  pull_request:
+    branches: [ main, div ]
+
+env:
+  JAVA_VERSION: 17
+  ANDROID_API_LEVEL: 34
+  ANDROID_BUILD_TOOLS_VERSION: 34.0.0
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: نسخ الكود من المستودع
+        uses: actions/checkout@v4
+
+      - name: تثبيت Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: تثبيت Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: منح صلاحية تنفيذ لملف gradlew
+        run: chmod +x gradlew
+
+      - name: فحص تنسيق الكود (Spotless + ktlint)
+        run: ./gradlew spotlessCheck --no-daemon
+
+      - name: فحص جودة الكود (Detekt)
+        run: ./gradlew detekt --no-daemon
+
+      - name: تشغيل اختبارات الوحدة
+        run: ./gradlew test --no-daemon
+
+      - name: إنشاء تقرير تغطية الكود (Jacoco)
+        run: ./gradlew jacocoTestReport --no-daemon
+
+      - name: رفع تقرير التغطية
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: app/build/reports/jacoco/test/html/
+
+      - name: بناء APK للتصحيح (Debug)
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: رفع ملف APK كمرفق
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: hazmny-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

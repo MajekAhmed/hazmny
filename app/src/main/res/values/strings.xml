@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">حزمنى</string>
+    <string name="dashboard">الرئيسية</string>
+    <string name="envelopes">الظروف</string>
+    <string name="online">الأون لاين</string>
+    <string name="history">التاريخ</string>
+    <string name="settings">الإعدادات</string>
+    <string name="add_expense">إضافة مصروف</string>
+    <string name="add_month">إضافة شهر</string>
+    <string name="salary">الراتب</string>
+    <string name="salary_day">يوم القبض</string>
+    <string name="remaining_balance">المتبقي</string>
+    <string name="cash">الكاش</string>
+    <string name="online_obligations">الالتزامات أون لاين</string>
+    <string name="envelope_balance">رصيد الظرف</string>
+    <string name="allocated_amount">المبلغ المخصص</string>
+    <string name="spent_amount">المبلغ المنصرف</string>
+    <string name="description">الوصف</string>
+    <string name="amount">المبلغ</string>
+    <string name="date">التاريخ</string>
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="delete">حذف</string>
+    <string name="edit">تعديل</string>
+    <string name="no_data">لا توجد بيانات</string>
+    <string name="add_first">أضف أول بند</string>
+    <string name="error_occurred">حدث خطأ</string>
+    <string name="success">تم بنجاح</string>
+    <string name="month_setup">إعداد الشهر</string>
+    <string name="copy_from_previous">نسخ من الشهر السابق</string>
+    <string name="envelope_detail">تفاصيل الظرف</string>
+    <string name="extra_expense">مصروف إضافي</string>
+    <string name="installments">الأقساط</string>
+    <string name="language">اللغة</string>
+    <string name="arabic">العربية</string>
+    <string name="english">الإنجليزية</string>
+</resources>
