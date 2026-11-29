@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">حزمنى</string>
     <string name="dashboard">الرئيسية</string>
-    <string name="envelopes">الظروف</string>
+    <string name="envelopes">الأظرف</string>
     <string name="online">الأون لاين</string>
     <string name="history">التاريخ</string>
     <string name="settings">الإعدادات</string>
