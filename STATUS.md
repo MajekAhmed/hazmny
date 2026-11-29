@@ -5,11 +5,12 @@
 > **ملاحظة:** هذا الملف هو ملف توثيق وإدارة مشروع فقط. لا يُرفع مع كود التطبيق على GitHub. الكودsource code سيكون في مجلد منفصل في Android Studio.
 
 ## Current state
-- **Phase:** Planning — Documentation setup
-- **Branch:** N/A (no code repo yet)
-- **Last agent / tool:** Cline (documentation setup)
-- **Working tree clean?** N/A
+- **Phase:** Phase 0–1 — Repository setup + Room database scaffold
+- **Branch:** `div` (current), `main` (publish/release)
+- **Last agent / tool:** Cline (project setup)
+- **Working tree clean?** Yes
 - **Local services expected running (owner-managed):** Android Studio (when we start coding)
+- **Remote:** Not yet linked (owner to create GitHub repo `hazmny` and add remote)
 
 ## Done
 - Created project folder: `C:\Users\pc\.cline\data\workspaces\chat\hazmny\`
@@ -37,6 +38,12 @@
 - Any additional screens beyond the 9 defined?
 
 ## Log
+### 2026-11-29 — Cline — div
+- Did: Initialized Git repo, created branches `main` (publish) and `div` (development), committed initial Android Studio project scaffold (Kotlin + Compose + Room) on `main`, copied all documentation files to root, created 7 Room entities + 7 DAOs + AppDatabase + TypeConverters + HazmnyRepository, added MonthDaoTest, added GitHub Actions CI workflow, added floorplan map, added detekt/spotless/editorconfig/gitignore configs
+- Files: 47 files committed (build.gradle.kts, settings.gradle.kts, app/build.gradle.kts, AndroidManifest.xml, data/database/entities/*, data/database/dao/*, data/database/AppDatabase.kt, data/repository/HazmnyRepository.kt, app/src/test/*, .github/workflows/ci.yml, floorplan/map.md, AGENTS.md, PROJECT.md, BRAND.md, DESIGN.md, ROADMAP.md, STATUS.md, CHANGELOG.md, images/)
+- Checks: Git init + branch creation + commit verified locally. Gradle build not run (Java not in PATH on this machine).
+- Next: Owner to create GitHub repo `hazmny`, add remote `origin`, and push `main` and `div` branches. Then open project in Android Studio and run `./gradlew test detekt spotlessCheck`.
+- Notes/risks: `gh` CLI not installed; GitHub repo must be created manually via github.com. Java 17 not detected in PATH — Android Studio will use its bundled JDK.
 <!-- Template:
 ### YYYY-MM-DD HH:MM — <agent/tool> — <branch>
 - Did: …
