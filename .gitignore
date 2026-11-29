@@ -71,3 +71,12 @@ jacoco/
 # Floorplan generated artifacts (keep the hand-written map only)
 floorplan/*.json
 floorplan/*.png
+
+# ملفات التوثيق المحلية فقط - لا تُرفع إلى GitHub أبداً
+AGENTS.md
+PROJECT.md
+BRAND.md
+DESIGN.md
+ROADMAP.md
+STATUS.md
+CHANGELOG.md
