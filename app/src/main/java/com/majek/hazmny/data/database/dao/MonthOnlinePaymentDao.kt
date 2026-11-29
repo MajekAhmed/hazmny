@@ -42,6 +42,16 @@ interface MonthOnlinePaymentDao {
     @Query("UPDATE MonthOnlinePayment SET isPaid = 1, paidDate = :paidDate, updatedAt = :updatedAt WHERE id = :id")
     suspend fun markPaid(id: Long, paidDate: LocalDate, updatedAt: LocalDate)
 
+    /** Sum of what was actually paid online in a month (dashboard total). */
+    @Query("SELECT COALESCE(SUM(amountPaid), 0) FROM MonthOnlinePayment WHERE monthId = :monthId AND isPaid = 1")
+    suspend fun getTotalPaid(monthId: Long): Long
+
+    @Query("SELECT COUNT(*) FROM MonthOnlinePayment WHERE monthId = :monthId AND isPaid = 1")
+    suspend fun countPaid(monthId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM MonthOnlinePayment WHERE monthId = :monthId")
+    suspend fun countByMonth(monthId: Long): Int
+
     data class MonthOnlinePaymentWithObligation(
         val id: Long,
         val monthId: Long,

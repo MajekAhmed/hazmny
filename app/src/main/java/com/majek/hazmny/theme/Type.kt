@@ -5,10 +5,21 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Typography tokens from BRAND.md / PROJECT.md §9.
+ * Material 3 names are used so every component picks the right scale;
+ * [HazmnyAmountStyle] is the extra token for large money figures.
+ */
 val HazmnyTypography = Typography(
-    h1 = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
-    h2 = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium),
-    body1 = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
-    caption = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal),
-    amount = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Medium)
+    headlineLarge = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Medium),
+    headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
+    titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium),
+    bodyMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
+    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)
+)
+
+/** Money amounts (24sp / Medium) — see PROJECT.md §9 "Amount". */
+val HazmnyAmountStyle = TextStyle(
+    fontSize = 24.sp,
+    fontWeight = FontWeight.Medium
 )

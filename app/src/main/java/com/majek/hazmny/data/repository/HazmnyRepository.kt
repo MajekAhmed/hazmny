@@ -1,7 +1,5 @@
 package com.majek.hazmny.data.repository
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.asLiveData
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
@@ -14,15 +12,13 @@ import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
 import com.majek.hazmny.data.database.entities.ExtraExpense
 import com.majek.hazmny.data.database.entities.Month
-import com.majek.hazmny.data.database.entities.MonthEnvelope
-import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import com.majek.hazmny.data.database.entities.OnlineObligation
-import com.majek.hazmny.data.database.entities.TypeConverters
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 /**
- * طبقة مصدر الحقيقة الواحدة (Single Source of Truth).
- * كل المنطق التجاري يعيش هنا، وليس في شاشات Compose.
+ * Single source of truth for business logic (AGENTS.md §4).
+ * Composables never talk to a DAO directly.
  */
 class HazmnyRepository(private val appDatabase: AppDatabase) {
 
@@ -34,37 +30,29 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     private val envelopeEntryDao: EnvelopeEntryDao = appDatabase.envelopeEntryDao()
     private val extraExpenseDao: ExtraExpenseDao = appDatabase.extraExpenseDao()
 
-    // ==================== Month ====================
+    // ==================== Months ====================
 
-    suspend fun insertMonth(month: Month): Long {
-        return monthDao.insert(month)
-    }
+    suspend fun insertMonth(month: Month): Long = monthDao.insert(month)
 
-    suspend fun getMonthById(id: Long): Month? {
-        return monthDao.getById(id)
-    }
+    suspend fun getMonthById(id: Long): Month? = monthDao.getById(id)
 
-    suspend fun getMonthByMonthYear(month: Int, year: Int): Month? {
-        return monthDao.getByMonthYear(month, year)
-    }
+    suspend fun getMonthByMonthYear(month: Int, year: Int): Month? =
+        monthDao.getByMonthYear(month, year)
 
-    suspend fun getLatestMonth(): Month? {
-        return monthDao.getLatestMonth()
-    }
+    suspend fun getLatestMonth(): Month? = monthDao.getLatestMonth()
 
-    suspend fun getAllMonths(): List<Month> {
-        return monthDao.getAll()
-    }
+    suspend fun getAllMonths(): List<Month> = monthDao.getAll()
 
-    suspend fun closeMonth(id: Long) {
-        monthDao.closeMonth(id, LocalDate.now())
-    }
+    suspend fun closeMonth(id: Long) = monthDao.closeMonth(id, LocalDate.now())
 
-    // ==================== Envelope Entries (المصاريف داخل الظرف) ====================
+    fun observeMonths(): Flow<List<Month>> = monthDao.observeAll()
+
+    // ==================== Envelope entries ====================
 
     /**
-     * إضافة مصروف لظروف وخصم المبلغ تلقائياً من رصيد الظرف.
-     * يرجع ID الإدخال الجديد.
+     * Adds an expense to an envelope. The remaining balance is always derived
+     * from the entries (allocated - sum(entries)), so there is no counter to
+     * drift out of sync.
      */
     suspend fun addEnvelopeEntry(
         monthEnvelopeId: Long,
@@ -72,6 +60,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         amount: Long,
         date: LocalDate
     ): Long {
+        require(amount > 0) { "amount must be positive" }
         val entry = EnvelopeEntry(
             monthEnvelopeId = monthEnvelopeId,
             description = description,
@@ -81,78 +70,91 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         return envelopeEntryDao.insert(entry)
     }
 
-    suspend fun getEnvelopeEntries(monthEnvelopeId: Long): List<EnvelopeEntry> {
-        return envelopeEntryDao.getByMonthEnvelope(monthEnvelopeId)
-    }
+    suspend fun getEnvelopeEntries(monthEnvelopeId: Long): List<EnvelopeEntry> =
+        envelopeEntryDao.getByMonthEnvelope(monthEnvelopeId)
 
-    suspend fun getEnvelopeEntryById(id: Long): EnvelopeEntry? {
-        return envelopeEntryDao.getById(id)
-    }
+    suspend fun getEnvelopeEntryById(id: Long): EnvelopeEntry? = envelopeEntryDao.getById(id)
 
     suspend fun softDeleteEnvelopeEntry(id: Long) {
-        envelopeEntryDao.softDelete(id, LocalDate.now(), LocalDate.now())
+        val now = LocalDate.now()
+        envelopeEntryDao.softDelete(id, now, now)
     }
 
-    /**
-     * المبلغ المتبقي في الظرف = المخصص - مجموع المصاريف المسجلة.
-     */
+    /** Remaining money in one envelope for one month. */
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
         val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
         return allocatedAmount - spent
     }
 
-    // ==================== Extra Expenses ====================
+    // ==================== Envelopes (templates) ====================
 
-    suspend fun insertExtraExpense(expense: ExtraExpense): Long {
-        return extraExpenseDao.insert(expense)
+    suspend fun getActiveEnvelopes(): List<Envelope> = envelopeDao.getActive()
+
+    fun observeActiveEnvelopes(): Flow<List<Envelope>> = envelopeDao.observeActive()
+
+    // ==================== Online obligations ====================
+
+    suspend fun getActiveOnlineObligations(): List<OnlineObligation> =
+        onlineObligationDao.getActive()
+
+    fun observeActiveOnlineObligations(): Flow<List<OnlineObligation>> =
+        onlineObligationDao.observeActive()
+
+    suspend fun markOnlinePaymentPaid(paymentId: Long) {
+        val now = LocalDate.now()
+        monthOnlinePaymentDao.markPaid(paymentId, now, now)
     }
 
-    suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> {
-        return extraExpenseDao.getByMonth(monthId)
-    }
+    // ==================== Extra expenses ====================
 
-    suspend fun getTotalExtraExpenses(monthId: Long): Long {
-        return extraExpenseDao.getTotalSpent(monthId)
-    }
+    suspend fun insertExtraExpense(expense: ExtraExpense): Long =
+        extraExpenseDao.insert(expense)
+
+    suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> =
+        extraExpenseDao.getByMonth(monthId)
+
+    suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId)
 
     suspend fun softDeleteExtraExpense(id: Long) {
-        extraExpenseDao.softDelete(id, LocalDate.now(), LocalDate.now())
+        val now = LocalDate.now()
+        extraExpenseDao.softDelete(id, now, now)
     }
 
-    // ==================== LiveData (مراقبة التغييرات) ====================
-
-    fun watchAllMonths(): LiveData<List<Month>> {
-        return monthDao.getAll().asLiveData()
-    }
-
-    fun watchActiveEnvelopes(): LiveData<List<Envelope>> {
-        return envelopeDao.getActive().asLiveData()
-    }
-
-    fun watchActiveOnlineObligations(): LiveData<List<OnlineObligation>> {
-        return onlineObligationDao.getActive().asLiveData()
-    }
+    // ==================== Monthly totals ====================
 
     /**
-     * إجمالي ما صُرف ككاش (مجموع جميع الأظرف في شهر) + المصاريف الإضافية.
+     * Cash spent = everything recorded inside the month's envelopes
+     * plus the extra expenses paid from the remaining salary.
      */
     suspend fun getTotalCashSpent(monthId: Long): Long {
         val envelopes = monthEnvelopeDao.getByMonth(monthId)
         var total = 0L
-        envelopes.forEach { me ->
-            total += envelopeEntryDao.getTotalSpent(me.id)
+        envelopes.forEach { monthEnvelope ->
+            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id)
         }
         total += extraExpenseDao.getTotalSpent(monthId)
         return total
     }
 
+    /** Online money actually paid in a month. */
+    suspend fun getTotalOnlinePaid(monthId: Long): Long =
+        monthOnlinePaymentDao.getTotalPaid(monthId)
+
     /**
-     * المتبقي من الراتب = الراتب - (إجمالي الأون لاين المدفوع + إجمالي الكاش المنصرف).
+     * Remaining = salary - (online paid + cash spent).
+     * See PROJECT.md §3.
      */
     suspend fun getRemainingBalance(month: Month): Long {
         val onlinePaid = getTotalOnlinePaid(month.id)
         val cashSpent = getTotalCashSpent(month.id)
         return month.salaryAmount - onlinePaid - cashSpent
+    }
+
+    /** Paid / total online obligations for the dashboard counter. */
+    suspend fun getOnlinePaidProgress(monthId: Long): Pair<Int, Int> {
+        val paid = monthOnlinePaymentDao.countPaid(monthId)
+        val total = monthOnlinePaymentDao.countByMonth(monthId)
+        return paid to total
     }
 
     companion object {

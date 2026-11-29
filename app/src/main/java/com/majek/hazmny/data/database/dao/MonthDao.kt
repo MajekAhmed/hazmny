@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.majek.hazmny.data.database.entities.Month
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 @Dao
@@ -26,6 +27,10 @@ interface MonthDao {
 
     @Query("SELECT * FROM Month ORDER BY year DESC, month DESC")
     suspend fun getAll(): List<Month>
+
+    /** Reactive list for Compose screens. */
+    @Query("SELECT * FROM Month ORDER BY year DESC, month DESC")
+    fun observeAll(): Flow<List<Month>>
 
     @Query("SELECT * FROM Month WHERE id = :id")
     suspend fun getById(id: Long): Month?

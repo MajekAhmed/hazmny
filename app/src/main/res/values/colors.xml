@@ -16,4 +16,6 @@
     <color name="text_on_green_dark">#0F7A4A</color>
     <color name="text_on_orange_dark">#A06B00</color>
     <color name="text_on_red_dark">#B03030</color>
+    <color name="dark_background">#121212</color>
+    <color name="dark_surface">#1E1E1E</color>
 </resources>

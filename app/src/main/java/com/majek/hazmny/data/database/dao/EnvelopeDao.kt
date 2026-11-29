@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.majek.hazmny.data.database.entities.Envelope
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 @Dao
@@ -26,6 +27,9 @@ interface EnvelopeDao {
 
     @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL AND isActive = 1 ORDER BY sortOrder ASC, name ASC")
     suspend fun getActive(): List<Envelope>
+
+    @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL AND isActive = 1 ORDER BY sortOrder ASC, name ASC")
+    fun observeActive(): Flow<List<Envelope>>
 
     @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL ORDER BY sortOrder ASC, name ASC")
     suspend fun getAll(): List<Envelope>

@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.majek.hazmny.data.database.entities.OnlineObligation
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 @Dao
@@ -26,6 +27,9 @@ interface OnlineObligationDao {
 
     @Query("SELECT * FROM OnlineObligation WHERE deletedAt IS NULL AND isActive = 1 ORDER BY priority DESC, name ASC")
     suspend fun getActive(): List<OnlineObligation>
+
+    @Query("SELECT * FROM OnlineObligation WHERE deletedAt IS NULL AND isActive = 1 ORDER BY priority DESC, name ASC")
+    fun observeActive(): Flow<List<OnlineObligation>>
 
     @Query("SELECT * FROM OnlineObligation WHERE deletedAt IS NULL ORDER BY name ASC")
     suspend fun getAll(): List<OnlineObligation>
