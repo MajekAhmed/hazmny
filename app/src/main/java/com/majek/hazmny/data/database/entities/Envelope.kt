@@ -23,5 +23,5 @@ data class Envelope(
     @ColumnInfo(name = "updated_at")
     val updatedAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "deleted_at")
-    val deletedAt: LocalDate? = null
+    val deletedAt: LocalDate? = null,
 )

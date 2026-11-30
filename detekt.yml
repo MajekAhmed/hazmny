@@ -1,37 +1,35 @@
-config:
-  rules:
-    Complexity:
-      MethodLength:
-        threshold: 60
-      ClassLength:
-        threshold: 500
-    Comments:
-      CommentOverPrivateFunction:
-        active: false
-    EmptyRuleSets:
-        active: false
-    Excludes:
-        active: false
-    ExplicitCollectionElementAccessMethod:
-        active: false
-    MagicNumber:
-        active: false
-    Naming:
-      MaximumLineLength:
-        active: false
-    PotentialBugg:
-      UnnecessaryLetUsage:
-        active: false
-    Style:
-      ForbiddenComment:
-        active: false
-      EqualsNullCall:
-        active: false
-      UnnecessaryAbstractClass:
-        active: false
-  rulesPath: {}
-  exclude:
-    - "app/build/**"
-    - ".gradle/**"
-    - "detekt-reports/**"
-    - "*.jar"
+# Detekt configuration for Hazmny (builds upon Detekt 1.23.5 defaults).
+
+build:
+  maxIssues: 0
+
+complexity:
+  LongMethod:
+    threshold: 60
+    ignoreAnnotated:
+      - Composable
+  LargeClass:
+    threshold: 600
+  TooManyFunctions:
+    thresholdInFiles: 40
+    thresholdInClasses: 45
+    thresholdInInterfaces: 25
+    thresholdInObjects: 20
+    thresholdInEnums: 15
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
+  MatchingDeclarationName:
+    active: false
+
+style:
+  ForbiddenComment:
+    active: false
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+  ReturnCount:
+    max: 4

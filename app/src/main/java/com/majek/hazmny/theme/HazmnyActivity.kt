@@ -23,14 +23,14 @@ class HazmnyActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
+                android.graphics.Color.TRANSPARENT,
+            ),
         )
         setContent {
             HazmnyTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Background
+                    color = Background,
                 ) {
                     HazmnyNavHost()
                 }

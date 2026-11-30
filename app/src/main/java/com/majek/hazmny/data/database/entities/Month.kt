@@ -13,7 +13,7 @@ import java.time.LocalDate
  */
 @Entity(
     tableName = "Month",
-    indices = [Index(value = ["month", "year"], unique = true)]
+    indices = [Index(value = ["month", "year"], unique = true)],
 )
 data class Month(
     @PrimaryKey(autoGenerate = true)
@@ -29,5 +29,5 @@ data class Month(
     @ColumnInfo(name = "created_at")
     val createdAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "updated_at")
-    val updatedAt: LocalDate = LocalDate.now()
+    val updatedAt: LocalDate = LocalDate.now(),
 )

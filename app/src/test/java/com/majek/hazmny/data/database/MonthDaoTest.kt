@@ -1,7 +1,7 @@
 package com.majek.hazmny.data.database
 
-import com.majek.hazmny.data.database.entities.Month
 import com.majek.hazmny.data.database.entities.HazmnyTypeConverters
+import com.majek.hazmny.data.database.entities.Month
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -39,7 +39,7 @@ class MonthDaoTest {
             month = 11,
             year = 2026,
             salaryAmount = 500_000L, // 5000.00 EGP in piastres
-            salaryDay = 25
+            salaryDay = 25,
         )
 
         assertEquals(11, month.month)

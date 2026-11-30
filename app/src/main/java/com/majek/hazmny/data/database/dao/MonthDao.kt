@@ -43,7 +43,7 @@ interface MonthDao {
         WHERE (year * 12 + month) < (:year * 12 + :month)
         ORDER BY year DESC, month DESC
         LIMIT 1
-        """
+        """,
     )
     suspend fun getPreviousMonth(month: Int, year: Int): Month?
 

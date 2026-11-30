@@ -27,7 +27,7 @@ private val HazmnyLightColors = lightColorScheme(
     surfaceVariant = Color(0xFFF0F2F5),
     onSurfaceVariant = Color(0xFF6B7280),
     error = RedAlert,
-    onError = Color.White
+    onError = Color.White,
 )
 
 /** Dark scheme keeps the same brand hues and only swaps surfaces. */
@@ -45,17 +45,17 @@ private val HazmnyDarkColors = darkColorScheme(
     surfaceVariant = Color(0xFF2A2A2A),
     onSurfaceVariant = Color(0xFFB0B0B0),
     error = RedAlert,
-    onError = Color.White
+    onError = Color.White,
 )
 
 @Composable
 fun HazmnyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) HazmnyDarkColors else HazmnyLightColors,
         typography = HazmnyTypography,
-        content = content
+        content = content,
     )
 }

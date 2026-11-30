@@ -60,7 +60,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         month: Int,
         salaryPiastres: Long,
         payday: Int,
-        copyFromPrevious: Boolean = true
+        copyFromPrevious: Boolean = true,
     ): Long {
         require(salaryPiastres > 0) { "salary must be positive" }
         require(payday in 21..28) { "payday must be between 21 and 28" }
@@ -77,8 +77,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                     salaryAmount = salaryPiastres,
                     salaryDay = payday,
                     createdAt = now,
-                    updatedAt = now
-                )
+                    updatedAt = now,
+                ),
             )
 
             val previous = if (copyFromPrevious) monthDao.getPreviousMonth(month, year) else null
@@ -96,9 +96,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                             envelopeId = envelope.id,
                             allocatedAmount = previousAllocations[envelope.id] ?: 0L,
                             createdAt = now,
-                            updatedAt = now
+                            updatedAt = now,
                         )
-                    }
+                    },
                 )
             }
 
@@ -118,9 +118,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                             amountPaid = obligation.amount,
                             isPaid = false,
                             createdAt = now,
-                            updatedAt = now
+                            updatedAt = now,
                         )
-                    }
+                    },
                 )
             }
 
@@ -136,6 +136,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun updateSalary(monthId: Long, salaryPiastres: Long, payday: Int) {
         require(salaryPiastres > 0) { "salary must be positive" }
         require(payday in 21..28) { "payday must be between 21 and 28" }
+        requireEditable(monthId)
         monthDao.updateSalary(monthId, salaryPiastres, payday, LocalDate.now())
     }
 
@@ -159,7 +160,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             remaining = month.salaryAmount - onlineDue - cashAllocated - extraSpent,
             onlinePaidCount = monthOnlinePaymentDao.countPaid(monthId),
             onlineTotalCount = monthOnlinePaymentDao.countByMonth(monthId),
-            isClosed = month.isClosed
+            isClosed = month.isClosed,
         )
     }
 
@@ -170,7 +171,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeId: Long,
         description: String,
         amountPiastres: Long,
-        date: LocalDate = LocalDate.now()
+        date: LocalDate = LocalDate.now(),
     ): Long {
         require(amountPiastres > 0) { "amount must be positive" }
         require(description.isNotBlank()) { "description is required" }
@@ -187,8 +188,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 monthEnvelopeId = monthEnvelopeId,
                 description = description,
                 amount = amountPiastres,
-                date = date
-            )
+                date = date,
+            ),
         )
     }
 
@@ -197,6 +198,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun softDeleteEnvelopeEntry(id: Long) {
         val entry = envelopeEntryDao.getById(id) ?: return
+        val monthEnvelope = monthEnvelopeDao.getById(entry.monthEnvelopeId)
+        if (monthEnvelope != null) {
+            requireEditable(monthEnvelope.monthId)
+        }
         val now = LocalDate.now()
         envelopeEntryDao.softDelete(id, now, now)
     }
@@ -219,6 +224,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun setEnvelopeAllocation(monthEnvelopeId: Long, amountPiastres: Long) {
         require(amountPiastres >= 0) { "allocation cannot be negative" }
+        val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId)
+        if (monthEnvelope != null) {
+            requireEditable(monthEnvelope.monthId)
+        }
         monthEnvelopeDao.updateAllocatedAmount(monthEnvelopeId, amountPiastres, LocalDate.now())
     }
 
@@ -233,6 +242,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthOnlinePaymentDao.getPaymentsWithObligationNames(monthId)
 
     suspend fun markOnlinePaid(paymentId: Long, paid: Boolean = true) {
+        val payment = monthOnlinePaymentDao.getById(paymentId) ?: return
+        requireEditable(payment.monthId)
         val now = LocalDate.now()
         if (paid) {
             monthOnlinePaymentDao.markPaid(paymentId, now, now)
@@ -247,7 +258,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthId: Long,
         description: String,
         amountPiastres: Long,
-        date: LocalDate = LocalDate.now()
+        date: LocalDate = LocalDate.now(),
     ): Long {
         require(amountPiastres > 0) { "amount must be positive" }
         requireEditable(monthId)
@@ -256,8 +267,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 monthId = monthId,
                 description = description,
                 amount = amountPiastres,
-                date = date
-            )
+                date = date,
+            ),
         )
     }
 
@@ -266,13 +277,15 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId)
 
     suspend fun softDeleteExtraExpense(id: Long) {
+        val expense = extraExpenseDao.getById(id) ?: return
+        requireEditable(expense.monthId)
         val now = LocalDate.now()
         extraExpenseDao.softDelete(id, now, now)
     }
 
     // ==================== Totals ====================
 
-    /** Cash spent = everything recorded inside envelopes + extra expenses. */
+    /** Cash spent inside envelopes (extra expenses are tracked separately). */
     suspend fun getTotalCashSpent(monthId: Long): Long {
         var total = 0L
         monthEnvelopeDao.getByMonth(monthId).forEach { monthEnvelope ->
@@ -307,13 +320,13 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
         appDatabase.withTransaction {
             envelopeDao.insertAll(
-                *DemoData.envelopes.map { seed ->
+                DemoData.envelopes.map { seed ->
                     Envelope(
                         name = seed.name,
                         sortOrder = seed.sortOrder,
-                        isActive = seed.isActive
+                        isActive = seed.isActive,
                     )
-                }.toTypedArray()
+                },
             )
 
             val obligationIds = DemoData.obligations.map { seed ->
@@ -324,8 +337,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                         category = seed.category,
                         paymentTool = seed.paymentTool,
                         priority = 1,
-                        isActive = true
-                    )
+                        isActive = true,
+                    ),
                 )
             }
 
@@ -334,7 +347,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 month = DemoData.MONTH,
                 salaryPiastres = DemoData.SALARY_PIASTRES,
                 payday = DemoData.PAYDAY,
-                copyFromPrevious = false
+                copyFromPrevious = false,
             )
 
             // Mark the obligations the sheet shows as paid this month.
@@ -387,5 +400,5 @@ data class MonthSummary(
     val remaining: Long,
     val onlinePaidCount: Int,
     val onlineTotalCount: Int,
-    val isClosed: Boolean
+    val isClosed: Boolean,
 )

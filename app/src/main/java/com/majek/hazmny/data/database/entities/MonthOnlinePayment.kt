@@ -18,20 +18,20 @@ import java.time.LocalDate
             entity = Month::class,
             parentColumns = ["id"],
             childColumns = ["month_id"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
             entity = OnlineObligation::class,
             parentColumns = ["id"],
             childColumns = ["obligation_id"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [
         Index(value = ["month_id"]),
         Index(value = ["obligation_id"]),
-        Index(value = ["month_id", "obligation_id"], unique = true)
-    ]
+        Index(value = ["month_id", "obligation_id"], unique = true),
+    ],
 )
 data class MonthOnlinePayment(
     @PrimaryKey(autoGenerate = true)
@@ -49,5 +49,5 @@ data class MonthOnlinePayment(
     @ColumnInfo(name = "created_at")
     val createdAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "updated_at")
-    val updatedAt: LocalDate = LocalDate.now()
+    val updatedAt: LocalDate = LocalDate.now(),
 )

@@ -18,6 +18,10 @@ interface EnvelopeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(vararg envelopes: Envelope)
 
+    /** List overload: avoids spreading an array when seeding from [com.majek.hazmny.data.demo.DemoData]. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(envelopes: List<Envelope>)
+
     @Update
     suspend fun update(envelope: Envelope)
 

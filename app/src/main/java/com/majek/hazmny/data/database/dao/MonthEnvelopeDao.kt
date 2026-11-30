@@ -38,7 +38,7 @@ interface MonthEnvelopeDao {
         JOIN Envelope e ON me.envelope_id = e.id
         WHERE me.month_id = :monthId
         ORDER BY e.sort_order ASC, e.name ASC
-        """
+        """,
     )
     suspend fun getMonthEnvelopesWithNames(monthId: Long): List<MonthEnvelopeWithEnvelope>
 
@@ -56,6 +56,6 @@ interface MonthEnvelopeDao {
         @ColumnInfo(name = "created_at") val createdAt: LocalDate,
         @ColumnInfo(name = "updated_at") val updatedAt: LocalDate,
         @ColumnInfo(name = "envelope_name") val envelopeName: String,
-        @ColumnInfo(name = "envelope_sort_order") val envelopeSortOrder: Int
+        @ColumnInfo(name = "envelope_sort_order") val envelopeSortOrder: Int,
     )
 }

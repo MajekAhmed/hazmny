@@ -22,7 +22,7 @@ interface EnvelopeEntryDao {
         SELECT * FROM EnvelopeEntry
         WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
         ORDER BY date DESC, created_at DESC
-        """
+        """,
     )
     suspend fun getByMonthEnvelope(monthEnvelopeId: Long): List<EnvelopeEntry>
 
@@ -33,7 +33,7 @@ interface EnvelopeEntryDao {
         """
         SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
         WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
-        """
+        """,
     )
     suspend fun getTotalSpent(monthEnvelopeId: Long): Long
 

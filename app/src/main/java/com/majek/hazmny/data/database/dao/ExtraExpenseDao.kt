@@ -22,7 +22,7 @@ interface ExtraExpenseDao {
         SELECT * FROM ExtraExpense
         WHERE month_id = :monthId AND deleted_at IS NULL
         ORDER BY date DESC, created_at DESC
-        """
+        """,
     )
     suspend fun getByMonth(monthId: Long): List<ExtraExpense>
 
@@ -33,7 +33,7 @@ interface ExtraExpenseDao {
         """
         SELECT COALESCE(SUM(amount), 0) FROM ExtraExpense
         WHERE month_id = :monthId AND deleted_at IS NULL
-        """
+        """,
     )
     suspend fun getTotalSpent(monthId: Long): Long
 

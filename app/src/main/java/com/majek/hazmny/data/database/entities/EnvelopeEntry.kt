@@ -18,13 +18,13 @@ import java.time.LocalDate
             entity = MonthEnvelope::class,
             parentColumns = ["id"],
             childColumns = ["month_envelope_id"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [
         Index(value = ["month_envelope_id"]),
-        Index(value = ["date"])
-    ]
+        Index(value = ["date"]),
+    ],
 )
 data class EnvelopeEntry(
     @PrimaryKey(autoGenerate = true)
@@ -39,5 +39,5 @@ data class EnvelopeEntry(
     @ColumnInfo(name = "updated_at")
     val updatedAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "deleted_at")
-    val deletedAt: LocalDate? = null
+    val deletedAt: LocalDate? = null,
 )

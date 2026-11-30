@@ -34,10 +34,10 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
         Envelope::class,
         MonthEnvelope::class,
         EnvelopeEntry::class,
-        ExtraExpense::class
+        ExtraExpense::class,
     ],
     version = 1,
-    exportSchema = true
+    exportSchema = true,
 )
 @TypeConverters(HazmnyTypeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -67,7 +67,7 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    DATABASE_NAME
+                    DATABASE_NAME,
                 ).build().also { INSTANCE = it }
             }
         }

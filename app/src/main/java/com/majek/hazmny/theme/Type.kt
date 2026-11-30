@@ -15,11 +15,11 @@ val HazmnyTypography = Typography(
     headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium),
     titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium),
     bodyMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
-    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)
+    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal),
 )
 
 /** Money amounts (24sp / Medium) — see PROJECT.md §9 "Amount". */
 val HazmnyAmountStyle = TextStyle(
     fontSize = 24.sp,
-    fontWeight = FontWeight.Medium
+    fontWeight = FontWeight.Medium,
 )

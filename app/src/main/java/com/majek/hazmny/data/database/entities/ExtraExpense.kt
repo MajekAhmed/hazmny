@@ -17,13 +17,13 @@ import java.time.LocalDate
             entity = Month::class,
             parentColumns = ["id"],
             childColumns = ["month_id"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [
         Index(value = ["month_id"]),
-        Index(value = ["date"])
-    ]
+        Index(value = ["date"]),
+    ],
 )
 data class ExtraExpense(
     @PrimaryKey(autoGenerate = true)
@@ -38,5 +38,5 @@ data class ExtraExpense(
     @ColumnInfo(name = "updated_at")
     val updatedAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "deleted_at")
-    val deletedAt: LocalDate? = null
+    val deletedAt: LocalDate? = null,
 )

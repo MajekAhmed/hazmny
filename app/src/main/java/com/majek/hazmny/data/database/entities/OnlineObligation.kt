@@ -2,7 +2,6 @@ package com.majek.hazmny.data.database.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.LocalDate
@@ -15,8 +14,8 @@ import java.time.LocalDate
     tableName = "OnlineObligation",
     indices = [
         Index(value = ["is_active"]),
-        Index(value = ["deleted_at"])
-    ]
+        Index(value = ["deleted_at"]),
+    ],
 )
 data class OnlineObligation(
     @PrimaryKey(autoGenerate = true)
@@ -38,5 +37,5 @@ data class OnlineObligation(
     @ColumnInfo(name = "updated_at")
     val updatedAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "deleted_at")
-    val deletedAt: LocalDate? = null
+    val deletedAt: LocalDate? = null,
 )

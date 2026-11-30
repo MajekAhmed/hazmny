@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.spotless)
 }
 
 android {
@@ -26,7 +28,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }
@@ -123,4 +125,29 @@ dependencies {
 // Arabic resource/comment text must never depend on the machine's default charset.
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
+}
+
+detekt {
+    toolVersion = libs.versions.detekt.get()
+    config.setFrom(rootProject.file("detekt.yml"))
+    buildUponDefaultConfig = true
+    parallel = true
+    ignoreFailures = false
+}
+
+spotless {
+    kotlin {
+        target("src/**/*.kt")
+        targetExclude("${layout.buildDirectory}/**/*.kt")
+        // ktlint already allows PascalCase for functions annotated with @Composable.
+        ktlint("0.50.0")
+    }
+    kotlinGradle {
+        target("*.gradle.kts")
+        ktlint("0.50.0")
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("spotlessCheck", "detekt")
 }

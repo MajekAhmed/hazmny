@@ -20,7 +20,7 @@ object DemoData {
         val name: String,
         val allocation: Long,
         val isActive: Boolean,
-        val sortOrder: Int
+        val sortOrder: Int,
     )
 
     data class ObligationSeed(
@@ -28,7 +28,7 @@ object DemoData {
         val amount: Long,
         val category: String,
         val paymentTool: String,
-        val paidThisMonth: Boolean
+        val paidThisMonth: Boolean,
     )
 
     /** "الاظرف" sheet — 7 active envelopes + 1 inactive. Total active = 8,550 EGP. */
@@ -40,7 +40,7 @@ object DemoData {
         EnvelopeSeed("ظرف الطوارئ", 20_000L, true, 5),
         EnvelopeSeed("ظرف الخروج", 40_000L, true, 6),
         EnvelopeSeed("ظرف السيارة", 100_000L, false, 7),
-        EnvelopeSeed("ظرف العمارة", 70_000L, true, 8)
+        EnvelopeSeed("ظرف العمارة", 70_000L, true, 8),
     )
 
     /**
@@ -58,6 +58,6 @@ object DemoData {
         ObligationSeed("أسماء الشاطر", 30_000L, "صدقة", "حساب بنكي", true),
         ObligationSeed("جمعية نغم", 0L, "جمعية", "حساب بنكي", true),
         ObligationSeed("غاز", 10_000L, "مرافق", "حساب بنكي", true),
-        ObligationSeed("إسلام نظافة", 5_000L, "صدقة", "نقدي", false)
+        ObligationSeed("إسلام نظافة", 5_000L, "صدقة", "نقدي", false),
     )
 }

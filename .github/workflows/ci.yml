@@ -36,6 +36,9 @@ jobs:
       - name: منح صلاحية تنفيذ gradlew
         run: chmod +x gradlew
 
+      - name: فحص تنسيق وجودة الكود (Spotless + Detekt)
+        run: ./gradlew spotlessCheck detekt --no-daemon --stacktrace
+
       - name: اختبارات الوحدة
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 

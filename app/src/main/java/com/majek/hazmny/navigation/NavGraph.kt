@@ -59,14 +59,14 @@ object Routes {
 private data class BottomDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector
+    val icon: ImageVector,
 )
 
 private val bottomDestinations = listOf(
     BottomDestination(Routes.Dashboard, R.string.dashboard, Icons.Filled.Home),
     BottomDestination(Routes.Envelopes, R.string.envelopes, Icons.Filled.List),
     BottomDestination(Routes.Online, R.string.online, Icons.Filled.ShoppingCart),
-    BottomDestination(Routes.History, R.string.history, Icons.Filled.DateRange)
+    BottomDestination(Routes.History, R.string.history, Icons.Filled.DateRange),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,16 +83,16 @@ fun HazmnyNavHost() {
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 actions = {
                     IconButton(onClick = { navController.navigateToTab(Routes.Settings) }) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = stringResource(R.string.settings)
+                            contentDescription = stringResource(R.string.settings),
                         )
                     }
-                }
+                },
             )
         },
         bottomBar = {
@@ -109,24 +109,24 @@ fun HazmnyNavHost() {
                             selectedTextColor = MaterialTheme.colorScheme.primary,
                             indicatorColor = HazmnyColors.OnlineLight,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                         icon = {
                             Icon(
                                 imageVector = destination.icon,
-                                contentDescription = stringResource(destination.labelRes)
+                                contentDescription = stringResource(destination.labelRes),
                             )
                         },
-                        label = { Text(stringResource(destination.labelRes)) }
+                        label = { Text(stringResource(destination.labelRes)) },
                     )
                 }
             }
-        }
+        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = Routes.Dashboard,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
         ) {
             composable(Routes.Dashboard) {
                 PlaceholderScreen(R.string.dashboard, Icons.Filled.Home)
@@ -170,34 +170,34 @@ private fun PlaceholderScreen(@StringRes titleRes: Int, icon: ImageVector) {
             .fillMaxSize()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(72.dp)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = CircleShape
+                    shape = CircleShape,
                 ),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
         Text(
             text = stringResource(titleRes),
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier.padding(top = 16.dp),
         )
         Text(
             text = stringResource(R.string.under_construction),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
