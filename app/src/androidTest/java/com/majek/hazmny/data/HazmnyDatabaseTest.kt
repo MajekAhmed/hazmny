@@ -33,7 +33,7 @@ class HazmnyDatabaseTest {
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
-            AppDatabase::class.java
+            AppDatabase::class.java,
         ).allowMainThreadQueries().build()
         repository = HazmnyRepository(database)
     }
@@ -47,7 +47,7 @@ class HazmnyDatabaseTest {
     fun createMonthCopiesEnvelopesAndObligations() = runBlocking {
         database.envelopeDao().insertAll(
             Envelope(name = "ظرف البيت", sortOrder = 1),
-            Envelope(name = "ظرف الخروج", sortOrder = 2)
+            Envelope(name = "ظرف الخروج", sortOrder = 2),
         )
         val monthId = repository.createMonth(2026, 11, salaryPiastres = 1_500_000L, payday = 25)
 
@@ -63,7 +63,7 @@ class HazmnyDatabaseTest {
         assertEquals(
             "the new month copies last month's allocation",
             400_000L,
-            copied.first { it.envelopeId == envelopes.first().envelopeId }.allocatedAmount
+            copied.first { it.envelopeId == envelopes.first().envelopeId }.allocatedAmount,
         )
     }
 
@@ -110,14 +110,14 @@ class HazmnyDatabaseTest {
                 amount = 50_000L,
                 category = "اقساط",
                 paymentTool = "كارت",
-                endDate = LocalDate.of(2026, 10, 1)
-            )
+                endDate = LocalDate.of(2026, 10, 1),
+            ),
         )
         val decemberId = repository.createMonth(2026, 12, 1_000_000L, 25)
 
         assertTrue(
             "an installment that ended in October must not appear in December",
-            repository.getOnlinePaymentsWithNames(decemberId).isEmpty()
+            repository.getOnlinePaymentsWithNames(decemberId).isEmpty(),
         )
     }
 
@@ -143,8 +143,18 @@ class HazmnyDatabaseTest {
     @Test
     fun closedMonthBecomesReadOnly() = runBlocking {
         database.envelopeDao().insert(Envelope(name = "ظرف البيت", sortOrder = 1))
+        database.onlineObligationDao().insert(
+            com.majek.hazmny.data.database.entities.OnlineObligation(
+                name = "إنترنت",
+                amount = 40_000L,
+                category = "اتصالات",
+                paymentTool = "حساب بنكي",
+            ),
+        )
         val monthId = repository.createMonth(2026, 11, 1_000_000L, 25)
         val monthEnvelope = repository.getMonthEnvelopes(monthId).first()
+        val entryId = repository.addEnvelopeEntry(monthEnvelope.id, "مشتريات", 10_000L)
+        val paymentId = repository.getOnlinePaymentsWithNames(monthId).first().id
 
         repository.closeMonth(monthId)
 
@@ -155,6 +165,52 @@ class HazmnyDatabaseTest {
             rejected = true
         }
         assertTrue("a closed month must reject new expenses", rejected)
+
+        rejected = false
+        try {
+            repository.softDeleteEnvelopeEntry(entryId)
+        } catch (expected: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("a closed month must reject deleting expenses", rejected)
+
+        rejected = false
+        try {
+            repository.markOnlinePaid(paymentId, paid = true)
+        } catch (expected: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue("a closed month must reject toggling online payments", rejected)
+    }
+
+    @Test
+    fun markOnlinePaidUpdatesCounterAndTotals() = runBlocking {
+        database.onlineObligationDao().insertAll(
+            com.majek.hazmny.data.database.entities.OnlineObligation(
+                name = "إنترنت",
+                amount = 45_000L,
+                category = "اتصالات",
+                paymentTool = "حساب بنكي",
+            ),
+            com.majek.hazmny.data.database.entities.OnlineObligation(
+                name = "موبايل",
+                amount = 20_000L,
+                category = "اتصالات",
+                paymentTool = "حساب بنكي",
+            ),
+        )
+        val monthId = repository.createMonth(2026, 11, 1_000_000L, 25)
+        val payments = repository.getOnlinePaymentsWithNames(monthId)
+        assertEquals(0 to 2, repository.getOnlinePaidProgress(monthId))
+
+        val firstPayment = payments.first { it.obligationName == "إنترنت" }
+        repository.markOnlinePaid(firstPayment.id, paid = true)
+        assertEquals(1 to 2, repository.getOnlinePaidProgress(monthId))
+        assertEquals(45_000L, repository.getTotalOnlinePaid(monthId))
+
+        repository.markOnlinePaid(firstPayment.id, paid = false)
+        assertEquals(0 to 2, repository.getOnlinePaidProgress(monthId))
+        assertEquals(0L, repository.getTotalOnlinePaid(monthId))
     }
 
     @Test
