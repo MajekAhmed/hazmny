@@ -1,19 +1,27 @@
 package com.majek.hazmny.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.time.LocalDate
 
 /**
- * تعريف الظرف (قالب الظرف) - ليس مرتبطاً بشهر محدد.
- * مثال: "مصروف البيت"، "علما"، "يونس".
+ * Envelope template (a reusable budget bucket), not tied to a month.
+ * Examples from the owner's sheet: ظرف مصروف البيت، ظرف عليا، ظرف يونس.
  */
 @Entity(tableName = "Envelope")
 data class Envelope(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
     val name: String,
+    @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
+    @ColumnInfo(name = "is_active")
     val isActive: Boolean = true,
-    val createdAt: java.time.LocalDate = java.time.LocalDate.now(),
-    val updatedAt: java.time.LocalDate = java.time.LocalDate.now(),
-    val deletedAt: java.time.LocalDate? = null
+    @ColumnInfo(name = "created_at")
+    val createdAt: LocalDate = LocalDate.now(),
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: LocalDate = LocalDate.now(),
+    @ColumnInfo(name = "deleted_at")
+    val deletedAt: LocalDate? = null
 )

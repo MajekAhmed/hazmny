@@ -1,7 +1,6 @@
 package com.majek.hazmny.data.database.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -22,21 +21,24 @@ interface EnvelopeDao {
     @Update
     suspend fun update(envelope: Envelope)
 
-    @Delete
-    suspend fun delete(envelope: Envelope)
-
-    @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL AND isActive = 1 ORDER BY sortOrder ASC, name ASC")
+    @Query("SELECT * FROM Envelope WHERE deleted_at IS NULL AND is_active = 1 ORDER BY sort_order ASC, name ASC")
     suspend fun getActive(): List<Envelope>
 
-    @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL AND isActive = 1 ORDER BY sortOrder ASC, name ASC")
+    @Query("SELECT * FROM Envelope WHERE deleted_at IS NULL AND is_active = 1 ORDER BY sort_order ASC, name ASC")
     fun observeActive(): Flow<List<Envelope>>
 
-    @Query("SELECT * FROM Envelope WHERE deletedAt IS NULL ORDER BY sortOrder ASC, name ASC")
+    @Query("SELECT * FROM Envelope WHERE deleted_at IS NULL ORDER BY sort_order ASC, name ASC")
     suspend fun getAll(): List<Envelope>
 
     @Query("SELECT * FROM Envelope WHERE id = :id")
     suspend fun getById(id: Long): Envelope?
 
-    @Query("UPDATE Envelope SET deletedAt = :deletedAt, updatedAt = :updatedAt WHERE id = :id")
+    @Query("SELECT COUNT(*) FROM Envelope WHERE deleted_at IS NULL")
+    suspend fun count(): Int
+
+    @Query("UPDATE Envelope SET deleted_at = :deletedAt, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: Long, deletedAt: LocalDate, updatedAt: LocalDate)
+
+    @Query("UPDATE Envelope SET sort_order = :sortOrder, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, sortOrder: Int, updatedAt: LocalDate)
 }

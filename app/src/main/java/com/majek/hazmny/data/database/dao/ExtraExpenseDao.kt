@@ -1,7 +1,6 @@
 package com.majek.hazmny.data.database.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -15,28 +14,29 @@ interface ExtraExpenseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(expense: ExtraExpense): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(vararg expenses: ExtraExpense)
-
     @Update
     suspend fun update(expense: ExtraExpense)
 
-    @Delete
-    suspend fun delete(expense: ExtraExpense)
-
-    @Query("SELECT * FROM ExtraExpense WHERE monthId = :monthId AND deletedAt IS NULL ORDER BY date DESC, createdAt DESC")
+    @Query(
+        """
+        SELECT * FROM ExtraExpense
+        WHERE month_id = :monthId AND deleted_at IS NULL
+        ORDER BY date DESC, created_at DESC
+        """
+    )
     suspend fun getByMonth(monthId: Long): List<ExtraExpense>
 
     @Query("SELECT * FROM ExtraExpense WHERE id = :id")
     suspend fun getById(id: Long): ExtraExpense?
 
-    @Query("""
-        SELECT COALESCE(SUM(amount), 0) as total
-        FROM ExtraExpense
-        WHERE monthId = :monthId AND deletedAt IS NULL
-    """)
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM ExtraExpense
+        WHERE month_id = :monthId AND deleted_at IS NULL
+        """
+    )
     suspend fun getTotalSpent(monthId: Long): Long
 
-    @Query("UPDATE ExtraExpense SET deletedAt = :deletedAt, updatedAt = :updatedAt WHERE id = :id")
+    @Query("UPDATE ExtraExpense SET deleted_at = :deletedAt, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: Long, deletedAt: LocalDate, updatedAt: LocalDate)
 }

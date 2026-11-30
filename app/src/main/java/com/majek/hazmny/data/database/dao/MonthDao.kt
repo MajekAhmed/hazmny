@@ -1,7 +1,6 @@
 package com.majek.hazmny.data.database.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -13,22 +12,15 @@ import java.time.LocalDate
 @Dao
 interface MonthDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(month: Month): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(vararg months: Month)
 
     @Update
     suspend fun update(month: Month)
 
-    @Delete
-    suspend fun delete(month: Month)
-
     @Query("SELECT * FROM Month ORDER BY year DESC, month DESC")
     suspend fun getAll(): List<Month>
 
-    /** Reactive list for Compose screens. */
     @Query("SELECT * FROM Month ORDER BY year DESC, month DESC")
     fun observeAll(): Flow<List<Month>>
 
@@ -38,15 +30,26 @@ interface MonthDao {
     @Query("SELECT * FROM Month WHERE month = :month AND year = :year")
     suspend fun getByMonthYear(month: Int, year: Int): Month?
 
-    @Query("SELECT * FROM Month WHERE isClosed = 0 ORDER BY year DESC, month DESC")
+    @Query("SELECT * FROM Month WHERE is_closed = 0 ORDER BY year DESC, month DESC")
     suspend fun getOpenMonths(): List<Month>
 
     @Query("SELECT * FROM Month ORDER BY year DESC, month DESC LIMIT 1")
     suspend fun getLatestMonth(): Month?
 
-    @Query("UPDATE Month SET isClosed = 1, updatedAt = :updatedAt WHERE id = :id")
+    /** The month right before the given one, whatever its state. */
+    @Query(
+        """
+        SELECT * FROM Month
+        WHERE (year * 12 + month) < (:year * 12 + :month)
+        ORDER BY year DESC, month DESC
+        LIMIT 1
+        """
+    )
+    suspend fun getPreviousMonth(month: Int, year: Int): Month?
+
+    @Query("UPDATE Month SET is_closed = 1, updated_at = :updatedAt WHERE id = :id")
     suspend fun closeMonth(id: Long, updatedAt: LocalDate)
 
-    @Query("DELETE FROM Month WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    @Query("UPDATE Month SET salary_amount = :salary, salary_day = :payday, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateSalary(id: Long, salary: Long, payday: Int, updatedAt: LocalDate)
 }

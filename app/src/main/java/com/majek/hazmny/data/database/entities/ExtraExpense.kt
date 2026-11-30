@@ -1,5 +1,6 @@
 package com.majek.hazmny.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -7,7 +8,7 @@ import androidx.room.PrimaryKey
 import java.time.LocalDate
 
 /**
- * مصروف إضافي من المتبقي (غير مرتبط بظرف).
+ * An extra expense paid from what is left of the salary (no envelope).
  */
 @Entity(
     tableName = "ExtraExpense",
@@ -15,22 +16,27 @@ import java.time.LocalDate
         ForeignKey(
             entity = Month::class,
             parentColumns = ["id"],
-            childColumns = ["monthId"],
+            childColumns = ["month_id"],
             onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
-        Index(value = ["monthId"]),
+        Index(value = ["month_id"]),
         Index(value = ["date"])
     ]
 )
 data class ExtraExpense(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    @ColumnInfo(name = "month_id")
     val monthId: Long,
     val description: String,
-    val amount: Long, // in piastres, always positive
+    val amount: Long, // piastres, always positive
     val date: LocalDate,
+    @ColumnInfo(name = "created_at")
     val createdAt: LocalDate = LocalDate.now(),
+    @ColumnInfo(name = "updated_at")
     val updatedAt: LocalDate = LocalDate.now(),
+    @ColumnInfo(name = "deleted_at")
     val deletedAt: LocalDate? = null
 )
