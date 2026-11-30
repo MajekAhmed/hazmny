@@ -21,6 +21,9 @@ interface MonthOnlinePaymentDao {
     @Update
     suspend fun update(payment: MonthOnlinePayment)
 
+    @Query("SELECT * FROM MonthOnlinePayment WHERE id = :id")
+    suspend fun getById(id: Long): MonthOnlinePayment?
+
     @Query("SELECT * FROM MonthOnlinePayment WHERE month_id = :monthId")
     suspend fun getByMonth(monthId: Long): List<MonthOnlinePayment>
 
@@ -36,7 +39,7 @@ interface MonthOnlinePaymentDao {
         JOIN OnlineObligation o ON mop.obligation_id = o.id
         WHERE mop.month_id = :monthId
         ORDER BY o.priority DESC, o.name ASC
-        """
+        """,
     )
     suspend fun getPaymentsWithObligationNames(monthId: Long): List<MonthOnlinePaymentWithObligation>
 
@@ -70,6 +73,6 @@ interface MonthOnlinePaymentDao {
         @ColumnInfo(name = "created_at") val createdAt: LocalDate,
         @ColumnInfo(name = "updated_at") val updatedAt: LocalDate,
         @ColumnInfo(name = "obligation_name") val obligationName: String,
-        @ColumnInfo(name = "obligation_amount") val obligationAmount: Long
+        @ColumnInfo(name = "obligation_amount") val obligationAmount: Long,
     )
 }
