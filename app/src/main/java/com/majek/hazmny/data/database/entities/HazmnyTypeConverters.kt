@@ -24,4 +24,12 @@ object HazmnyTypeConverters {
             Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
         }
     }
+
+    @TypeConverter
+    @JvmStatic
+    fun fromPaymentMethod(method: PaymentMethod?): String? = method?.name
+
+    @TypeConverter
+    @JvmStatic
+    fun toPaymentMethod(value: String?): PaymentMethod? = value?.let(PaymentMethod::valueOf)
 }

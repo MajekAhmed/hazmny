@@ -8,18 +8,18 @@ import androidx.room.TypeConverters
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
 import com.majek.hazmny.data.database.dao.ExtraExpenseDao
+import com.majek.hazmny.data.database.dao.FixedObligationDao
 import com.majek.hazmny.data.database.dao.MonthDao
 import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
-import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
-import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.database.dao.MonthObligationPaymentDao
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
 import com.majek.hazmny.data.database.entities.ExtraExpense
+import com.majek.hazmny.data.database.entities.FixedObligation
 import com.majek.hazmny.data.database.entities.HazmnyTypeConverters
 import com.majek.hazmny.data.database.entities.Month
 import com.majek.hazmny.data.database.entities.MonthEnvelope
-import com.majek.hazmny.data.database.entities.MonthOnlinePayment
-import com.majek.hazmny.data.database.entities.OnlineObligation
+import com.majek.hazmny.data.database.entities.MonthObligationPayment
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -29,14 +29,14 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 @Database(
     entities = [
         Month::class,
-        OnlineObligation::class,
-        MonthOnlinePayment::class,
+        FixedObligation::class,
+        MonthObligationPayment::class,
         Envelope::class,
         MonthEnvelope::class,
         EnvelopeEntry::class,
         ExtraExpense::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(HazmnyTypeConverters::class)
@@ -44,9 +44,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun monthDao(): MonthDao
 
-    abstract fun onlineObligationDao(): OnlineObligationDao
+    abstract fun fixedObligationDao(): FixedObligationDao
 
-    abstract fun monthOnlinePaymentDao(): MonthOnlinePaymentDao
+    abstract fun monthObligationPaymentDao(): MonthObligationPaymentDao
 
     abstract fun envelopeDao(): EnvelopeDao
 
@@ -68,7 +68,10 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     DATABASE_NAME,
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
 

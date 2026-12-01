@@ -8,8 +8,13 @@ import androidx.room.PrimaryKey
 import java.time.LocalDate
 
 /**
- * Payment record of one online obligation in one month.
- * [amountPaid] is a snapshot, so changing the obligation later never rewrites history.
+ * Payment record of one fixed obligation in one month.
+ *
+ * [amountPaid] and [paymentMethod] are snapshots, so editing the obligation
+ * later never rewrites history (PROJECT.md §6).
+ *
+ * The SQL table keeps the historical name `MonthOnlinePayment` (see
+ * [FixedObligation] for why table renames are avoided on API 26).
  */
 @Entity(
     tableName = "MonthOnlinePayment",
@@ -21,7 +26,7 @@ import java.time.LocalDate
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
-            entity = OnlineObligation::class,
+            entity = FixedObligation::class,
             parentColumns = ["id"],
             childColumns = ["obligation_id"],
             onDelete = ForeignKey.CASCADE,
@@ -31,9 +36,10 @@ import java.time.LocalDate
         Index(value = ["month_id"]),
         Index(value = ["obligation_id"]),
         Index(value = ["month_id", "obligation_id"], unique = true),
+        Index(value = ["payment_method"]),
     ],
 )
-data class MonthOnlinePayment(
+data class MonthObligationPayment(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     @ColumnInfo(name = "month_id")
@@ -44,6 +50,8 @@ data class MonthOnlinePayment(
     val amountPaid: Long = 0L, // piastres
     @ColumnInfo(name = "is_paid")
     val isPaid: Boolean = false,
+    @ColumnInfo(name = "payment_method")
+    val paymentMethod: PaymentMethod = PaymentMethod.ONLINE,
     @ColumnInfo(name = "paid_date")
     val paidDate: LocalDate? = null,
     @ColumnInfo(name = "created_at")

@@ -7,17 +7,23 @@ import androidx.room.PrimaryKey
 import java.time.LocalDate
 
 /**
- * A fixed online obligation (internet, insurance, mobile, installments...).
- * Not tied to a month: it repeats until [endDate] (null = open ended).
+ * A fixed monthly obligation (internet, insurance, mobile, installments, a cash
+ * standing payment...). Not tied to a month: it repeats until [endDate]
+ * (null = open ended).
+ *
+ * The SQL table keeps the historical name `OnlineObligation` because renaming a
+ * parent table on old SQLite versions (API 26) does not rewrite the child
+ * foreign keys. The Kotlin name reflects what it really is now.
  */
 @Entity(
     tableName = "OnlineObligation",
     indices = [
         Index(value = ["is_active"]),
         Index(value = ["deleted_at"]),
+        Index(value = ["payment_method"]),
     ],
 )
-data class OnlineObligation(
+data class FixedObligation(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val name: String,
@@ -25,6 +31,8 @@ data class OnlineObligation(
     val category: String,
     @ColumnInfo(name = "payment_tool")
     val paymentTool: String,
+    @ColumnInfo(name = "payment_method")
+    val paymentMethod: PaymentMethod = PaymentMethod.ONLINE,
     @ColumnInfo(name = "start_date")
     val startDate: LocalDate? = null,
     @ColumnInfo(name = "end_date")

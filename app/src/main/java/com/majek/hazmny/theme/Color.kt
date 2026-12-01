@@ -29,6 +29,9 @@ object HazmnyColors {
     // Text (BRAND.md §3.2)
     val TextPrimary = Color(0xFF1C1C1E)
     val TextSecondary = Color(0xFF6B7280)
+
+    // Neutral track behind progress bars (DESIGN.md dashboard mockup)
+    val TrackGray = Color(0xFFE6E9EF)
 }
 
 // Flat aliases kept for readability inside the theme and screens.

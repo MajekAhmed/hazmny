@@ -1,5 +1,6 @@
 package com.majek.hazmny.data.demo
 
+import com.majek.hazmny.data.database.entities.PaymentMethod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,15 +16,21 @@ class DemoDataTest {
     fun activeEnvelopesMatchTheSheetTotal() {
         val active = DemoData.envelopes.filter { it.isActive }
 
-        assertEquals(7, active.size)
-        assertEquals(855_000L, active.sumOf { it.allocation }) // 8,550 EGP
+        assertEquals(8, active.size)
+        assertEquals(955_000L, active.sumOf { it.allocation }) // 9,550 EGP
         assertTrue("an inactive envelope must keep its amount", DemoData.envelopes.any { !it.isActive })
     }
 
     @Test
-    fun onlineObligationsMatchTheSheetTotal() {
-        assertEquals(10, DemoData.obligations.size)
-        assertEquals(217_000L, DemoData.obligations.sumOf { it.amount }) // 2,170 EGP
+    fun obligationsAreSplitBetweenOnlineAndCash() {
+        assertEquals(11, DemoData.obligations.size)
+
+        val online = DemoData.obligations.filter { it.paymentMethod == PaymentMethod.ONLINE }
+        val cash = DemoData.obligations.filter { it.paymentMethod == PaymentMethod.CASH }
+        assertEquals(10, online.size)
+        assertEquals(1, cash.size)
+        // A fixed cash payment is paid once and never becomes an envelope.
+        assertEquals(250_000L, cash.sumOf { it.amount }) // 2,500 EGP جمعية العمرة
     }
 
     @Test
@@ -31,7 +38,19 @@ class DemoDataTest {
         val paid = DemoData.obligations.filter { it.paidThisMonth }
 
         assertEquals(7, paid.size)
-        assertEquals(145_500L, paid.sumOf { it.amount }) // 1,455 EGP paid, 715 EGP still due
+        // The two ended installments (تكييف، نغم) are paid in the sheet but must
+        // be skipped by the month engine, so December only carries 5 of them.
+        assertEquals(145_500L, paid.sumOf { it.amount })
+    }
+
+    @Test
+    fun endedInstallmentsAreMarkedWithEndDates() {
+        val decemberStart = java.time.LocalDate.of(2026, 12, 1)
+        val ended = DemoData.obligations.filter { it.endDate?.isBefore(decemberStart) == true }
+
+        assertEquals(2, ended.size)
+        assertTrue(ended.any { it.name == "قسط التكييف كارت نغم" })
+        assertTrue(ended.any { it.name == "جمعية نغم" })
     }
 
     @Test

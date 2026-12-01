@@ -5,30 +5,37 @@ import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
 import com.majek.hazmny.data.database.dao.ExtraExpenseDao
+import com.majek.hazmny.data.database.dao.FixedObligationDao
 import com.majek.hazmny.data.database.dao.MonthDao
 import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
-import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
-import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.database.dao.MonthObligationPaymentDao
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
 import com.majek.hazmny.data.database.entities.ExtraExpense
+import com.majek.hazmny.data.database.entities.FixedObligation
 import com.majek.hazmny.data.database.entities.Month
 import com.majek.hazmny.data.database.entities.MonthEnvelope
-import com.majek.hazmny.data.database.entities.MonthOnlinePayment
-import com.majek.hazmny.data.database.entities.OnlineObligation
-import com.majek.hazmny.data.demo.DemoData
+import com.majek.hazmny.data.database.entities.MonthObligationPayment
+import com.majek.hazmny.data.database.entities.PaymentMethod
+import com.majek.hazmny.data.demo.DemoDataSeeder
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 /**
  * Single source of truth for business logic (AGENTS.md §4).
  * Every write that touches more than one table runs inside one Room transaction.
+ *
+ * Money leaving the salary has three shapes (owner decision, 2026-11-30):
+ * - a fixed obligation paid once, online or cash ([FixedObligation]);
+ * - an envelope reserved for spending during the month ([MonthEnvelope]);
+ * - an extra expense paid from what is left ([ExtraExpense]).
  */
 class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     private val monthDao: MonthDao = appDatabase.monthDao()
-    private val onlineObligationDao: OnlineObligationDao = appDatabase.onlineObligationDao()
-    private val monthOnlinePaymentDao: MonthOnlinePaymentDao = appDatabase.monthOnlinePaymentDao()
+    private val fixedObligationDao: FixedObligationDao = appDatabase.fixedObligationDao()
+    private val monthObligationPaymentDao: MonthObligationPaymentDao =
+        appDatabase.monthObligationPaymentDao()
     private val envelopeDao: EnvelopeDao = appDatabase.envelopeDao()
     private val monthEnvelopeDao: MonthEnvelopeDao = appDatabase.monthEnvelopeDao()
     private val envelopeEntryDao: EnvelopeEntryDao = appDatabase.envelopeEntryDao()
@@ -50,7 +57,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     /**
      * Creates a month and seeds it from the previous one:
      * - one [MonthEnvelope] per active envelope, with last month's allocation
-     * - one [MonthOnlinePayment] per active obligation, unpaid
+     * - one [MonthObligationPayment] per active obligation (online or cash), unpaid
      * - installments that already ended before the month are skipped (PROJECT.md §6)
      *
      * Returns the new month id, or the existing id when the month already exists.
@@ -82,50 +89,69 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             )
 
             val previous = if (copyFromPrevious) monthDao.getPreviousMonth(month, year) else null
-            val previousAllocations = previous
-                ?.let { monthEnvelopeDao.getByMonth(it.id) }
-                ?.associate { it.envelopeId to it.allocatedAmount }
-                ?: emptyMap()
-
-            val activeEnvelopes = envelopeDao.getActive()
-            if (activeEnvelopes.isNotEmpty()) {
-                monthEnvelopeDao.insertAll(
-                    activeEnvelopes.map { envelope ->
-                        MonthEnvelope(
-                            monthId = monthId,
-                            envelopeId = envelope.id,
-                            allocatedAmount = previousAllocations[envelope.id] ?: 0L,
-                            createdAt = now,
-                            updatedAt = now,
-                        )
-                    },
-                )
-            }
-
-            val monthStart = LocalDate.of(year, month, 1)
-            val activeObligations = onlineObligationDao.getActive()
-                .filter { obligation ->
-                    // An installment that ended before this month is not carried over.
-                    val end = obligation.endDate
-                    end == null || !end.isBefore(monthStart)
-                }
-            if (activeObligations.isNotEmpty()) {
-                monthOnlinePaymentDao.insertAll(
-                    activeObligations.map { obligation ->
-                        MonthOnlinePayment(
-                            monthId = monthId,
-                            obligationId = obligation.id,
-                            amountPaid = obligation.amount,
-                            isPaid = false,
-                            createdAt = now,
-                            updatedAt = now,
-                        )
-                    },
-                )
-            }
+            copyActiveEnvelopes(monthId, previous, now)
+            seedObligationPayments(monthId, year, month, now)
 
             monthId
         }
+    }
+
+    /** Opens the month with one row per active envelope, copying last month's allocation. */
+    private suspend fun copyActiveEnvelopes(
+        monthId: Long,
+        previous: Month?,
+        now: LocalDate,
+    ) {
+        val previousAllocations = previous
+            ?.let { monthEnvelopeDao.getByMonth(it.id) }
+            ?.associate { it.envelopeId to it.allocatedAmount }
+            ?: emptyMap()
+
+        val activeEnvelopes = envelopeDao.getActive()
+        if (activeEnvelopes.isEmpty()) return
+
+        monthEnvelopeDao.insertAll(
+            activeEnvelopes.map { envelope ->
+                MonthEnvelope(
+                    monthId = monthId,
+                    envelopeId = envelope.id,
+                    allocatedAmount = previousAllocations[envelope.id] ?: 0L,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            },
+        )
+    }
+
+    /** Creates the unpaid payment row of every fixed obligation still running this month. */
+    private suspend fun seedObligationPayments(
+        monthId: Long,
+        year: Int,
+        month: Int,
+        now: LocalDate,
+    ) {
+        val monthStart = LocalDate.of(year, month, 1)
+        val activeObligations = fixedObligationDao.getActive()
+            .filter { obligation ->
+                // An installment that ended before this month is not carried over.
+                val end = obligation.endDate
+                end == null || !end.isBefore(monthStart)
+            }
+        if (activeObligations.isEmpty()) return
+
+        monthObligationPaymentDao.insertAll(
+            activeObligations.map { obligation ->
+                MonthObligationPayment(
+                    monthId = monthId,
+                    obligationId = obligation.id,
+                    amountPaid = obligation.amount,
+                    isPaid = false,
+                    paymentMethod = obligation.paymentMethod,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            },
+        )
     }
 
     /** Closes a month, which makes it read-only (PROJECT.md §6). */
@@ -143,8 +169,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     /** Aggregated numbers the dashboard needs, in piastres. */
     suspend fun getMonthSummary(monthId: Long): MonthSummary {
         val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
-        val onlineDue = monthOnlinePaymentDao.getTotalDue(monthId)
-        val onlinePaid = monthOnlinePaymentDao.getTotalPaid(monthId)
+        val onlineDue = monthObligationPaymentDao.getTotalDue(monthId, PaymentMethod.ONLINE)
+        val onlinePaid = monthObligationPaymentDao.getTotalPaid(monthId, PaymentMethod.ONLINE)
+        val cashFixedDue = monthObligationPaymentDao.getTotalDue(monthId, PaymentMethod.CASH)
+        val cashFixedPaid = monthObligationPaymentDao.getTotalPaid(monthId, PaymentMethod.CASH)
         val cashAllocated = monthEnvelopeDao.getTotalAllocated(monthId)
         val cashSpent = getTotalCashSpent(monthId)
         val extraSpent = extraExpenseDao.getTotalSpent(monthId)
@@ -154,12 +182,16 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             salary = month.salaryAmount,
             onlineDue = onlineDue,
             onlinePaid = onlinePaid,
+            cashFixedDue = cashFixedDue,
+            cashFixedPaid = cashFixedPaid,
             cashAllocated = cashAllocated,
             cashSpent = cashSpent,
             extraSpent = extraSpent,
-            remaining = month.salaryAmount - onlineDue - cashAllocated - extraSpent,
-            onlinePaidCount = monthOnlinePaymentDao.countPaid(monthId),
-            onlineTotalCount = monthOnlinePaymentDao.countByMonth(monthId),
+            remaining = month.salaryAmount - onlineDue - cashFixedDue - cashAllocated - extraSpent,
+            onlinePaidCount = monthObligationPaymentDao.countPaid(monthId, PaymentMethod.ONLINE),
+            onlineTotalCount = monthObligationPaymentDao.countByMonth(monthId, PaymentMethod.ONLINE),
+            cashFixedPaidCount = monthObligationPaymentDao.countPaid(monthId, PaymentMethod.CASH),
+            cashFixedTotalCount = monthObligationPaymentDao.countByMonth(monthId, PaymentMethod.CASH),
             isClosed = month.isClosed,
         )
     }
@@ -222,6 +254,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getMonthEnvelopesWithNames(monthId: Long) =
         monthEnvelopeDao.getMonthEnvelopesWithNames(monthId)
 
+    /** One row per envelope of the month, including its spent total. */
+    suspend fun getMonthEnvelopesWithSpending(monthId: Long) =
+        monthEnvelopeDao.getMonthEnvelopesWithSpending(monthId)
+
     suspend fun setEnvelopeAllocation(monthEnvelopeId: Long, amountPiastres: Long) {
         require(amountPiastres >= 0) { "allocation cannot be negative" }
         val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId)
@@ -231,24 +267,40 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeDao.updateAllocatedAmount(monthEnvelopeId, amountPiastres, LocalDate.now())
     }
 
-    // ==================== Online obligations ====================
+    // ==================== Fixed obligations ====================
 
-    suspend fun getActiveOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getActive()
+    suspend fun getActiveObligations(): List<FixedObligation> = fixedObligationDao.getActive()
 
-    fun observeActiveOnlineObligations(): Flow<List<OnlineObligation>> =
-        onlineObligationDao.observeActive()
+    suspend fun getActiveObligations(method: PaymentMethod): List<FixedObligation> =
+        fixedObligationDao.getActiveByMethod(method)
+
+    suspend fun getActiveOnlineObligations(): List<FixedObligation> =
+        getActiveObligations(PaymentMethod.ONLINE)
+
+    suspend fun getActiveCashObligations(): List<FixedObligation> =
+        getActiveObligations(PaymentMethod.CASH)
+
+    fun observeActiveOnlineObligations(): Flow<List<FixedObligation>> =
+        fixedObligationDao.observeActiveByMethod(PaymentMethod.ONLINE)
+
+    fun observeActiveCashObligations(): Flow<List<FixedObligation>> =
+        fixedObligationDao.observeActiveByMethod(PaymentMethod.CASH)
 
     suspend fun getOnlinePaymentsWithNames(monthId: Long) =
-        monthOnlinePaymentDao.getPaymentsWithObligationNames(monthId)
+        monthObligationPaymentDao.getPaymentsWithObligationNames(monthId, PaymentMethod.ONLINE)
 
-    suspend fun markOnlinePaid(paymentId: Long, paid: Boolean = true) {
-        val payment = monthOnlinePaymentDao.getById(paymentId) ?: return
+    suspend fun getCashPaymentsWithNames(monthId: Long) =
+        monthObligationPaymentDao.getPaymentsWithObligationNames(monthId, PaymentMethod.CASH)
+
+    /** Marks a fixed payment (online or cash) as paid or unpaid. */
+    suspend fun markObligationPaid(paymentId: Long, paid: Boolean = true) {
+        val payment = monthObligationPaymentDao.getById(paymentId) ?: return
         requireEditable(payment.monthId)
         val now = LocalDate.now()
         if (paid) {
-            monthOnlinePaymentDao.markPaid(paymentId, now, now)
+            monthObligationPaymentDao.markPaid(paymentId, now, now)
         } else {
-            monthOnlinePaymentDao.markUnpaid(paymentId, now)
+            monthObligationPaymentDao.markUnpaid(paymentId, now)
         }
     }
 
@@ -272,7 +324,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
-    suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> = extraExpenseDao.getByMonth(monthId)
+    suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> =
+        extraExpenseDao.getByMonth(monthId)
 
     suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId)
 
@@ -294,18 +347,29 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         return total
     }
 
-    suspend fun getTotalOnlinePaid(monthId: Long): Long = monthOnlinePaymentDao.getTotalPaid(monthId)
+    suspend fun getTotalOnlinePaid(monthId: Long): Long =
+        monthObligationPaymentDao.getTotalPaid(monthId, PaymentMethod.ONLINE)
+
+    suspend fun getTotalCashFixedPaid(monthId: Long): Long =
+        monthObligationPaymentDao.getTotalPaid(monthId, PaymentMethod.CASH)
 
     suspend fun getRemainingBalance(month: Month): Long {
-        val onlineDue = monthOnlinePaymentDao.getTotalDue(month.id)
+        val onlineDue = monthObligationPaymentDao.getTotalDue(month.id, PaymentMethod.ONLINE)
+        val cashFixedDue = monthObligationPaymentDao.getTotalDue(month.id, PaymentMethod.CASH)
         val cashAllocated = monthEnvelopeDao.getTotalAllocated(month.id)
         val extra = extraExpenseDao.getTotalSpent(month.id)
-        return month.salaryAmount - onlineDue - cashAllocated - extra
+        return month.salaryAmount - onlineDue - cashFixedDue - cashAllocated - extra
     }
 
     suspend fun getOnlinePaidProgress(monthId: Long): Pair<Int, Int> {
-        val paid = monthOnlinePaymentDao.countPaid(monthId)
-        val total = monthOnlinePaymentDao.countByMonth(monthId)
+        val paid = monthObligationPaymentDao.countPaid(monthId, PaymentMethod.ONLINE)
+        val total = monthObligationPaymentDao.countByMonth(monthId, PaymentMethod.ONLINE)
+        return paid to total
+    }
+
+    suspend fun getCashFixedPaidProgress(monthId: Long): Pair<Int, Int> {
+        val paid = monthObligationPaymentDao.countPaid(monthId, PaymentMethod.CASH)
+        val total = monthObligationPaymentDao.countByMonth(monthId, PaymentMethod.CASH)
         return paid to total
     }
 
@@ -316,59 +380,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * Safe to call on every launch: it does nothing when data already exists.
      */
     suspend fun seedDemoDataIfEmpty() {
-        if (envelopeDao.count() > 0 || onlineObligationDao.count() > 0) return
-
-        appDatabase.withTransaction {
-            envelopeDao.insertAll(
-                DemoData.envelopes.map { seed ->
-                    Envelope(
-                        name = seed.name,
-                        sortOrder = seed.sortOrder,
-                        isActive = seed.isActive,
-                    )
-                },
-            )
-
-            val obligationIds = DemoData.obligations.map { seed ->
-                onlineObligationDao.insert(
-                    OnlineObligation(
-                        name = seed.name,
-                        amount = seed.amount,
-                        category = seed.category,
-                        paymentTool = seed.paymentTool,
-                        priority = 1,
-                        isActive = true,
-                    ),
-                )
-            }
-
-            val monthId = createMonth(
-                year = DemoData.YEAR,
-                month = DemoData.MONTH,
-                salaryPiastres = DemoData.SALARY_PIASTRES,
-                payday = DemoData.PAYDAY,
-                copyFromPrevious = false,
-            )
-
-            // Mark the obligations the sheet shows as paid this month.
-            DemoData.obligations.forEachIndexed { index, seed ->
-                if (!seed.paidThisMonth) return@forEachIndexed
-                val payment = monthOnlinePaymentDao
-                    .getByMonthAndObligation(monthId, obligationIds[index])
-                    ?: return@forEachIndexed
-                val now = LocalDate.now()
-                monthOnlinePaymentDao.markPaid(payment.id, now, now)
-            }
-
-            // Allocations from the "الاظرف" sheet for this month.
-            val monthEnvelopes = monthEnvelopeDao.getByMonth(monthId)
-            val envelopes = envelopeDao.getAll().associateBy { it.name }
-            DemoData.envelopes.forEach { seed ->
-                val envelope = envelopes[seed.name] ?: return@forEach
-                val row = monthEnvelopes.firstOrNull { it.envelopeId == envelope.id } ?: return@forEach
-                monthEnvelopeDao.updateAllocatedAmount(row.id, seed.allocation, LocalDate.now())
-            }
-        }
+        DemoDataSeeder(appDatabase, this).seedIfEmpty()
     }
 
     private suspend fun requireEditable(monthId: Long) {
@@ -394,11 +406,18 @@ data class MonthSummary(
     val salary: Long,
     val onlineDue: Long,
     val onlinePaid: Long,
+    val cashFixedDue: Long,
+    val cashFixedPaid: Long,
     val cashAllocated: Long,
     val cashSpent: Long,
     val extraSpent: Long,
     val remaining: Long,
     val onlinePaidCount: Int,
     val onlineTotalCount: Int,
+    val cashFixedPaidCount: Int,
+    val cashFixedTotalCount: Int,
     val isClosed: Boolean,
-)
+) {
+    /** Cash reserved in envelopes plus fixed cash payments due this month. */
+    val cashTotal: Long get() = cashAllocated + cashFixedDue
+}

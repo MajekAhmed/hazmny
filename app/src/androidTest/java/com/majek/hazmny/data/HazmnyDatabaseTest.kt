@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.database.entities.Envelope
+import com.majek.hazmny.data.database.entities.FixedObligation
+import com.majek.hazmny.data.database.entities.PaymentMethod
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -103,9 +105,9 @@ class HazmnyDatabaseTest {
         assertEquals(1, months.size)
 
         // An obligation that ended before December must be skipped there.
-        val obligationDao = database.onlineObligationDao()
+        val obligationDao = database.fixedObligationDao()
         obligationDao.insert(
-            com.majek.hazmny.data.database.entities.OnlineObligation(
+            FixedObligation(
                 name = "قسط منتهي",
                 amount = 50_000L,
                 category = "اقساط",
@@ -119,6 +121,35 @@ class HazmnyDatabaseTest {
             "an installment that ended in October must not appear in December",
             repository.getOnlinePaymentsWithNames(decemberId).isEmpty(),
         )
+    }
+
+    @Test
+    fun cashFixedObligationIsPaidOnceAndIsNotAnEnvelope() = runBlocking {
+        database.fixedObligationDao().insert(
+            FixedObligation(
+                name = "جمعية العمرة",
+                amount = 250_000L,
+                category = "جمعية",
+                paymentTool = "نقدي",
+                paymentMethod = PaymentMethod.CASH,
+            ),
+        )
+        val monthId = repository.createMonth(2026, 12, 1_509_500L, 22)
+
+        // No envelope row was created for the cash payment.
+        assertTrue(repository.getMonthEnvelopes(monthId).isEmpty())
+
+        val cashPayments = repository.getCashPaymentsWithNames(monthId)
+        assertEquals(1, cashPayments.size)
+        assertEquals(250_000L, cashPayments.first().obligationAmount)
+
+        repository.markObligationPaid(cashPayments.first().id, paid = true)
+
+        val summary = repository.getMonthSummary(monthId)
+        assertEquals(250_000L, summary.cashFixedDue)
+        assertEquals(250_000L, summary.cashFixedPaid)
+        assertEquals(1 to 1, repository.getCashFixedPaidProgress(monthId))
+        assertEquals(1_509_500L - 250_000L, summary.remaining)
     }
 
     @Test
@@ -143,8 +174,8 @@ class HazmnyDatabaseTest {
     @Test
     fun closedMonthBecomesReadOnly() = runBlocking {
         database.envelopeDao().insert(Envelope(name = "ظرف البيت", sortOrder = 1))
-        database.onlineObligationDao().insert(
-            com.majek.hazmny.data.database.entities.OnlineObligation(
+        database.fixedObligationDao().insert(
+            FixedObligation(
                 name = "إنترنت",
                 amount = 40_000L,
                 category = "اتصالات",
@@ -176,23 +207,23 @@ class HazmnyDatabaseTest {
 
         rejected = false
         try {
-            repository.markOnlinePaid(paymentId, paid = true)
+            repository.markObligationPaid(paymentId, paid = true)
         } catch (expected: IllegalArgumentException) {
             rejected = true
         }
-        assertTrue("a closed month must reject toggling online payments", rejected)
+        assertTrue("a closed month must reject toggling fixed payments", rejected)
     }
 
     @Test
-    fun markOnlinePaidUpdatesCounterAndTotals() = runBlocking {
-        database.onlineObligationDao().insertAll(
-            com.majek.hazmny.data.database.entities.OnlineObligation(
+    fun markObligationPaidUpdatesCounterAndTotals() = runBlocking {
+        database.fixedObligationDao().insertAll(
+            FixedObligation(
                 name = "إنترنت",
                 amount = 45_000L,
                 category = "اتصالات",
                 paymentTool = "حساب بنكي",
             ),
-            com.majek.hazmny.data.database.entities.OnlineObligation(
+            FixedObligation(
                 name = "موبايل",
                 amount = 20_000L,
                 category = "اتصالات",
@@ -204,11 +235,11 @@ class HazmnyDatabaseTest {
         assertEquals(0 to 2, repository.getOnlinePaidProgress(monthId))
 
         val firstPayment = payments.first { it.obligationName == "إنترنت" }
-        repository.markOnlinePaid(firstPayment.id, paid = true)
+        repository.markObligationPaid(firstPayment.id, paid = true)
         assertEquals(1 to 2, repository.getOnlinePaidProgress(monthId))
         assertEquals(45_000L, repository.getTotalOnlinePaid(monthId))
 
-        repository.markOnlinePaid(firstPayment.id, paid = false)
+        repository.markObligationPaid(firstPayment.id, paid = false)
         assertEquals(0 to 2, repository.getOnlinePaidProgress(monthId))
         assertEquals(0L, repository.getTotalOnlinePaid(monthId))
     }
@@ -232,20 +263,26 @@ class HazmnyDatabaseTest {
         repository.seedDemoDataIfEmpty()
         repository.seedDemoDataIfEmpty()
 
-        assertEquals(8, database.envelopeDao().getAll().size)
-        assertEquals(10, database.onlineObligationDao().getAll().size)
-        assertEquals(1, repository.getAllMonths().size)
+        assertEquals(9, database.envelopeDao().getAll().size)
+        assertEquals(11, database.fixedObligationDao().getAll().size)
+        assertEquals(2, repository.getAllMonths().size)
 
         val month = repository.getLatestMonth()
         assertNotNull(month)
-        val summary = repository.getMonthSummary(month!!.id)
+        assertEquals(12, month!!.month)
+        val summary = repository.getMonthSummary(month.id)
         assertEquals(1_509_500L, summary.salary)
-        assertEquals(217_000L, summary.onlineDue)
-        assertEquals(145_500L, summary.onlinePaid)
-        assertEquals(7, summary.onlinePaidCount)
-        assertEquals(10, summary.onlineTotalCount)
-        assertEquals(855_000L, summary.cashAllocated)
-        assertEquals(0L, summary.cashSpent)
-        assertEquals(1_509_500L - 217_000L - 855_000L, summary.remaining)
+        assertEquals(161_000L, summary.onlineDue) // 2,170 − ended تكييف 560
+        assertEquals(89_500L, summary.onlinePaid)
+        assertEquals(5, summary.onlinePaidCount)
+        assertEquals(8, summary.onlineTotalCount)
+        assertEquals(250_000L, summary.cashFixedDue)
+        assertEquals(0L, summary.cashFixedPaid)
+        assertEquals(0, summary.cashFixedPaidCount)
+        assertEquals(1, summary.cashFixedTotalCount)
+        assertEquals(955_000L, summary.cashAllocated)
+        assertEquals(310_000L, summary.cashSpent)
+        assertEquals(8_000L, summary.extraSpent)
+        assertEquals(135_500L, summary.remaining)
     }
 }
