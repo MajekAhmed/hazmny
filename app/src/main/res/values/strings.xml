@@ -319,4 +319,7 @@
     <string name="legacy_import_failed">Could not read the file</string>
     <string name="legacy_import_try_again">Try another file</string>
     <string name="legacy_import_close">Done</string>
+    <string name="transactions_search_hint">Search transactions</string>
+    <string name="transactions_search_clear">Clear search</string>
+    <string name="transactions_search_empty">Nothing by that name this month</string>
 </resources>

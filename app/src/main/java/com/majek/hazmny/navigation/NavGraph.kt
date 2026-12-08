@@ -539,7 +539,8 @@ private fun TransactionsRoute(onOpenMonths: () -> Unit) {
         state = state,
         onFilterChange = viewModel::setFilter,
         onOpenMonths = onOpenMonths,
-        locale = locale
+        locale = locale,
+        onQueryChange = viewModel::setQuery
     )
 }
 

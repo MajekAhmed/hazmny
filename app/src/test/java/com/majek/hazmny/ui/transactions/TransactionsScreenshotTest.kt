@@ -33,6 +33,26 @@ class TransactionsScreenshotTest {
     @Config(sdk = [34], qualifiers = "ar-rEG-w360dp-h800dp-xxhdpi")
     fun transactionsSmallPhoneArabic() = capture("build/screenshots/transactions-360-ar.png")
 
+    /** البحث: a word he typed, and the rows it leaves. */
+    @Test
+    fun transactionsSearchArabic() {
+        val needle = TransactionsPreviewState.rows.first().description.split(" ").first()
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyScaffold(currentRoute = Routes.History, onNavigate = {}, bottomInset = 24.dp) { padding ->
+                    TransactionsScreen(
+                        state = TransactionsPreviewState.copy(query = needle),
+                        onFilterChange = {},
+                        onOpenMonths = {},
+                        modifier = Modifier.padding(padding),
+                        locale = Locale("ar")
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/transactions-search-ar.png")
+    }
+
     private fun capture(path: String) {
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {

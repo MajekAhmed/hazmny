@@ -30,16 +30,40 @@ data class TransactionsUiState(
     val hasMonth: Boolean = false,
     val monthLabel: String = "",
     val filter: TransactionFilter = TransactionFilter.All,
+    /** What he typed in the search field; empty means everything. */
+    val query: String = "",
     val rows: List<TransactionRow> = emptyList()
 ) {
-    /** The rows the chips leave visible. */
+    /** The rows the chips and the search leave visible. */
     val visibleRows: List<TransactionRow>
-        get() = when (filter) {
-            TransactionFilter.All -> rows
-            TransactionFilter.Envelopes -> rows.filter { it.kind == TransactionKind.Envelope }
-            TransactionFilter.Extras -> rows.filter { it.kind == TransactionKind.Extra }
-            TransactionFilter.Online -> rows.filter { it.kind == TransactionKind.Online }
+        get() {
+            val byKind = when (filter) {
+                TransactionFilter.All -> rows
+                TransactionFilter.Envelopes -> rows.filter { it.kind == TransactionKind.Envelope }
+                TransactionFilter.Extras -> rows.filter { it.kind == TransactionKind.Extra }
+                TransactionFilter.Online -> rows.filter { it.kind == TransactionKind.Online }
+            }
+            val needle = query.trim()
+            if (needle.isEmpty()) return byKind
+            return byKind.filter { it.matches(needle) }
         }
 
     val totalPiastres: Long get() = visibleRows.sumOf { it.amountPiastres }
+
+    /** True while he is looking for something and nothing matched it. */
+    val noSearchResults: Boolean get() = query.isNotBlank() && visibleRows.isEmpty()
 }
+
+/**
+ * A row matches when the words he typed are in its description or in the envelope it came
+ * from, because that is how he thinks of a spend: "كهربا" is the description, "البيت" is the
+ * envelope. Diacritics are ignored so a word typed without them still finds one written with.
+ */
+private fun TransactionRow.matches(needle: String): Boolean {
+    val haystack = (description + " " + (envelopeName ?: "")).stripArabicDiacritics()
+    return haystack.contains(needle.stripArabicDiacritics(), ignoreCase = true)
+}
+
+private val ARABIC_DIACRITICS = Regex("[\\u064B-\\u0652\\u0670\\u0640]")
+
+private fun String.stripArabicDiacritics(): String = replace(ARABIC_DIACRITICS, "")

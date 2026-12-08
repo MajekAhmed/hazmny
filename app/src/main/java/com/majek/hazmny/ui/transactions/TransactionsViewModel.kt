@@ -26,6 +26,11 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
         refresh()
     }
 
+    /** What he typed in the search field. Filtering is a property of the state, like the chips. */
+    fun setQuery(text: String) {
+        _state.value = _state.value.copy(query = text)
+    }
+
     fun setFilter(next: TransactionFilter) {
         filter.value = next
         _state.value = _state.value.copy(filter = next)

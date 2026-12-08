@@ -21,6 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,7 +63,8 @@ fun TransactionsScreen(
     onFilterChange: (TransactionFilter) -> Unit,
     onOpenMonths: () -> Unit,
     modifier: Modifier = Modifier,
-    locale: Locale = Locale("ar")
+    locale: Locale = Locale("ar"),
+    onQueryChange: (String) -> Unit = {}
 ) {
     when {
         state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -100,6 +106,7 @@ fun TransactionsScreen(
                 }
             }
             FilterChips(selected = state.filter, onSelect = onFilterChange)
+            SearchField(query = state.query, onQueryChange = onQueryChange)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,7 +127,10 @@ fun TransactionsScreen(
             }
             if (state.visibleRows.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.transactions_empty),
+                    text = stringResource(
+                        if (state.noSearchResults) R.string.transactions_search_empty
+                        else R.string.transactions_empty
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = HazmnyColors.TextSecondary,
                     modifier = Modifier.padding(HazmnySpacing.screen)
@@ -199,7 +209,9 @@ private fun TransactionRowCard(
             icon = when (row.kind) {
                 TransactionKind.Extra -> Icons.Rounded.AddCircle
                 TransactionKind.Online -> Icons.Rounded.ReceiptLong
-                TransactionKind.Envelope -> visuals.first
+                // An envelope with no icon of its own gets the same neutral receipt the
+                // dashboard uses: a blank tile looks like an icon that failed to load.
+                TransactionKind.Envelope -> visuals.first ?: Icons.Rounded.Receipt
             },
             color = when (row.kind) {
                 TransactionKind.Extra -> HazmnyHues.Orange.base
@@ -259,3 +271,52 @@ val TransactionsPreviewState = TransactionsUiState(
         )
     }
 )
+
+/** The search field: a pill on the page, with the hint in place of an empty box. */
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(HazmnyRadii.card)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HazmnySpacing.screen, vertical = HazmnySpacing.xs)
+            .clip(shape)
+            .background(HazmnyColors.SurfaceWhite)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = null,
+            tint = HazmnyColors.TextSecondary,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.transactions_search_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = HazmnyColors.TextPrimary),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.transactions_search_clear),
+                tint = HazmnyColors.TextSecondary,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable { onQueryChange("") }
+            )
+        }
+    }
+}

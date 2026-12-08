@@ -330,4 +330,7 @@
     <string name="legacy_import_failed">مش قادر أقرا الملف</string>
     <string name="legacy_import_try_again">جرّب ملف تاني</string>
     <string name="legacy_import_close">تمام</string>
+    <string name="transactions_search_hint">دوّر في المعاملات</string>
+    <string name="transactions_search_clear">مسح البحث</string>
+    <string name="transactions_search_empty">مفيش حاجة بالاسم ده في الشهر</string>
 </resources>
