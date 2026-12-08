@@ -312,12 +312,12 @@
     <string name="import_stat_new_months">شهر جديد</string>
     <string name="import_stat_rows">صف</string>
     <string name="import_stat_total">الإجمالي</string>
-    <string name="import_change_warning">الشهور دي عندك بالفعل، وهيزيد عليها صفوف فتتغير أرقامها</string>
+    <string name="import_change_warning">الشهور دي عندك بالفعل، وهيزيد عليها صفوف، فتتغير أرقامها</string>
     <string name="import_closed_title">شهور مقفولة، مش هتتغير</string>
     <string name="import_month_change">من %1$s لـ %2$s</string>
     <string name="import_month_closed_rows">%1$s صف مستني</string>
-    <string name="import_already">%1$s صف متسجل قبل كده وهيتخطى</string>
-    <string name="import_unreadable">%1$s صف في الملف مش مقروء وهيتخطى</string>
+    <string name="import_already">%1$s صف متسجل قبل كده، وهيتم تخطيه</string>
+    <string name="import_unreadable">%1$s صف في الملف مش مقروء، وهيتم تخطيه</string>
     <string name="import_confirm">استيراد</string>
     <string name="import_cancel">إلغاء</string>
 </resources>
