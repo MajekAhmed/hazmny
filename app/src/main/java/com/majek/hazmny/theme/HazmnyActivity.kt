@@ -44,6 +44,9 @@ class HazmnyActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // He just left the app, so the home-screen widget is repainted from the same
+        // figures he was looking at.
+        com.majek.hazmny.ui.widget.MonthWidget.refresh(this)
         if (AppLock.isEnabled(this)) {
             LockSession.unlocked = false
             locked.value = true

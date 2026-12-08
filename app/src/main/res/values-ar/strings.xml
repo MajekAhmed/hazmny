@@ -139,6 +139,8 @@
     <string name="lock_wrong">الرقم السري غلط</string>
     <string name="lock_delete">حذف</string>
     <string name="lock_use_device">افتح بقفل الموبايل</string>
+    <string name="widget_remaining_label">الباقي من الشهر</string>
+    <string name="widget_spent">المصروف %1$s</string>
     <string name="notifications_title">الإشعارات</string>
     <string name="notifications_hint">تذكيرات الالتزامات اللي أنت ظابطها</string>
     <string name="lock_settings_title">قفل التطبيق</string>
