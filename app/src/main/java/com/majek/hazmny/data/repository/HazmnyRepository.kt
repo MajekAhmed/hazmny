@@ -687,7 +687,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         name: String,
         amountPiastres: Long,
         category: String,
-        paymentTool: String
+        paymentTool: String,
+        reminderAtMillis: Long? = null
     ): Long {
         require(amountPiastres >= 0) { "obligation amount cannot be negative" }
         val now = LocalDate.now()
@@ -697,6 +698,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 amount = amountPiastres,
                 category = category.trim(),
                 paymentTool = paymentTool.trim(),
+                reminderAtMillis = reminderAtMillis,
                 isActive = true,
                 createdAt = now,
                 updatedAt = now
@@ -723,7 +725,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         name: String,
         amountPiastres: Long,
         category: String,
-        paymentTool: String
+        paymentTool: String,
+        reminderAtMillis: Long? = null
     ) {
         require(amountPiastres >= 0) { "obligation amount cannot be negative" }
         val obligation = onlineObligationDao.getById(id) ?: return
@@ -733,6 +736,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 amount = amountPiastres,
                 category = category.trim(),
                 paymentTool = paymentTool.trim(),
+                reminderAtMillis = reminderAtMillis,
                 updatedAt = LocalDate.now()
             )
         )

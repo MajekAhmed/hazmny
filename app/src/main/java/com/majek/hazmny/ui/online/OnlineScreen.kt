@@ -43,6 +43,14 @@ import com.majek.hazmny.ui.style.MoneyText
 import com.majek.hazmny.ui.style.PaidSwitch
 import com.majek.hazmny.ui.style.PickerField
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.TextFieldDefaults
@@ -85,6 +93,9 @@ fun OnlineScreen(
     onCategoryChange: (String) -> Unit = {},
     onToolChange: (String) -> Unit = {},
     onSaveObligation: () -> Unit = {},
+    onReminderToggle: () -> Unit = {},
+    onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onReminderTime: (Int, Int) -> Unit = { _, _ -> },
     onDeleteObligation: (Long) -> Unit = {},
     onUndoDelete: () -> Unit = {},
     onOpenInstallments: () -> Unit = {}
@@ -187,6 +198,9 @@ fun OnlineScreen(
                 onCategoryChange = onCategoryChange,
                 onToolChange = onToolChange,
                 onSave = onSaveObligation,
+                onReminderToggle = onReminderToggle,
+                onReminderDate = onReminderDate,
+                onReminderTime = onReminderTime,
                 onDelete = onDeleteObligation
             )
         }
@@ -249,7 +263,10 @@ private fun ObligationSheet(
     onCategoryChange: (String) -> Unit,
     onToolChange: (String) -> Unit,
     onSave: () -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onReminderToggle: () -> Unit = {},
+    onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onReminderTime: (Int, Int) -> Unit = { _, _ -> }
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -267,7 +284,10 @@ private fun ObligationSheet(
             onCategoryChange = onCategoryChange,
             onToolChange = onToolChange,
             onSave = onSave,
-            onDelete = onDelete
+            onDelete = onDelete,
+            onReminderToggle = onReminderToggle,
+            onReminderDate = onReminderDate,
+            onReminderTime = onReminderTime
         )
     }
 }
@@ -283,7 +303,10 @@ internal fun ObligationSheetSurface(
     onToolChange: (String) -> Unit,
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReminderToggle: () -> Unit = {},
+    onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    onReminderTime: (Int, Int) -> Unit = { _, _ -> }
 ) {
     Column(
         modifier = modifier
@@ -352,6 +375,13 @@ internal fun ObligationSheetSurface(
             emptyLabel = stringResource(R.string.obligation_tool_empty),
             options = stringArrayResource(R.array.obligation_tools).toList(),
             testTag = "obligation-tool"
+        )
+        Spacer(Modifier.height(10.dp))
+        ReminderSection(
+            state = state,
+            onToggle = onReminderToggle,
+            onDate = onReminderDate,
+            onTime = onReminderTime
         )
         if (state.sheetError) {
             Text(
@@ -438,6 +468,117 @@ private fun InstallmentsEntryCard(count: Int, monthlyPiastres: Long, onClick: ()
         )
     }
 }
+/**
+ * The reminder, under the name and the amount: a switch, and once it is on, the day and
+ * the time he picked. Both open the phone's own pickers, and both are shown before saving
+ * so he sees the exact moment the notification will come.
+ */
+@Composable
+private fun ReminderSection(
+    state: OnlineUiState,
+    onToggle: () -> Unit,
+    onDate: (Int, Int, Int) -> Unit,
+    onTime: (Int, Int) -> Unit
+) {
+    val context = LocalContext.current
+    val moment = state.reminderAtMillis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyStyle.CardRadius))
+            .background(HazmnyColors.AppBackground)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.obligation_reminder),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HazmnyColors.TextPrimary
+                )
+                Text(
+                    text = stringResource(R.string.obligation_reminder_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.TextSecondary
+                )
+            }
+            Switch(checked = state.reminderOn, onCheckedChange = { onToggle() })
+        }
+        if (state.reminderOn && moment != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ReminderPill(
+                    label = stringResource(R.string.obligation_reminder_date),
+                    value = moment.format(REMINDER_DATE),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    DatePickerDialog(
+                        context,
+                        { _, year, month, day -> onDate(year, month + 1, day) },
+                        moment.year,
+                        moment.monthValue - 1,
+                        moment.dayOfMonth
+                    ).show()
+                }
+                ReminderPill(
+                    label = stringResource(R.string.obligation_reminder_time),
+                    value = String.format(Locale.US, "%02d:%02d", moment.hour, moment.minute),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute -> onTime(hour, minute) },
+                        moment.hour,
+                        moment.minute,
+                        true
+                    ).show()
+                }
+            }
+        }
+        if (state.reminderPastError) {
+            Text(
+                text = stringResource(R.string.obligation_reminder_past),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.RedAlert,
+                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReminderPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(HazmnyColors.SurfaceWhite)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = HazmnyColors.TextPrimary
+        )
+    }
+}
+
+private val REMINDER_DATE: DateTimeFormatter = DateTimeFormatter
+    .ofPattern("d MMMM yyyy", Locale("ar", "EG"))
+    .withDecimalStyle(DecimalStyle.STANDARD)
+
 @Composable
 private fun SheetField(
     value: String,

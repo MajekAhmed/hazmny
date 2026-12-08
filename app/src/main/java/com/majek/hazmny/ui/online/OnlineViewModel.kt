@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Screen 5 — الأون لاين. The paid state is per month, so this loads the month's
@@ -79,7 +83,10 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
             amountText = "",
             categoryText = "",
             toolText = "",
-            sheetError = false
+            sheetError = false,
+            reminderOn = false,
+            reminderAtMillis = null,
+            reminderPastError = false
         )
     }
 
@@ -96,7 +103,10 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
                 amountText = (obligation.amount / 100L).toString(),
                 categoryText = obligation.category,
                 toolText = obligation.paymentTool,
-                sheetError = false
+                sheetError = false,
+                reminderOn = obligation.reminderAtMillis != null,
+                reminderAtMillis = obligation.reminderAtMillis,
+                reminderPastError = false
             )
         }
     }
@@ -121,11 +131,70 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         _state.value = _state.value.copy(toolText = text)
     }
 
+    /**
+     * The reminder switch. Turning it on starts at nine in the evening, today if that
+     * has not gone by yet and tomorrow if it has, so the field never opens on a moment
+     * that already passed; every part of it stays his to change.
+     */
+    fun toggleReminder() {
+        val current = _state.value
+        _state.value = if (current.reminderOn) {
+            current.copy(reminderOn = false, reminderAtMillis = null, reminderPastError = false)
+        } else {
+            current.copy(
+                reminderOn = true,
+                reminderAtMillis = current.reminderAtMillis ?: defaultReminderMillis(),
+                reminderPastError = false
+            )
+        }
+    }
+
+    fun setReminderDate(year: Int, month: Int, day: Int) {
+        val current = _state.value
+        val zone = ZoneId.systemDefault()
+        val time = Instant.ofEpochMilli(current.reminderAtMillis ?: defaultReminderMillis())
+            .atZone(zone)
+        val at = LocalDate.of(year, month, day).atTime(time.hour, time.minute)
+        _state.value = current.copy(
+            reminderAtMillis = at.atZone(zone).toInstant().toEpochMilli(),
+            reminderPastError = false
+        )
+    }
+
+    fun setReminderTime(hour: Int, minute: Int) {
+        val current = _state.value
+        val zone = ZoneId.systemDefault()
+        val date = Instant.ofEpochMilli(current.reminderAtMillis ?: defaultReminderMillis())
+            .atZone(zone)
+            .toLocalDate()
+        val at = date.atTime(hour, minute)
+        _state.value = current.copy(
+            reminderAtMillis = at.atZone(zone).toInstant().toEpochMilli(),
+            reminderPastError = false
+        )
+    }
+
+    private fun defaultReminderMillis(): Long {
+        val zone = ZoneId.systemDefault()
+        val now = LocalDateTime.now(zone)
+        var at = now.toLocalDate().atTime(21, 0)
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        return at.atZone(zone).toInstant().toEpochMilli()
+    }
+
     fun saveObligation() {
         val current = _state.value
         val amount = parsePiastres(current.amountText)
         if (current.nameText.isBlank() || amount <= 0L) {
             _state.value = current.copy(sheetError = true)
+            return
+        }
+        val reminderAt = if (current.reminderOn) current.reminderAtMillis else null
+        if (current.reminderOn &&
+            (reminderAt == null || reminderAt <= System.currentTimeMillis())
+        ) {
+            // A moment that has gone by cannot ring, so it is not saved as one.
+            _state.value = current.copy(reminderPastError = true)
             return
         }
         viewModelScope.launch {
@@ -135,7 +204,8 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
                         name = current.nameText,
                         amountPiastres = amount,
                         category = current.categoryText,
-                        paymentTool = current.toolText
+                        paymentTool = current.toolText,
+                        reminderAtMillis = reminderAt
                     )
                 } else {
                     repository.updateOnlineObligation(
@@ -143,7 +213,8 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
                         name = current.nameText,
                         amountPiastres = amount,
                         category = current.categoryText,
-                        paymentTool = current.toolText
+                        paymentTool = current.toolText,
+                        reminderAtMillis = reminderAt
                     )
                 }
                 _state.value = _state.value.copy(isSheetOpen = false, editingObligationId = null)

@@ -34,6 +34,11 @@ data class OnlineUiState(
     val categoryText: String = "",
     val toolText: String = "",
     val sheetError: Boolean = false,
+    /** The reminder: off, or on with the exact moment he picked. */
+    val reminderOn: Boolean = false,
+    val reminderAtMillis: Long? = null,
+    /** He picked a moment that has already gone by; the sheet says so instead of saving it. */
+    val reminderPastError: Boolean = false,
     /** A just-deleted obligation that can still be put back. */
     val undo: PendingUndo? = null
 ) {

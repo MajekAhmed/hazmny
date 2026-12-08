@@ -123,6 +123,11 @@
     <string name="obligation_amount">Amount</string>
     <string name="obligation_category">Category</string>
     <string name="obligation_tool">Paid with</string>
+    <string name="obligation_reminder">Reminder</string>
+    <string name="obligation_reminder_hint">A notification at the moment you pick</string>
+    <string name="obligation_reminder_date">Date</string>
+    <string name="obligation_reminder_time">Time</string>
+    <string name="obligation_reminder_past">That moment has passed. Pick a coming one.</string>
     <string name="obligation_delete">Delete bill</string>
     <string name="obligation_required">A name and an amount are required</string>
     <string name="purchases_card_tool">Purchases card</string>

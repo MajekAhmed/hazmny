@@ -134,6 +134,11 @@
     <string name="obligation_amount">المبلغ</string>
     <string name="obligation_category">التصنيف</string>
     <string name="obligation_tool">طريقة الدفع</string>
+    <string name="obligation_reminder">تذكير</string>
+    <string name="obligation_reminder_hint">تنبيه في الميعاد اللي تختاره</string>
+    <string name="obligation_reminder_date">التاريخ</string>
+    <string name="obligation_reminder_time">الوقت</string>
+    <string name="obligation_reminder_past">الميعاد ده عدّى، اختار ميعاد جاي.</string>
     <string name="obligation_delete">حذف الالتزام</string>
     <string name="obligation_required">الاسم والمبلغ مطلوبين</string>
     <string name="purchases_card_tool">كارت المشتريات</string>

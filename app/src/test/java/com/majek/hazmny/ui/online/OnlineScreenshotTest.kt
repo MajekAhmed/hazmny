@@ -172,6 +172,52 @@ class OnlineScreenshotTest {
     }
 
     @Test
+    fun onlineSheetReminderOn() {
+        // A moment picked by hand: 20 December 2026 at nine in the evening, Cairo time.
+        val moment = java.time.LocalDateTime.of(2026, 12, 20, 21, 0)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyScaffold(
+                    currentRoute = Routes.Online,
+                    onNavigate = {},
+                    bottomInset = 24.dp
+                ) { padding ->
+                    Box(
+                        modifier = Modifier
+                            .padding(padding)
+                            .fillMaxSize()
+                            .background(HazmnyColors.SurfaceWhite)
+                    ) {
+                        ObligationSheetSurface(
+                            state = sample.copy(
+                                isSheetOpen = true,
+                                editingObligationId = 3L,
+                                nameText = "اشتراك الإنترنت",
+                                amountText = "200",
+                                categoryText = "اتصالات",
+                                toolText = "كارت المشتريات",
+                                reminderOn = true,
+                                reminderAtMillis = moment
+                            ),
+                            onDismiss = {},
+                            onNameChange = {},
+                            onAmountChange = {},
+                            onCategoryChange = {},
+                            onToolChange = {},
+                            onSave = {},
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/online-sheet-reminder-ar.png")
+    }
+
+    @Test
     fun onlinePickerOpensItsList() {
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {
