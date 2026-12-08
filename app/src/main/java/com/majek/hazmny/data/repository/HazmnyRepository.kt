@@ -488,6 +488,41 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * Rows land as spends without an envelope: the file carries a category, not an envelope,
      * and the category is kept in the description.
      */
+    /**
+     * What an import would do, month by month, before a single row is written.
+     *
+     * The write reports what it did, but by then it is done. This is the half he sees first:
+     * which months are new, which already exist and would gain rows beside the ones he has
+     * already seen - with the total that month would then show - which months are closed and
+     * left alone, and which rows are here already from an earlier run.
+     */
+    suspend fun previewLegacyImport(plan: LegacyImportPlan): LegacyImportPreview {
+        val seen = legacyImportDao.allLegacyIds().toHashSet()
+        val months = plan.months.map { monthPlan ->
+            val existing = monthDao.getByMonthYear(monthPlan.month, monthPlan.year)
+            val fresh = monthPlan.rows.filter { it.id !in seen }
+            val existingSpend = existing?.let { month ->
+                val summary = getMonthSummary(month.id)
+                summary.cashSpent + summary.extraSpent
+            } ?: 0L
+            LegacyMonthPreview(
+                year = monthPlan.year,
+                month = monthPlan.month,
+                exists = existing != null,
+                isClosed = existing?.isClosed == true,
+                rowsToAdd = fresh.size,
+                rowsAlreadyImported = monthPlan.rows.size - fresh.size,
+                addedPiastres = fresh.sumOf { it.amountPiastres },
+                existingSpendPiastres = existingSpend
+            )
+        }
+        return LegacyImportPreview(
+            months = months,
+            rowsUnreadable = plan.droppedRows,
+            demoRows = plan.demoRows
+        )
+    }
+
     suspend fun importLegacy(plan: LegacyImportPlan, payday: Int = 25): LegacyImportResult {
         val seen = legacyImportDao.allLegacyIds().toHashSet()
         var created = 0
@@ -1126,6 +1161,58 @@ data class LegacyImportResult(
     val totalPiastres: Long
 ) {
     val isEmpty: Boolean get() = rowsWritten == 0 && rowsAlreadyImported == 0
+}
+
+/**
+ * One month as the dry run sees it: what is already there, what would be added, and what the
+ * month would then add up to. Nothing here has been written.
+ */
+data class LegacyMonthPreview(
+    val year: Int,
+    val month: Int,
+    /** The month is already in the app. */
+    val exists: Boolean,
+    /** The month is closed, so the import would leave it alone and report its rows instead. */
+    val isClosed: Boolean,
+    val rowsToAdd: Int,
+    val rowsAlreadyImported: Int,
+    val addedPiastres: Long,
+    /** What the month shows as spent today, before anything is added. */
+    val existingSpendPiastres: Long
+) {
+    /** What the month would show as spent after the import. */
+    val spendAfterPiastres: Long get() = existingSpendPiastres + addedPiastres
+
+    /**
+     * True when this month already exists and would end up with a different number than the
+     * one he has already seen there. That is the case the dry run has to say out loud.
+     */
+    val changesSeenNumbers: Boolean
+        get() = exists && !isClosed && addedPiastres > 0L
+}
+
+/** The whole dry run: every month it would touch, and the rows it could not use at all. */
+data class LegacyImportPreview(
+    val months: List<LegacyMonthPreview>,
+    /** Rows in the file that could not be read. */
+    val rowsUnreadable: Int,
+    /** Sample rows in the file, left out unless he asks for them. */
+    val demoRows: Int
+) {
+    val newMonths: Int get() = months.count { !it.exists }
+
+    /** Existing months whose numbers would change: the ones the dry run must name. */
+    val monthsThatChange: List<LegacyMonthPreview> get() = months.filter { it.changesSeenNumbers }
+
+    val closedMonths: List<LegacyMonthPreview> get() = months.filter { it.isClosed }
+
+    val rowsToAdd: Int get() = months.sumOf { it.rowsToAdd }
+
+    val rowsAlreadyImported: Int get() = months.sumOf { it.rowsAlreadyImported }
+
+    val totalPiastres: Long get() = months.sumOf { it.addedPiastres }
+
+    val isEmpty: Boolean get() = rowsToAdd == 0 && rowsAlreadyImported == 0
 }
 
 /** Everything the dashboard needs about one month, in piastres. */
