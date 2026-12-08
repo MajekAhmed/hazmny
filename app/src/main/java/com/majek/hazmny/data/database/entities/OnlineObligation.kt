@@ -31,6 +31,13 @@ data class OnlineObligation(
     @ColumnInfo(name = "end_date")
     val endDate: LocalDate? = null,
     val priority: Int = 0,
+    /**
+     * The moment he asked to be reminded about this obligation, as epoch milliseconds, or
+     * null when he did not. Per obligation and to the minute: the moment is his to pick, so
+     * it is stored as a moment, not as a rule.
+     */
+    @ColumnInfo(name = "reminder_at")
+    val reminderAtMillis: Long? = null,
     @ColumnInfo(name = "is_active")
     val isActive: Boolean = true,
     @ColumnInfo(name = "created_at")

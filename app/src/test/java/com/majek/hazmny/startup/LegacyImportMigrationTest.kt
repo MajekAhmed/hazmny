@@ -68,11 +68,11 @@ class LegacyImportMigrationTest {
         raw.close()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_7_8)
+            .addMigrations(AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(8, db.version)
+            assertEquals(9, db.version)
 
             db.execSQL(
                 "INSERT INTO `LegacyImportRow` (`legacy_id`, `month_id`, `imported_at`) " +

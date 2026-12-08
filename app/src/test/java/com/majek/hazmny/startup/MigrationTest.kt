@@ -55,7 +55,8 @@ class MigrationTest {
                 AppDatabase.MIGRATION_4_5,
                 AppDatabase.MIGRATION_5_6,
                 AppDatabase.MIGRATION_6_7,
-                AppDatabase.MIGRATION_7_8
+                AppDatabase.MIGRATION_7_8,
+                AppDatabase.MIGRATION_8_9
             )
             .build()
         try {
@@ -81,6 +82,9 @@ class MigrationTest {
 
                 // The release path's migration, applied to exactly that file.
                 AppDatabase.MIGRATION_3_4.migrate(db)
+                // MIGRATION_3_4 rebuilds the table from the v4 shape; the column v9 added is
+                // applied on top of the repaired table, which is the shape the DAO reads.
+                AppDatabase.MIGRATION_8_9.migrate(db)
             }
 
             val repository = HazmnyRepository(database)
