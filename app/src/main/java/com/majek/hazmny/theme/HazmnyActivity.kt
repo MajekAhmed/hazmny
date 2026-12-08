@@ -1,11 +1,14 @@
 package com.majek.hazmny.theme
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -14,10 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.majek.hazmny.R
 import com.majek.hazmny.data.crash.CrashLog
+import com.majek.hazmny.data.lock.AppLock
+import com.majek.hazmny.data.lock.LockSession
 import com.majek.hazmny.data.crash.CrashReportActivity
 import com.majek.hazmny.data.prefs.LanguagePrefs
 import com.majek.hazmny.navigation.HazmnyNavHost
+import com.majek.hazmny.ui.lock.LockScreen
 import com.majek.hazmny.ui.splash.HazmnySplashScreen
 import com.majek.hazmny.ui.splash.rememberAnimationsEnabled
 import java.util.Locale
@@ -27,6 +34,21 @@ import java.util.Locale
  * Navigation lives in [HazmnyNavHost]; this class only wires the theme.
  */
 class HazmnyActivity : ComponentActivity() {
+
+    /**
+     * Whether the lock screen is in front of the app. It is re-raised every time the app
+     * leaves the foreground, and the PIN itself is never held here for longer than the
+     * moment it takes to check it.
+     */
+    private val locked = mutableStateOf(false)
+
+    override fun onStop() {
+        super.onStop()
+        if (AppLock.isEnabled(this)) {
+            LockSession.unlocked = false
+            locked.value = true
+        }
+    }
 
     /**
      * The app runs in its own language, not the phone's: Arabic unless someone
@@ -58,6 +80,7 @@ class HazmnyActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
+        locked.value = AppLock.isEnabled(this) && !LockSession.unlocked
         setContent {
             HazmnyTheme {
                 Surface(
@@ -68,6 +91,22 @@ class HazmnyActivity : ComponentActivity() {
                     // so there is no white frame in between.
                     var showSplash by remember { mutableStateOf(true) }
                     val animationsEnabled = rememberAnimationsEnabled()
+                    var pin by remember { mutableStateOf("") }
+                    var wrongPin by remember { mutableStateOf(false) }
+                    val keyguard = remember { getSystemService(KeyguardManager::class.java) }
+                    val hasDeviceLock = keyguard?.isDeviceSecure == true
+                    // The phone's own screen lock, fingerprint included, is a second way
+                    // in: the app never sees the fingerprint, the system does the checking.
+                    val deviceLock = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        if (result.resultCode == RESULT_OK) {
+                            LockSession.unlocked = true
+                            locked.value = false
+                            pin = ""
+                            wrongPin = false
+                        }
+                    }
                     if (showSplash) {
                         HazmnySplashScreen(
                             animated = animationsEnabled,
@@ -75,6 +114,45 @@ class HazmnyActivity : ComponentActivity() {
                                 // The app got this far, so the old note has served its purpose.
                                 CrashLog.clear(this@HazmnyActivity)
                                 showSplash = false
+                            }
+                        )
+                    } else if (locked.value) {
+                        LockScreen(
+                            pin = pin,
+                            hasError = wrongPin,
+                            onDigit = { digit ->
+                                if (pin.length < AppLock.PIN_LENGTH) {
+                                    val next = pin + digit
+                                    pin = next
+                                    if (next.length == AppLock.PIN_LENGTH) {
+                                        if (AppLock.verify(this@HazmnyActivity, next)) {
+                                            LockSession.unlocked = true
+                                            locked.value = false
+                                            pin = ""
+                                            wrongPin = false
+                                        } else {
+                                            // The digits go, the dots empty, and the line
+                                            // under them says it was wrong.
+                                            pin = ""
+                                            wrongPin = true
+                                        }
+                                    }
+                                }
+                            },
+                            onBackspace = {
+                                pin = pin.dropLast(1)
+                                wrongPin = false
+                            },
+                            onDeviceLock = if (hasDeviceLock) {
+                                {
+                                    val intent = keyguard?.createConfirmDeviceCredentialIntent(
+                                        getString(R.string.lock_settings_title),
+                                        getString(R.string.lock_subtitle)
+                                    )
+                                    if (intent != null) deviceLock.launch(intent)
+                                }
+                            } else {
+                                null
                             }
                         )
                     } else {

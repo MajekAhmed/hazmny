@@ -277,6 +277,31 @@ class SettingsScreenshotTest {
         composeRule.onNodeWithTag("settings-list").performScrollToIndex(19)
         composeRule.onRoot().captureRoboImage("build/screenshots/settings-end-ar.png")
     }
+    @Test
+    fun settingsNotificationsSwitch() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyScaffold(
+                    currentRoute = Routes.Settings,
+                    onNavigate = {},
+                    bottomInset = 24.dp
+                ) { padding ->
+                    SettingsScreen(
+                        language = "ar",
+                        onLanguageChange = {},
+                        state = sample,
+                        locale = Locale("ar"),
+                        notificationsEnabled = true,
+                        onNotificationsChange = {},
+                        modifier = Modifier.padding(padding)
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(17)
+        composeRule.onRoot().captureRoboImage("build/screenshots/settings-notifications-ar.png")
+    }
+
     /** استرجاع asks first, because it replaces what he has now. */
     @Test
     fun restoreConfirmArabic() {

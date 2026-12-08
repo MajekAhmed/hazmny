@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.majek.hazmny.R
 import com.majek.hazmny.data.prefs.LanguagePrefs
+import com.majek.hazmny.data.prefs.NotificationPrefs
+import com.majek.hazmny.data.reminder.ReminderBook
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.ui.components.UndoBar
 import com.majek.hazmny.ui.components.FabInsets
@@ -86,6 +88,9 @@ fun SettingsScreen(
     onOpenIncome: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
+    onOpenAppLock: () -> Unit = {},
+    notificationsEnabled: Boolean = true,
+    onNotificationsChange: (Boolean) -> Unit = {},
     onShareBackup: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {},
     onAskCloseMonth: () -> Unit = {},
@@ -233,6 +238,68 @@ fun SettingsScreen(
                         )
                         Text(
                             text = stringResource(R.string.legacy_import_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الإشعارات ====================
+            item {
+                SectionTitle(stringResource(R.string.notifications_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("settings-notifications"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.notifications_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = HazmnyColors.TextPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.notifications_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HazmnyColors.TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = onNotificationsChange
+                        )
+                    }
+                }
+            }
+
+            // ==================== قفل التطبيق ====================
+            item {
+                SectionTitle(stringResource(R.string.lock_settings_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenAppLock)
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            .testTag("settings-lock"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lock_settings_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.lock_settings_hint),
                             style = MaterialTheme.typography.labelSmall,
                             color = HazmnyColors.TextSecondary
                         )
@@ -915,6 +982,7 @@ fun SettingsRouteContent(
     onOpenIncome: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
+    onOpenAppLock: () -> Unit = {},
     onShareBackup: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {}
 ) {
@@ -952,6 +1020,9 @@ fun SettingsRouteContent(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) viewModel.importBackup(context.contentResolver, uri) }
     var confirmRestore by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember {
+        mutableStateOf(com.majek.hazmny.data.prefs.NotificationPrefs.isEnabled(context))
+    }
 
     SettingsScreen(
         language = language.value,
@@ -977,6 +1048,21 @@ fun SettingsRouteContent(
         onOpenIncome = onOpenIncome,
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
+        onOpenAppLock = onOpenAppLock,
+        notificationsEnabled = notificationsEnabled,
+        onNotificationsChange = { enabled ->
+            NotificationPrefs.setEnabled(context, enabled)
+            notificationsEnabled = enabled
+            // Muting drops the alarms that were booked; unmuting books the moments still
+            // ahead. Either way his per-item times stay exactly as he set them.
+            scope.launch {
+                runCatching {
+                    val repository = com.majek.hazmny.data.repository.HazmnyRepository
+                        .getInstance(com.majek.hazmny.data.database.AppDatabase.getDatabase(context))
+                    ReminderBook.sync(context, repository.getOnlineObligations())
+                }
+            }
+        },
         onShareBackup = { viewModel.shareBackup(context) },
         onShareMonthSummary = { viewModel.shareMonthSummary(context) },
         onAskCloseMonth = viewModel::askToCloseMonth,

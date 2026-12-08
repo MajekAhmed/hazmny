@@ -23,18 +23,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(app))
-                val now = System.currentTimeMillis()
-                repository.getOnlineObligations()
-                    .filter { (it.reminderAtMillis ?: 0L) > now }
-                    .forEach {
-                        OnlineReminders.schedule(
-                            app,
-                            it.id,
-                            it.name,
-                            it.amount,
-                            it.reminderAtMillis ?: return@forEach
-                        )
-                    }
+                ReminderBook.sync(app, repository.getOnlineObligations())
             } catch (error: Exception) {
                 // A reminder that cannot be booked again is not worth crashing the boot for.
             } finally {

@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.majek.hazmny.R
+import com.majek.hazmny.data.prefs.NotificationPrefs
 import com.majek.hazmny.theme.HazmnyActivity
 import com.majek.hazmny.ui.format.formatPiastres
 
@@ -17,6 +18,10 @@ class ReminderReceiver : BroadcastReceiver() {
         val name = intent.getStringExtra(OnlineReminders.EXTRA_NAME) ?: return
         val amount = intent.getLongExtra(OnlineReminders.EXTRA_AMOUNT, 0L)
         val id = intent.getLongExtra(OnlineReminders.EXTRA_ID, 0L)
+
+        // Muted in الإعدادات: the alarm should not even have been booked, and if one
+        // slipped through, nothing is posted.
+        if (!NotificationPrefs.isEnabled(context)) return
 
         OnlineReminders.ensureChannel(context)
         if (!OnlineReminders.canNotify(context)) return
