@@ -171,7 +171,7 @@ fun AboutScreen(
 @Composable
 private fun AppMark() {
     Image(
-        painter = painterResource(R.drawable.logo_mascot),
+        painter = painterResource(R.drawable.logo_mascot_hd),
         contentDescription = stringResource(R.string.app_name),
         modifier = Modifier.size(92.dp)
     )
