@@ -307,4 +307,17 @@
     <string name="envelope_kind_variable">متغير</string>
     <string name="envelope_kind_items_hint">بنود ثابتة كل شهر، لكل واحدة قيمتها وعلامة مسدد — زي المرافق والأقساط</string>
     <string name="envelope_kind_variable_hint">من غير بنود: بتسجّل المصروف كل مرة بتصرف — زي مصروف البيت والشخصية</string>
+    <string name="import_dry_run_title">قبل ما نستورد</string>
+    <string name="import_dry_run_hint">دي نتيجة قراءة الملف قبل أي كتابة. مفيش حاجة اتغيرت لسه.</string>
+    <string name="import_stat_new_months">شهر جديد</string>
+    <string name="import_stat_rows">صف</string>
+    <string name="import_stat_total">الإجمالي</string>
+    <string name="import_change_warning">الشهور دي عندك بالفعل، وهيزيد عليها صفوف فتتغير أرقامها</string>
+    <string name="import_closed_title">شهور مقفولة، مش هتتغير</string>
+    <string name="import_month_change">من %1$s لـ %2$s</string>
+    <string name="import_month_closed_rows">%1$s صف مستني</string>
+    <string name="import_already">%1$s صف متسجل قبل كده وهيتخطى</string>
+    <string name="import_unreadable">%1$s صف في الملف مش مقروء وهيتخطى</string>
+    <string name="import_confirm">استيراد</string>
+    <string name="import_cancel">إلغاء</string>
 </resources>

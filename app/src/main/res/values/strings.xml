@@ -296,4 +296,17 @@
     <string name="envelope_kind_variable">Variable</string>
     <string name="envelope_kind_items_hint">Fixed lines every month, each with its value and a paid mark - like utilities and installments</string>
     <string name="envelope_kind_variable_hint">No fixed lines: you record each spend as it happens - like the household and personal envelopes</string>
+    <string name="import_dry_run_title">Before importing</string>
+    <string name="import_dry_run_hint">This is what reading the file found. Nothing has been written yet.</string>
+    <string name="import_stat_new_months">new months</string>
+    <string name="import_stat_rows">rows</string>
+    <string name="import_stat_total">total</string>
+    <string name="import_change_warning">These months already exist, and rows added beside the ones there will change their totals</string>
+    <string name="import_closed_title">Closed months, left untouched</string>
+    <string name="import_month_change">%1$s to %2$s</string>
+    <string name="import_month_closed_rows">%1$s rows waiting</string>
+    <string name="import_already">%1$s rows already imported, skipped</string>
+    <string name="import_unreadable">%1$s rows in the file could not be read, skipped</string>
+    <string name="import_confirm">Import</string>
+    <string name="import_cancel">Cancel</string>
 </resources>
