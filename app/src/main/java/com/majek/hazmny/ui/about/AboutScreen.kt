@@ -50,8 +50,8 @@ object AboutLinks {
     const val GitHub = "https://github.com/MajekAhmed"
     const val WhatsApp = "https://wa.me/201122296862"
 
-    /** للتطوير: the project's own page. Blank until he settles the repository's visibility. */
-    const val Project = ""
+    /** للتطوير: the project's own page, now that the repository is public. */
+    const val Project = "https://github.com/MajekAhmed/hazmny"
 }
 
 /**
@@ -146,9 +146,10 @@ fun AboutScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    // Blank until the project has a public address: the name alone, with no
-                    // link drawn under it, rather than a button that goes nowhere.
-                    text = AboutLinks.Project.ifBlank { stringResource(R.string.about_project_name) },
+                    // The project's name stays the label even now that it links somewhere: a
+                    // raw URL in a card reads like a debug value, and the card itself is the
+                    // link.
+                    text = stringResource(R.string.about_project_name),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = HazmnyColors.TextPrimary
