@@ -87,6 +87,7 @@ import com.majek.hazmny.ui.history.HistoryScreen
 import com.majek.hazmny.ui.addtransaction.AddTransactionRoute
 import com.majek.hazmny.ui.about.AboutLinks
 import com.majek.hazmny.ui.about.AboutScreen
+import com.majek.hazmny.ui.importer.LegacyImportRoute
 import com.majek.hazmny.ui.income.IncomeRoute
 import com.majek.hazmny.ui.reports.ReportsScreen
 import com.majek.hazmny.ui.reports.ReportsViewModel
@@ -132,6 +133,9 @@ object Routes {
     /** عن التطبيق: who wrote it and how to reach him, at the foot of الإعدادات. */
     const val About = "about"
 
+    /** استيراد بيانات النسخة القديمة: pick his 1.2 file, see the dry run, then agree. */
+    const val LegacyImport = "legacy_import"
+
     /** A past month, opened read-only from السجل. */
     const val MonthDetailRoute = "history_month/{monthId}"
 
@@ -156,6 +160,7 @@ private fun titleFor(route: String?): Int = when (route) {
     Routes.Reports -> R.string.reports_title
     Routes.Income -> R.string.income_title
     Routes.About -> R.string.about_title
+    Routes.LegacyImport -> R.string.legacy_import_title
     else -> R.string.app_name
 }
 
@@ -169,6 +174,7 @@ private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Reports -> Routes.Dashboard
     Routes.Income -> Routes.Dashboard
     Routes.About -> Routes.Dashboard
+    Routes.LegacyImport -> Routes.Dashboard
     Routes.MonthDetailRoute -> Routes.History
     Routes.MonthsHistory -> Routes.History
     else -> route
@@ -365,6 +371,9 @@ fun HazmnyNavHost() {
                     onTitle = { barTitle = it }
                 )
             }
+            composable(Routes.LegacyImport) {
+                LegacyImportRoute(onDone = { navController.popBackStack() })
+            }
             composable(Routes.About) {
                 val context = LocalContext.current
                 AboutScreen(
@@ -418,7 +427,8 @@ fun HazmnyNavHost() {
                 SettingsRoute(
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
-                    onOpenIncome = { navController.navigate(Routes.Income) }
+                    onOpenIncome = { navController.navigate(Routes.Income) },
+                    onOpenLegacyImport = { navController.navigate(Routes.LegacyImport) }
                 )
             }
         }
@@ -475,7 +485,8 @@ private fun DashboardRoute(
 private fun SettingsRoute(
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
-    onOpenAbout: () -> Unit = {}
+    onOpenAbout: () -> Unit = {},
+    onOpenLegacyImport: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember {
@@ -487,6 +498,7 @@ private fun SettingsRoute(
     SettingsRouteContent(
         onOpenIncome = onOpenIncome,
         onOpenAbout = onOpenAbout,
+        onOpenLegacyImport = onOpenLegacyImport,
         viewModel = viewModel,
         state = state,
         onOpenOnline = onOpenOnline

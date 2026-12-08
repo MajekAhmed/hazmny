@@ -320,4 +320,13 @@
     <string name="import_unreadable">%1$s صف في الملف مش مقروء، وهيتم تخطيه</string>
     <string name="import_confirm">استيراد</string>
     <string name="import_cancel">إلغاء</string>
+    <string name="legacy_import_title">استيراد بيانات النسخة القديمة</string>
+    <string name="legacy_import_caption">من ملف حزمني 1.2</string>
+    <string name="legacy_import_pick">هات ملف النسخة القديمة</string>
+    <string name="legacy_import_pick_hint">الملف اللي صدّرته من الإعدادات في الإصدار القديم، بصيغة JSON</string>
+    <string name="legacy_import_pick_action">اختار الملف</string>
+    <string name="legacy_import_working">بقرا الملف…</string>
+    <string name="legacy_import_failed">مش قادر أقرا الملف</string>
+    <string name="legacy_import_try_again">جرّب ملف تاني</string>
+    <string name="legacy_import_close">تمام</string>
 </resources>

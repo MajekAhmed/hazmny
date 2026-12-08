@@ -309,4 +309,13 @@
     <string name="import_unreadable">%1$s rows in the file could not be read, skipped</string>
     <string name="import_confirm">Import</string>
     <string name="import_cancel">Cancel</string>
+    <string name="legacy_import_title">Import from the old app</string>
+    <string name="legacy_import_caption">from a Hazmny 1.2 file</string>
+    <string name="legacy_import_pick">Choose the old backup file</string>
+    <string name="legacy_import_pick_hint">The JSON file you exported from the old app\'s settings</string>
+    <string name="legacy_import_pick_action">Choose file</string>
+    <string name="legacy_import_working">Reading the file…</string>
+    <string name="legacy_import_failed">Could not read the file</string>
+    <string name="legacy_import_try_again">Try another file</string>
+    <string name="legacy_import_close">Done</string>
 </resources>

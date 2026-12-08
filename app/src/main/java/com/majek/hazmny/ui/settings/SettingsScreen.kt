@@ -85,6 +85,7 @@ fun SettingsScreen(
     onOpenOnline: () -> Unit = {},
     onOpenIncome: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenLegacyImport: () -> Unit = {},
     onAskCloseMonth: () -> Unit = {},
     onDismissCloseConfirm: () -> Unit = {},
     onCloseMonth: () -> Unit = {},
@@ -202,6 +203,34 @@ fun SettingsScreen(
                         )
                         Text(
                             text = stringResource(R.string.income_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الاستيراد من النسخة القديمة ====================
+            item {
+                SectionTitle(stringResource(R.string.legacy_import_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenLegacyImport)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legacy_import_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legacy_import_caption),
                             style = MaterialTheme.typography.labelSmall,
                             color = HazmnyColors.TextSecondary
                         )
@@ -862,7 +891,8 @@ fun SettingsRouteContent(
     state: SettingsUiState,
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
-    onOpenAbout: () -> Unit = {}
+    onOpenAbout: () -> Unit = {},
+    onOpenLegacyImport: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -922,6 +952,7 @@ fun SettingsRouteContent(
         onOpenOnline = onOpenOnline,
         onOpenIncome = onOpenIncome,
         onOpenAbout = onOpenAbout,
+        onOpenLegacyImport = onOpenLegacyImport,
         onAskCloseMonth = viewModel::askToCloseMonth,
         onDismissCloseConfirm = viewModel::dismissCloseConfirm,
         onCloseMonth = viewModel::closeMonth,
