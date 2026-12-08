@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,8 @@ fun ReportsScreen(
     state: ReportsUiState,
     onWindowChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    locale: Locale = Locale("ar")
+    locale: Locale = Locale("ar"),
+    onOpenYearReport: () -> Unit = {}
 ) {
     when {
         state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -126,6 +128,22 @@ fun ReportsScreen(
             }
             SpendLineChart(series = state.series, locale = locale)
             EnvelopeRing(state = state)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(HazmnyRadii.pill))
+                    .background(SurfaceWhite)
+                    .clickable(onClick = onOpenYearReport)
+                    .padding(vertical = 14.dp)
+                    .testTag("reports-year"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.year_report_open),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HazmnyColors.NavyPrimary
+                )
+            }
             Spacer(Modifier.height(HazmnySpacing.xl))
         }
     }

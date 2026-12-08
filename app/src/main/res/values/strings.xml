@@ -128,6 +128,12 @@
     <string name="lock_wrong">Wrong PIN</string>
     <string name="lock_delete">Delete</string>
     <string name="lock_use_device">Use the phone lock</string>
+    <string name="year_report_title">Year report</string>
+    <string name="year_report_open">Year report for every envelope</string>
+    <string name="year_report_hero">Envelope spending in %1$s</string>
+    <string name="year_report_average">%1$s a month, over %2$s months</string>
+    <string name="year_report_note">Envelope spending only. Extra expenses and online bills are not inside an envelope.</string>
+    <string name="year_report_empty">Nothing recorded in this year yet</string>
     <string name="widget_remaining_label">Left this month</string>
     <string name="widget_spent">Spent %1$s</string>
     <string name="notifications_title">Notifications</string>

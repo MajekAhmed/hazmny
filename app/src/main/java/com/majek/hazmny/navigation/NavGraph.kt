@@ -70,6 +70,8 @@ import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.ui.components.GooeyNavBar
 import com.majek.hazmny.ui.components.NavTab
 import com.majek.hazmny.ui.lock.AppLockScreen
+import com.majek.hazmny.ui.reports.YearReportScreen
+import com.majek.hazmny.ui.reports.YearReportViewModel
 import com.majek.hazmny.ui.online.OnlineScreen
 import com.majek.hazmny.ui.online.OnlineViewModel
 import com.majek.hazmny.ui.dashboard.DashboardScreen
@@ -137,6 +139,9 @@ object Routes {
     /** استيراد بيانات النسخة القديمة: pick his 1.2 file, see the dry run, then agree. */
     const val LegacyImport = "legacy_import"
 
+    /** تقرير السنة: what each envelope took across one year. */
+    const val YearReport = "year_report"
+
     /** قفل التطبيق: the four digits asked for when the app opens. */
     const val AppLock = "app_lock"
 
@@ -166,6 +171,7 @@ private fun titleFor(route: String?): Int = when (route) {
     Routes.About -> R.string.about_title
     Routes.LegacyImport -> R.string.legacy_import_title
     Routes.AppLock -> R.string.lock_settings_title
+    Routes.YearReport -> R.string.year_report_title
     else -> R.string.app_name
 }
 
@@ -181,6 +187,7 @@ private fun activeTabFor(route: String?): String? = when (route) {
     Routes.About -> Routes.Dashboard
     Routes.LegacyImport -> Routes.Dashboard
     Routes.AppLock -> Routes.Dashboard
+    Routes.YearReport -> Routes.Dashboard
     Routes.MonthDetailRoute -> Routes.History
     Routes.MonthsHistory -> Routes.History
     else -> route
@@ -383,6 +390,9 @@ fun HazmnyNavHost() {
             composable(Routes.AppLock) {
                 AppLockScreen(onBack = { navController.popBackStack() })
             }
+            composable(Routes.YearReport) {
+                YearReportRoute()
+            }
             composable(Routes.About) {
                 val context = LocalContext.current
                 AboutScreen(
@@ -517,9 +527,23 @@ private fun SettingsRoute(
     )
 }
 
+/** Wires تقرير السنة to its ViewModel. */
+@Composable
+private fun YearReportRoute() {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: YearReportViewModel =
+        viewModel(factory = YearReportViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+    YearReportScreen(state = state, locale = locale)
+}
+
 /** Wires التقارير to its ViewModel. */
 @Composable
-private fun ReportsRoute() {
+private fun ReportsRoute(onOpenYearReport: () -> Unit = {}) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val repository = remember {
@@ -531,7 +555,8 @@ private fun ReportsRoute() {
     ReportsScreen(
         state = state,
         onWindowChange = viewModel::setWindow,
-        locale = locale
+        locale = locale,
+        onOpenYearReport = onOpenYearReport
     )
 }
 

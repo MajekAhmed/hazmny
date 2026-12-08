@@ -333,6 +333,16 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
+    /**
+     * What each envelope spent across a whole year, for the yearly report. Same rows the
+     * months draw, summed over the twelve months of that year.
+     */
+    suspend fun getYearEnvelopeTotals(year: Int): List<MonthEnvelopeDao.EnvelopePeriodSpend> =
+        monthEnvelopeDao.getSpentByEnvelopeBetween(
+            fromKey = year * 100 + 1,
+            toKey = year * 100 + 12
+        )
+
     /** One envelope of a month with its expenses, for the detail screen. */
     suspend fun getEnvelopeDetail(monthEnvelopeId: Long): EnvelopeDetail? {
         val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId) ?: return null

@@ -139,6 +139,12 @@
     <string name="lock_wrong">الرقم السري غلط</string>
     <string name="lock_delete">حذف</string>
     <string name="lock_use_device">افتح بقفل الموبايل</string>
+    <string name="year_report_title">تقرير السنة</string>
+    <string name="year_report_open">تقرير السنة لكل ظرف</string>
+    <string name="year_report_hero">مصروف الظروف في %1$s</string>
+    <string name="year_report_average">%1$s في الشهر، على %2$s شهر</string>
+    <string name="year_report_note">ده مصروف الظروف بس. المصاريف الإضافية وفواتير الأون لاين مش جوّه ظرف.</string>
+    <string name="year_report_empty">مفيش مصروف مسجل في السنة دي لسه</string>
     <string name="widget_remaining_label">الباقي من الشهر</string>
     <string name="widget_spent">المصروف %1$s</string>
     <string name="notifications_title">الإشعارات</string>
