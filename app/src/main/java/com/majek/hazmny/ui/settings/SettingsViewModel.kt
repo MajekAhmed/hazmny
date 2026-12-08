@@ -187,6 +187,66 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
         }
     }
 
+    /**
+     * Draws the month he is looking at as one picture and hands it to the share sheet, so it
+     * can go to a group or a chat. The figures are the same rows the dashboard draws, read
+     * once here and passed to the drawing, never recomputed on the way out.
+     */
+    fun shareMonthSummary(context: android.content.Context) {
+        viewModelScope.launch {
+            val message = try {
+                val month = repository.getLatestMonth() ?: error("مفيش شهر مفتوح")
+                val summary = repository.getMonthSummary(month.id)
+                val spent = summary.cashSpent + summary.extraSpent
+                val share = com.majek.hazmny.ui.share.MonthSummaryShare(
+                    monthLabel = com.majek.hazmny.ui.format.formatMonthYear(
+                        month.month,
+                        month.year,
+                        java.util.Locale("ar", "EG")
+                    ),
+                    incomePiastres = summary.income,
+                    spentPiastres = spent,
+                    remainingPiastres = summary.income - spent,
+                    envelopes = repository.getEnvelopeBalances(month.id)
+                        .sortedByDescending { it.spentPiastres }
+                        .map {
+                            com.majek.hazmny.ui.share.ShareEnvelopeRow(
+                                name = it.name,
+                                spentPiastres = it.spentPiastres,
+                                allocatedPiastres = it.allocatedPiastres
+                            )
+                        }
+                )
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+                    val file = java.io.File(dir, "hazmny-${month.year}-${month.month}.png")
+                    file.outputStream().use { out ->
+                        com.majek.hazmny.ui.share.MonthSummaryImage.render(context, share)
+                            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                    androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                }
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    android.content.Intent.createChooser(send, null)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "الملخص جاهز للمشاركة"
+            } catch (error: Exception) {
+                "فشل إنشاء الملخص: ${error.message ?: error.javaClass.simpleName}"
+            }
+            _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
     /** Puts a backup file back, replacing everything that is there now. */
     fun importBackup(resolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {

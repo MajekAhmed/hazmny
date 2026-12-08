@@ -87,6 +87,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onShareBackup: () -> Unit = {},
+    onShareMonthSummary: () -> Unit = {},
     onAskCloseMonth: () -> Unit = {},
     onDismissCloseConfirm: () -> Unit = {},
     onCloseMonth: () -> Unit = {},
@@ -367,6 +368,16 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(CircleShape)
                                 .clickable(onClick = onExportBackup)
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_share_month),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onShareMonthSummary)
                                 .padding(horizontal = 14.dp, vertical = 14.dp)
                         )
                         Text(
@@ -904,7 +915,8 @@ fun SettingsRouteContent(
     onOpenIncome: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
-    onShareBackup: () -> Unit = {}
+    onShareBackup: () -> Unit = {},
+    onShareMonthSummary: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -966,6 +978,7 @@ fun SettingsRouteContent(
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onShareBackup = { viewModel.shareBackup(context) },
+        onShareMonthSummary = { viewModel.shareMonthSummary(context) },
         onAskCloseMonth = viewModel::askToCloseMonth,
         onDismissCloseConfirm = viewModel::dismissCloseConfirm,
         onCloseMonth = viewModel::closeMonth,

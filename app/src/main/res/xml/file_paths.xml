@@ -2,4 +2,5 @@
 <!-- The one folder the app shares files from: the backup it just wrote, and nothing else. -->
 <paths>
     <cache-path name="shared_backups" path="backups/" />
+    <cache-path name="shared_images" path="shared/" />
 </paths>

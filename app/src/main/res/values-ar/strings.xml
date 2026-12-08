@@ -216,6 +216,7 @@
     <string name="undo_deleted_envelope">تم حذف الظرف</string>
     <string name="settings_backup">النسخة الاحتياطية</string>
     <string name="settings_backup_export">تصدير نسخة احتياطية</string>
+    <string name="settings_share_month">مشاركة ملخص الشهر</string>
     <string name="settings_backup_share">مشاركة نسخة احتياطية</string>
     <string name="settings_backup_restore">استرجاع من نسخة احتياطية</string>
     <string name="settings_restore_confirm_title">استرجاع من نسخة احتياطية</string>

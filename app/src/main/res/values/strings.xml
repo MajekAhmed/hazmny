@@ -206,6 +206,7 @@
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_export">Export a backup</string>
     <string name="settings_backup_restore">Restore from a backup</string>
+    <string name="settings_share_month">Share the month summary</string>
     <string name="settings_backup_share">Share a backup</string>
     <string name="settings_restore_confirm_title">Restore from a backup</string>
     <string name="settings_restore_confirm_body">This replaces every envelope, item and payment you have now with what is in the file. It cannot be undone.</string>
