@@ -30,7 +30,9 @@ import java.util.Locale
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.isRoot
 
 /** الإعدادات: the language, the envelopes, the way into the online bills and closing the month. */
@@ -81,9 +83,9 @@ class SettingsScreenshotTest {
         }
         composeRule.onRoot().captureRoboImage("build/screenshots/settings-ar.png")
         // The backup rows sit below the fold.
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(13)
-        composeRule.onRoot().captureRoboImage("build/screenshots/settings-profile-ar.png")
         composeRule.onNodeWithTag("settings-list").performScrollToIndex(15)
+        composeRule.onRoot().captureRoboImage("build/screenshots/settings-profile-ar.png")
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(17)
         composeRule.onRoot().captureRoboImage("build/screenshots/settings-backup-ar.png")
     }
 
@@ -192,7 +194,7 @@ class SettingsScreenshotTest {
             }
         }
         // The month section sits at the bottom of the list.
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(17)
+        composeRule.onNodeWithTag("settings-list").performScrollToNode(hasText("إغلاق الشهر"))
         composeRule.onNodeWithText("إغلاق الشهر").performClick()
         assertEquals(1, asked)
         assertEquals(0, closed)
@@ -272,7 +274,7 @@ class SettingsScreenshotTest {
                 }
             }
         }
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(17)
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(19)
         composeRule.onRoot().captureRoboImage("build/screenshots/settings-end-ar.png")
     }
     /** استرجاع asks first, because it replaces what he has now. */
@@ -300,7 +302,8 @@ class SettingsScreenshotTest {
                 }
             }
         }
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(13)
+        composeRule.onNodeWithTag("settings-list")
+            .performScrollToNode(hasText("استرجاع من نسخة احتياطية"))
         composeRule.onNodeWithText("استرجاع من نسخة احتياطية").performClick()
         // The dialog lives in its own window: capture that root on its own, no scrim.
         composeRule.onAllNodes(isRoot())[1]

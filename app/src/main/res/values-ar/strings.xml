@@ -216,6 +216,7 @@
     <string name="undo_deleted_envelope">تم حذف الظرف</string>
     <string name="settings_backup">النسخة الاحتياطية</string>
     <string name="settings_backup_export">تصدير نسخة احتياطية</string>
+    <string name="settings_backup_share">مشاركة نسخة احتياطية</string>
     <string name="settings_backup_restore">استرجاع من نسخة احتياطية</string>
     <string name="settings_restore_confirm_title">استرجاع من نسخة احتياطية</string>
     <string name="settings_restore_confirm_body">ده هيستبدل كل الأظرف والبنود والدفعات اللي موجودة دلوقتي باللي في الملف. مفيش رجوع بعد كده.</string>
@@ -323,7 +324,7 @@
     <string name="legacy_import_title">استيراد بيانات النسخة القديمة</string>
     <string name="legacy_import_caption">من ملف حزمني 1.2</string>
     <string name="legacy_import_pick">هات ملف النسخة القديمة</string>
-    <string name="legacy_import_pick_hint">الملف اللي صدّرته من الإعدادات في الإصدار القديم، بصيغة JSON</string>
+    <string name="legacy_import_pick_hint">الملف اللي صدّرته من الإعدادات في الإصدار القديم</string>
     <string name="legacy_import_pick_action">اختار الملف</string>
     <string name="legacy_import_working">بقرا الملف…</string>
     <string name="legacy_import_failed">مش قادر أقرا الملف</string>

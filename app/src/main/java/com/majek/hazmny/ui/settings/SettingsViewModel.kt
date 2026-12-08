@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -140,6 +141,45 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                     } ?: error("مش قادر أكتب الملف")
                 }
                 "تم تصدير النسخة الاحتياطية"
+            } catch (error: Exception) {
+                "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
+            }
+            _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
+    /**
+     * Writes the snapshot to a file in the app's own cache and hands it to the share sheet,
+     * so it can go straight to Drive, WhatsApp or his own files without hunting for a folder.
+     * The file lives under the one path the provider exposes, and nowhere else.
+     */
+    fun shareBackup(context: android.content.Context) {
+        viewModelScope.launch {
+            val message = try {
+                val json = repository.exportBackup(
+                    appVersion = BuildConfig.VERSION_NAME,
+                    createdAt = LocalDateTime.now().toString()
+                )
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.cacheDir, "backups").apply { mkdirs() }
+                    val file = java.io.File(dir, "hazmny-backup-${LocalDate.now()}.json")
+                    file.writeText(json)
+                    androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                }
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    android.content.Intent.createChooser(send, null)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "النسخة جاهزة للمشاركة"
             } catch (error: Exception) {
                 "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
             }

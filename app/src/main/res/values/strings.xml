@@ -206,6 +206,7 @@
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_export">Export a backup</string>
     <string name="settings_backup_restore">Restore from a backup</string>
+    <string name="settings_backup_share">Share a backup</string>
     <string name="settings_restore_confirm_title">Restore from a backup</string>
     <string name="settings_restore_confirm_body">This replaces every envelope, item and payment you have now with what is in the file. It cannot be undone.</string>
     <string name="settings_restore_confirm_action">Restore</string>
@@ -312,7 +313,7 @@
     <string name="legacy_import_title">Import from the old app</string>
     <string name="legacy_import_caption">from a Hazmny 1.2 file</string>
     <string name="legacy_import_pick">Choose the old backup file</string>
-    <string name="legacy_import_pick_hint">The JSON file you exported from the old app\'s settings</string>
+    <string name="legacy_import_pick_hint">The file you exported from the old app\'s settings</string>
     <string name="legacy_import_pick_action">Choose file</string>
     <string name="legacy_import_working">Reading the file…</string>
     <string name="legacy_import_failed">Could not read the file</string>

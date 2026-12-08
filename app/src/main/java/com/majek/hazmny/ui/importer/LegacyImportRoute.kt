@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.majek.hazmny.R
@@ -97,7 +98,7 @@ fun LegacyImportRoute(
 }
 
 @Composable
-private fun Message(
+internal fun Message(
     title: String,
     body: String?,
     onClick: (() -> Unit)? = null,
@@ -130,7 +131,8 @@ private fun Message(
                 Text(
                     text = body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = HazmnyColors.TextSecondary
+                    color = HazmnyColors.TextSecondary,
+                    textAlign = TextAlign.Center
                 )
             }
             if (onClick != null && action != null) {
