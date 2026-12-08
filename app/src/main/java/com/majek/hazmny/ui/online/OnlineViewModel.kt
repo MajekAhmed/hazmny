@@ -1,9 +1,11 @@
 package com.majek.hazmny.ui.online
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.R
+import com.majek.hazmny.data.reminder.OnlineReminders
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.components.PendingUndo
 import kotlinx.coroutines.Job
@@ -23,7 +25,11 @@ import java.time.ZoneId
  * payment rows rather than the obligation list: the same obligation appears once
  * per month, with its own mark.
  */
-class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
+class OnlineViewModel(
+    private val repository: HazmnyRepository,
+    /** Only to book the reminder alarm; a test builds the ViewModel without it. */
+    private val appContext: Context? = null
+) : ViewModel() {
 
     /** The obligation a delete can still be taken back from, and its timer. */
     private var undoJob: Job? = null
@@ -199,7 +205,7 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         }
         viewModelScope.launch {
             try {
-                if (current.editingObligationId == null) {
+                val savedId = if (current.editingObligationId == null) {
                     repository.createOnlineObligation(
                         name = current.nameText,
                         amountPiastres = amount,
@@ -216,7 +222,9 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
                         paymentTool = current.toolText,
                         reminderAtMillis = reminderAt
                     )
+                    current.editingObligationId
                 }
+                bookReminder(savedId, current.nameText, amount, reminderAt)
                 _state.value = _state.value.copy(isSheetOpen = false, editingObligationId = null)
                 refresh()
             } catch (error: Exception) {
@@ -229,6 +237,7 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 repository.softDeleteOnlineObligation(id)
+                appContext?.let { OnlineReminders.cancel(it, id) }
                 _state.value = _state.value.copy(
                     isSheetOpen = false,
                     editingObligationId = null,
@@ -257,6 +266,28 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         }
     }
 
+    /** Books, or drops, the alarm that goes with one saved obligation. */
+    private fun bookReminder(id: Long, name: String, amountPiastres: Long, atMillis: Long?) {
+        val context = appContext ?: return
+        if (atMillis == null) {
+            OnlineReminders.cancel(context, id)
+        } else {
+            OnlineReminders.schedule(context, id, name.trim(), amountPiastres, atMillis)
+        }
+    }
+
+    /** The obligation already holds its reminder; this only books it again. */
+    private suspend fun bookStoredReminder(obligationId: Long) {
+        val context = appContext ?: return
+        val obligation = repository.getOnlineObligations().firstOrNull { it.id == obligationId }
+        val at = obligation?.reminderAtMillis
+        if (obligation == null || at == null) {
+            OnlineReminders.cancel(context, obligationId)
+        } else {
+            OnlineReminders.schedule(context, obligation.id, obligation.name, obligation.amount, at)
+        }
+    }
+
     private fun holdUndo() {
         undoJob?.cancel()
         undoJob = viewModelScope.launch {
@@ -275,6 +306,15 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 repository.markOnlinePaid(paymentId, !row.isPaid)
+                if (appContext != null) {
+                    if (!row.isPaid) {
+                        // Paid: nothing left to be reminded about this month.
+                        OnlineReminders.cancel(appContext, row.obligationId)
+                    } else {
+                        // Taken back to unpaid: the reminder he set comes back with it.
+                        bookStoredReminder(row.obligationId)
+                    }
+                }
                 refresh()
             } catch (error: Exception) {
                 // A closed month refuses the write; the screen already shows it read-only.
@@ -282,10 +322,13 @@ class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
         }
     }
 
-    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: HazmnyRepository,
+        private val appContext: Context? = null
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return OnlineViewModel(repository) as T
+            return OnlineViewModel(repository, appContext) as T
         }
     }
 }

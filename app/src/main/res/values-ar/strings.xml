@@ -134,6 +134,10 @@
     <string name="obligation_amount">المبلغ</string>
     <string name="obligation_category">التصنيف</string>
     <string name="obligation_tool">طريقة الدفع</string>
+    <string name="reminder_channel">تذكيرات الالتزامات</string>
+    <string name="reminder_channel_description">تنبيه في الميعاد اللي تختاره لالتزام أونلاين</string>
+    <string name="reminder_title">تذكير بسداد %1$s</string>
+    <string name="reminder_body">%1$s لسه مستنية تتدفع</string>
     <string name="obligation_reminder">تذكير</string>
     <string name="obligation_reminder_hint">تنبيه في الميعاد اللي تختاره</string>
     <string name="obligation_reminder_date">التاريخ</string>

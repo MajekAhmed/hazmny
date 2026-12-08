@@ -51,6 +51,10 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.material3.Switch
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import com.majek.hazmny.data.reminder.OnlineReminders
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.TextFieldDefaults
@@ -481,6 +485,13 @@ private fun ReminderSection(
     onTime: (Int, Int) -> Unit
 ) {
     val context = LocalContext.current
+    // The phone only shows a notification once he has allowed it, so the first time he
+    // switches the reminder on, the app asks. Either answer, the reminder is still his
+    // to set: refusing the permission only keeps the phone quiet, and the switch says so
+    // by staying exactly where he put it.
+    val askPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { onToggle() }
     val moment = state.reminderAtMillis?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
     }
@@ -504,7 +515,16 @@ private fun ReminderSection(
                     color = HazmnyColors.TextSecondary
                 )
             }
-            Switch(checked = state.reminderOn, onCheckedChange = { onToggle() })
+            Switch(
+                checked = state.reminderOn,
+                onCheckedChange = {
+                    if (!state.reminderOn && !OnlineReminders.canNotify(context)) {
+                        askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onToggle()
+                    }
+                }
+            )
         }
         if (state.reminderOn && moment != null) {
             Spacer(Modifier.height(8.dp))

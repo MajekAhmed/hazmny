@@ -123,6 +123,10 @@
     <string name="obligation_amount">Amount</string>
     <string name="obligation_category">Category</string>
     <string name="obligation_tool">Paid with</string>
+    <string name="reminder_channel">Bill reminders</string>
+    <string name="reminder_channel_description">A reminder at the moment you pick for an online bill</string>
+    <string name="reminder_title">Reminder to pay %1$s</string>
+    <string name="reminder_body">%1$s is still due</string>
     <string name="obligation_reminder">Reminder</string>
     <string name="obligation_reminder_hint">A notification at the moment you pick</string>
     <string name="obligation_reminder_date">Date</string>

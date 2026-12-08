@@ -677,7 +677,8 @@ private fun OnlineRoute(onOpenInstallments: () -> Unit = {}) {
     val repository = remember {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
     }
-    val viewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.Factory(repository))
+    val viewModel: OnlineViewModel =
+        viewModel(factory = OnlineViewModel.Factory(repository, context.applicationContext))
     val state by viewModel.state.collectAsState()
 
     OnlineScreen(
