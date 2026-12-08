@@ -1,0 +1,25 @@
+{
+  "app": "hazmny",
+  "kind": "backup",
+  "version": 1,
+  "at": "2026-11-28T19:41:00.000Z",
+  "settings": {
+    "onboarded": true,
+    "currency": "EGP",
+    "monthStart": 21,
+    "demo": false,
+    "autoBackup": true,
+    "lastAutoBackup": "2026-11-28"
+  },
+  "txs": [
+    { "id": "t1", "amount": 385.5, "cat": "food", "note": "سوبر ماركت", "date": "2026-11-05", "ts": 1762400000000 },
+    { "id": "t2", "amount": 400, "cat": "transport", "note": "", "date": "2026-11-25", "ts": 1764100000000 },
+    { "id": "t3", "amount": 95.25, "cat": "house", "note": "منظفات", "date": "2026-11-30", "ts": 1764500000000 },
+    { "id": "t4", "amount": 70, "cat": "card", "note": "كارد المشتريات", "date": "2026-10-02", "ts": 1760000000000 },
+    { "id": "t5", "amount": 50, "cat": "personal", "note": "", "date": "2026-10-21", "ts": 1761000000000 },
+    { "id": "t6", "amount": 60, "cat": "extra", "note": "تصليح", "date": "2026-11-21", "ts": 1763700000000 },
+    { "id": "t7", "amount": 45, "cat": "fun", "note": "قهوة", "date": "2026-11-06", "ts": 1762400000000, "demo": true },
+    { "id": "t8", "amount": 30, "cat": "food", "note": "تاريخ بايظ", "date": "2026-13-40", "ts": 1762400000000 },
+    { "id": "t9", "amount": 20, "cat": "health", "note": "من غير تاريخ", "ts": 1762400000000 }
+  ]
+}

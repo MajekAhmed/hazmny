@@ -1,0 +1,239 @@
+package com.majek.hazmny.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import android.content.ContentResolver
+import android.net.Uri
+import com.majek.hazmny.BuildConfig
+import com.majek.hazmny.R
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.components.PendingUndo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** الإعدادات: the envelopes and closing the month. The language stays with its own prefs. */
+class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() {
+
+    private var undoJob: Job? = null
+
+    private val _state = MutableStateFlow(SettingsUiState())
+    val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = try {
+                val month = repository.getLatestMonth()
+                SettingsUiState(
+                    isLoading = false,
+                    envelopes = repository.getEnvelopeTemplates().map { envelope ->
+                        SettingsEnvelopeRow(envelope.id, envelope.name, envelope.isActive)
+                    },
+                    hasMonth = month != null,
+                    month = month?.month ?: 1,
+                    year = month?.year ?: 2026,
+                    isMonthClosed = month?.isClosed ?: false
+                )
+            } catch (error: Exception) {
+                _state.value.copy(isLoading = false, hasError = true)
+            }
+        }
+    }
+
+    fun openNewEnvelope() {
+        _state.value = _state.value.copy(
+            isSheetOpen = true,
+            editingEnvelopeId = null,
+            nameText = "",
+            activeText = true,
+            sheetError = false
+        )
+    }
+
+    fun openEnvelope(id: Long) {
+        val row = _state.value.envelopes.firstOrNull { it.id == id } ?: return
+        _state.value = _state.value.copy(
+            isSheetOpen = true,
+            editingEnvelopeId = id,
+            nameText = row.name,
+            activeText = row.isActive,
+            sheetError = false
+        )
+    }
+
+    fun dismissSheet() {
+        _state.value = _state.value.copy(isSheetOpen = false, editingEnvelopeId = null, sheetError = false)
+    }
+
+    fun onNameChange(value: String) {
+        _state.value = _state.value.copy(nameText = value, sheetError = false)
+    }
+
+    fun onActiveChange(active: Boolean) {
+        _state.value = _state.value.copy(activeText = active)
+    }
+
+    fun saveEnvelope() {
+        val current = _state.value
+        if (current.nameText.isBlank()) {
+            _state.value = current.copy(sheetError = true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val editingId = current.editingEnvelopeId
+                if (editingId == null) {
+                    repository.createEnvelope(current.nameText)
+                } else {
+                    repository.updateEnvelope(editingId, current.nameText, null, null, current.activeText)
+                }
+                _state.value = _state.value.copy(isSheetOpen = false, editingEnvelopeId = null)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(sheetError = true)
+            }
+        }
+    }
+
+    fun deleteEnvelope(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.deleteEnvelope(id)
+                _state.value = _state.value.copy(
+                    isSheetOpen = false,
+                    editingEnvelopeId = null,
+                    undo = PendingUndo(id, R.string.undo_deleted_envelope)
+                )
+                refresh()
+                holdUndo()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(sheetError = true)
+            }
+        }
+    }
+
+    // ==================== Backup ====================
+
+    /** Writes the whole database to the file he picked. */
+    fun exportBackup(resolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val message = try {
+                val json = repository.exportBackup(
+                    appVersion = BuildConfig.VERSION_NAME,
+                    createdAt = LocalDateTime.now().toString()
+                )
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray())
+                    } ?: error("مش قادر أكتب الملف")
+                }
+                "تم تصدير النسخة الاحتياطية"
+            } catch (error: Exception) {
+                "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
+            }
+            _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
+    /** Puts a backup file back, replacing everything that is there now. */
+    fun importBackup(resolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val message = try {
+                val json = withContext(Dispatchers.IO) {
+                    resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("مش قادر أقرا الملف")
+                }
+                val report = repository.restoreBackup(json)
+                refresh()
+                if (report.migrated) {
+                    "تم استرجاع النسخة الاحتياطية وترقيتها من إصدار ${report.fromVersion} لإصدار ${report.toVersion}"
+                } else {
+                    "تم استرجاع النسخة الاحتياطية"
+                }
+            } catch (error: Exception) {
+                "فشل الاسترجاع: ${error.message ?: error.javaClass.simpleName}"
+            }
+            _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
+    fun dismissBackupMessage() {
+        _state.value = _state.value.copy(backupMessage = null)
+    }
+
+    /** Puts the deleted envelope back in its own place in the order. */
+    fun undoDelete() {
+        val undo = _state.value.undo ?: return
+        undoJob?.cancel()
+        viewModelScope.launch {
+            try {
+                repository.restoreEnvelope(undo.id)
+                _state.value = _state.value.copy(undo = null)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(undo = null)
+            }
+        }
+    }
+
+    private fun holdUndo() {
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            delay(6_000L)
+            _state.value = _state.value.copy(undo = null)
+        }
+    }
+
+    fun moveEnvelope(id: Long, direction: Int) {
+        viewModelScope.launch {
+            try {
+                repository.moveEnvelope(id, up = direction < 0)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(hasError = true)
+            }
+        }
+    }
+
+    fun askToCloseMonth() {
+        if (_state.value.isMonthClosed) return
+        _state.value = _state.value.copy(isCloseConfirmOpen = true)
+    }
+
+    fun dismissCloseConfirm() {
+        _state.value = _state.value.copy(isCloseConfirmOpen = false)
+    }
+
+    fun closeMonth() {
+        val month = _state.value
+        viewModelScope.launch {
+            try {
+                val latest = repository.getLatestMonth()
+                if (latest != null) repository.closeMonth(latest.id)
+                _state.value = _state.value.copy(isCloseConfirmOpen = false)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(hasError = true, isCloseConfirmOpen = false)
+            }
+        }
+    }
+
+    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return SettingsViewModel(repository) as T
+        }
+    }
+}

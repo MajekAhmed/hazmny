@@ -1,0 +1,107 @@
+package com.majek.hazmny.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnyElevation
+import com.majek.hazmny.theme.HazmnyRadii
+import com.majek.hazmny.theme.HazmnySpacing
+import com.majek.hazmny.ui.style.IconTile
+import com.majek.hazmny.ui.style.MoneyText
+
+/**
+ * One figure that matters, on its own tinted card.
+ *
+ * The tint says which figure this is, and the accent dot repeats it. Colour that carries a
+ * meaning (the month's remaining) is passed in by the caller, so this card never decides
+ * what a colour means.
+ */
+@Composable
+fun KpiCard(
+    label: String,
+    amount: String,
+    modifier: Modifier = Modifier,
+    accent: Color = HazmnyColors.TextPrimary,
+    tint: Color = HazmnyColors.SurfaceWhite,
+    caption: String? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    showChevron: Boolean = true,
+    onClick: (() -> Unit)? = null
+) {
+    Column(
+        modifier = modifier
+            .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
+            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .background(tint)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = HazmnySpacing.sm, vertical = HazmnySpacing.sm)
+    ) {
+        // The icon, the way in and then the label on its own line: sharing one line with
+        // the tile and the chevron left the label about 30dp on a 360dp phone, which is
+        // how it ended up ellipsized to "الم...".
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                IconTile(icon = icon, color = accent, size = 26.dp(), radius = 9.dp())
+            }
+            Spacer(Modifier.weight(1f))
+            if (showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = null,
+                    tint = HazmnyColors.TextSecondary.copy(alpha = 0.6f),
+                    modifier = Modifier.size(14.dp())
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp()))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp()))
+        MoneyText(
+            text = amount,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold
+            ),
+            color = accent
+        )
+        if (caption != null) {
+            Spacer(Modifier.height(2.dp()))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+    }
+}
+
+private fun Int.dp() = androidx.compose.ui.unit.Dp(this.toFloat())

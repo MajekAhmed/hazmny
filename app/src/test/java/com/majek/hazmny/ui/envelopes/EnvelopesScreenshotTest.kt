@@ -1,0 +1,277 @@
+package com.majek.hazmny.ui.envelopes
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.majek.hazmny.R
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnyTheme
+import com.majek.hazmny.ui.model.EnvelopeRow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
+
+/**
+ * Renders screen 3 off-device. The navy bar and the bottom bar here are a
+ * test-only stand-in for HazmnyNavHost, which wires the real route.
+ * Output: app/build/screenshots/envelopes-ar.png and
+ *         app/build/screenshots/envelopes-press-pair-ar.png
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+class EnvelopesScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val arabic = Locale("ar")
+
+    private fun envelope(
+        id: Long,
+        name: String,
+        allocated: Long,
+        spent: Long,
+        stopped: Boolean = false
+    ) = EnvelopeRow(
+        monthEnvelopeId = id,
+        name = name,
+        allocatedPiastres = allocated * 100,
+        spentPiastres = spent * 100,
+        isStopped = stopped
+    )
+
+    /** The five states of the approved design, in the design's order. */
+    private val sample = EnvelopesUiState(
+        isLoading = false,
+        hasMonth = true,
+        month = 11,
+        year = 2026,
+        envelopes = listOf(
+            envelope(1, "مصروف البيت", 3_000, 1_800),
+            envelope(2, "عليا", 1_550, 1_240),
+            envelope(3, "يونس", 500, 200),
+            envelope(4, "المرافق", 300, 0),
+            envelope(5, "الأقساط", 700, 700),
+            envelope(6, "ظرف الطوارئ", 0, 0),
+            // A template he deleted after using it: it keeps its name and its money
+            // in this month, marked stopped rather than dropped.
+            envelope(7, "ظرف العمارة", 400, 150, stopped = true)
+        )
+    )
+
+    @Test
+    fun envelopesArabic() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyChrome { padding ->
+                    EnvelopesScreen(
+                        state = sample,
+                        locale = arabic,
+                        modifier = Modifier.padding(padding)
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/envelopes-ar.png")
+    }
+
+    /**
+     * A still image cannot prove motion, so this pair shows the two end states
+     * of the press: the card at rest, and the same card pinned in its pressed
+     * state (scale 0.97, shadow 3dp -> 1dp). No in-between frame is faked.
+     */
+    @Test
+    fun envelopePressPair() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(HazmnyColors.AppBackground)
+                ) {
+                Column(
+                    modifier = Modifier
+                        .testTag("press-pair")
+                        .padding(20.dp)
+                ) {
+                    Text(text = "resting", style = MaterialTheme.typography.labelSmall)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    EnvelopeCard(envelope = sample.envelopes[0], onClick = {})
+                    Spacer(modifier = Modifier.height(28.dp))
+                    Text(text = "pressed", style = MaterialTheme.typography.labelSmall)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    EnvelopeCard(
+                        envelope = sample.envelopes[0],
+                        onClick = {},
+                        forcePressed = true
+                    )
+                }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("press-pair")
+            .captureRoboImage("build/screenshots/envelopes-press-pair-ar.png")
+    }
+    /** Edit mode: the list becomes something he arranges, with add and restore. */
+    @Test
+    fun envelopesEditMode() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyChrome { padding ->
+                    EnvelopesScreen(
+                        state = sample.copy(
+                            isEditMode = true,
+                            templates = sample.envelopes.map {
+                                EnvelopeTemplateUi(
+                                    id = it.monthEnvelopeId,
+                                    name = it.name,
+                                    iconKey = it.iconKey,
+                                    colorKey = it.colorKey,
+                                    isStopped = it.isStopped
+                                )
+                            }
+                        ),
+                        locale = arabic,
+                        modifier = Modifier.padding(padding)
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/envelopes-edit-mode-ar.png")
+    }
+
+    /**
+     * The edit sheet, drawn as the same surface the modal draws. A still cannot
+     * capture a dialog window, so this composes the sheet's own surface over the
+     * screen rather than approximating app behaviour.
+     */
+    @Test
+    fun envelopesEditSheet() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HazmnyChrome { padding ->
+                        EnvelopesScreen(
+                            state = sample.copy(isEditMode = true),
+                            locale = arabic,
+                            modifier = Modifier.padding(padding)
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0x66000000)))
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                            .background(Color.White)
+                    ) {
+                        EnvelopeEditSheetSurface(
+                            state = sample.copy(
+                                isEditMode = true,
+                                isSheetOpen = true,
+                                editingTemplateId = 1L,
+                                nameText = "مصروف البيت",
+                                iconKey = "home",
+                                colorKey = "emerald",
+                                // The same envelope the detail still draws: مصروف البيت is
+                                // متغير now, so the sheet must not claim it is ببنود.
+                                kind = "variable"
+                            ),
+                            onNameChange = {},
+                            onIconSelect = {},
+                            onColorSelect = {},
+                            onSave = {},
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/envelopes-edit-sheet-ar.png")
+    }
+
+}
+
+/** Test-only copy of the app chrome, with الأظرف selected. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HazmnyChrome(content: @Composable (PaddingValues) -> Unit) {
+    val tabs = listOf(
+        R.string.dashboard to Icons.Filled.Home,
+        R.string.envelopes to Icons.AutoMirrored.Filled.List,
+        R.string.online to Icons.Filled.ShoppingCart,
+        R.string.history to Icons.Filled.DateRange
+    )
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                tabs.forEachIndexed { index, (labelRes, icon: ImageVector) ->
+                    NavigationBarItem(
+                        selected = index == 1,
+                        onClick = {},
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = HazmnyColors.OnlineLight,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        icon = { Icon(imageVector = icon, contentDescription = null) },
+                        label = { Text(stringResource(labelRes)) }
+                    )
+                }
+            }
+        }
+    ) { padding: PaddingValues ->
+        content(padding)
+    }
+}

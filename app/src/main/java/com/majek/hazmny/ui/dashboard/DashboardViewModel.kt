@@ -1,0 +1,108 @@
+package com.majek.hazmny.ui.dashboard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.data.crash.CrashLog
+import com.majek.hazmny.data.repository.HazmnyRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Loads the current month summary and the envelope balances for the dashboard.
+ * All business logic stays in [HazmnyRepository] (AGENTS.md §4); this class only
+ * maps repository results to display state.
+ */
+class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(DashboardUiState())
+
+    /** The window the ring shows: 1, 3 or 6 months. */
+    private val periodMonths = MutableStateFlow(1)
+    val state: StateFlow<DashboardUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun setPeriod(months: Int) {
+        if (months == periodMonths.value) return
+        periodMonths.value = months
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = try {
+                buildState()
+            } catch (error: Exception) {
+                // Never a bare «حدث خطأ»: the reason travels with the state.
+                _state.value.copy(
+                    isLoading = false,
+                    hasError = true,
+                    errorDetail = CrashLog.describe(error)
+                )
+            }
+        }
+    }
+
+    private suspend fun buildState(): DashboardUiState {
+        val month = repository.getLatestMonth()
+            ?: return DashboardUiState(isLoading = false, hasMonth = false)
+
+        val summary = repository.getMonthSummary(month.id)
+        val balances = repository.getEnvelopeBalances(month.id)
+        val recent = repository.getRecentActivity(month.id)
+        // Only the ring needs the longer window, and only when it is longer than the month.
+        val periodSpending = if (periodMonths.value == 1) emptyList() else
+            repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
+                .map { PeriodSpendUi(it.name, it.spent) }
+
+        return DashboardUiState(
+            isLoading = false,
+            hasMonth = true,
+            month = month.month,
+            year = month.year,
+            incomePiastres = summary.income,
+            payday = month.salaryDay,
+            onlineDuePiastres = summary.onlineDue,
+            onlinePaidPiastres = summary.onlinePaid,
+            cashAllocatedPiastres = summary.cashAllocated,
+            cashSpentPiastres = summary.cashSpent,
+            remainingPiastres = summary.remaining,
+            extraSpentPiastres = summary.extraSpent,
+            envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
+            periodMonths = periodMonths.value,
+            periodSpending = periodSpending,
+            recent = recent.map {
+                RecentActivityUi(
+                    description = it.description,
+                    envelopeName = it.envelopeName,
+                    date = it.date,
+                    amountPiastres = it.amountPiastres,
+                    isExtra = it.isExtra
+                )
+            },
+            envelopes = balances.map {
+                EnvelopeBalanceUi(
+                    monthEnvelopeId = it.monthEnvelopeId,
+                    name = it.name,
+                    allocatedPiastres = it.allocatedPiastres,
+                    spentPiastres = it.spentPiastres,
+                    iconKey = it.iconKey,
+                    colorKey = it.colorKey
+                )
+            }
+        )
+    }
+
+    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return DashboardViewModel(repository) as T
+        }
+    }
+}

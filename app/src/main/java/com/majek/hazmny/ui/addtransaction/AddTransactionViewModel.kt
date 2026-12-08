@@ -1,0 +1,132 @@
+package com.majek.hazmny.ui.addtransaction
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.data.crash.CrashLog
+import com.majek.hazmny.data.repository.HazmnyRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * One sheet for every spend: inside an envelope it is an envelope entry, outside them it is
+ * an extra expense. Both are the repository's existing writes, so the totals a screen shows
+ * afterwards are the same sums they always were.
+ */
+class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(AddTransactionUiState())
+    val state: StateFlow<AddTransactionUiState> = _state.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, showError = false)
+            val month = try {
+                repository.getLatestMonth()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(isLoading = false, showError = true)
+                return@launch
+            }
+            if (month == null) {
+                _state.value = _state.value.copy(isLoading = false, hasMonth = false)
+                return@launch
+            }
+            _state.value = try {
+                val choices = repository.getEnvelopeBalances(month.id)
+                    .filterNot { it.isStopped }
+                    .map {
+                        EnvelopeChoiceUi(
+                            monthEnvelopeId = it.monthEnvelopeId,
+                            name = it.name,
+                            remainingPiastres = it.allocatedPiastres - it.spentPiastres
+                        )
+                    }
+                _state.value.copy(
+                    isLoading = false,
+                    hasMonth = true,
+                    isMonthClosed = month.isClosed,
+                    envelopes = choices,
+                    selectedEnvelopeId = _state.value.selectedEnvelopeId
+                        ?: choices.firstOrNull()?.monthEnvelopeId
+                )
+            } catch (error: Exception) {
+                _state.value.copy(isLoading = false, showError = true, errorDetail = CrashLog.describe(error))
+            }
+        }
+    }
+
+    fun setTarget(target: AddTarget) {
+        _state.value = _state.value.copy(target = target, showError = false)
+    }
+
+    fun selectEnvelope(monthEnvelopeId: Long) {
+        _state.value = _state.value.copy(
+            selectedEnvelopeId = monthEnvelopeId,
+            target = AddTarget.Envelope,
+            showError = false
+        )
+    }
+
+    fun onAmountChange(value: String) {
+        _state.value = _state.value.copy(amountText = value, showError = false)
+    }
+
+    fun onDescriptionChange(value: String) {
+        _state.value = _state.value.copy(descriptionText = value, showError = false)
+    }
+
+    fun save() {
+        val current = _state.value
+        if (!current.canSave) {
+            _state.value = current.copy(showError = true)
+            return
+        }
+        val amount = current.amountPiastres
+        val description = current.descriptionText.trim()
+        _state.value = current.copy(isSaving = true, showError = false)
+        viewModelScope.launch {
+            try {
+                if (current.target == AddTarget.Extra) {
+                    val month = repository.getLatestMonth()
+                    if (month == null) {
+                        _state.value = _state.value.copy(isSaving = false, hasMonth = false)
+                        return@launch
+                    }
+                    repository.addExtraExpense(month.id, description, amount)
+                } else {
+                    repository.addEnvelopeEntry(
+                        monthEnvelopeId = requireNotNull(current.selectedEnvelopeId),
+                        description = description,
+                        amountPiastres = amount
+                    )
+                }
+                _state.value = _state.value.copy(
+                    isSaving = false,
+                    amountText = "",
+                    descriptionText = "",
+                    savedCount = _state.value.savedCount + 1
+                )
+                load()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(
+                    isSaving = false,
+                    showError = true,
+                    errorDetail = CrashLog.describe(error)
+                )
+            }
+        }
+    }
+
+    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return AddTransactionViewModel(repository) as T
+        }
+    }
+}

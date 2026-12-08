@@ -1,0 +1,809 @@
+package com.majek.hazmny.navigation
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.majek.hazmny.ui.dashboard.DashboardHeader
+import com.majek.hazmny.R
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.ui.components.GooeyNavBar
+import com.majek.hazmny.ui.components.NavTab
+import com.majek.hazmny.ui.online.OnlineScreen
+import com.majek.hazmny.ui.online.OnlineViewModel
+import com.majek.hazmny.ui.dashboard.DashboardScreen
+import com.majek.hazmny.ui.dashboard.DashboardViewModel
+import com.majek.hazmny.ui.envelopedetail.EnvelopeDetailScreen
+import com.majek.hazmny.ui.envelopedetail.EnvelopeDetailViewModel
+import com.majek.hazmny.ui.envelopes.EnvelopesScreen
+import com.majek.hazmny.ui.envelopes.EnvelopesViewModel
+import com.majek.hazmny.ui.monthsetup.MonthSetupScreen
+import com.majek.hazmny.ui.monthsetup.MonthSetupViewModel
+import com.majek.hazmny.ui.motion.HazmnyMotion
+import com.majek.hazmny.ui.extra.ExtraScreen
+import com.majek.hazmny.ui.settings.SettingsRouteContent
+import com.majek.hazmny.ui.settings.SettingsViewModel
+import com.majek.hazmny.ui.history.HistoryScreen
+import com.majek.hazmny.ui.addtransaction.AddTransactionRoute
+import com.majek.hazmny.ui.about.AboutLinks
+import com.majek.hazmny.ui.about.AboutScreen
+import com.majek.hazmny.ui.income.IncomeRoute
+import com.majek.hazmny.ui.reports.ReportsScreen
+import com.majek.hazmny.ui.reports.ReportsViewModel
+import com.majek.hazmny.ui.transactions.TransactionsScreen
+import com.majek.hazmny.ui.transactions.TransactionsViewModel
+import com.majek.hazmny.ui.history.HistoryViewModel
+import com.majek.hazmny.ui.history.MonthDetailScreen
+import com.majek.hazmny.ui.history.MonthDetailViewModel
+import com.majek.hazmny.ui.extra.ExtraViewModel
+import com.majek.hazmny.ui.installments.InstallmentsScreen
+import com.majek.hazmny.ui.installments.InstallmentsViewModel
+
+/** Hands an address to whatever app on the phone opens it. A blank address does nothing. */
+private fun android.content.Context.openUrl(url: String) {
+    if (url.isBlank()) return
+    startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+}
+
+/** Every route in the app. Feature screens replace the placeholders one by one. */
+object Routes {
+    const val Dashboard = "dashboard"
+    const val MonthSetup = "month_setup"
+    const val Envelopes = "envelopes"
+    const val EnvelopeDetail = "envelope_detail"
+    const val Online = "online"
+    const val Installments = "installments"
+    const val Extra = "extra"
+    const val History = "history"
+
+    /** The months list, reached from المعاملات's "السجل الكامل". */
+    const val MonthsHistory = "months_history"
+    const val Settings = "settings"
+
+    /** التقارير: the last months as a line and by envelope, reached from الرئيسية. */
+    const val Reports = "reports"
+
+    /** مصادر الدخل: the salary row and the sources he adds, reached from الإعدادات. */
+    const val Income = "income"
+
+    /** عن التطبيق: who wrote it and how to reach him, at the foot of الإعدادات. */
+    const val About = "about"
+
+    /** A past month, opened read-only from السجل. */
+    const val MonthDetailRoute = "history_month/{monthId}"
+
+    fun monthDetail(monthId: Long): String = "history_month/$monthId"
+
+    /** Detail of one envelope: the id is passed in the route. */
+    const val EnvelopeDetailRoute = "envelope_detail/{monthEnvelopeId}"
+
+    fun envelopeDetail(monthEnvelopeId: Long) = "envelope_detail/$monthEnvelopeId"
+}
+
+private data class BottomDestination(
+    val route: String,
+    @StringRes val labelRes: Int,
+    val icon: ImageVector
+)
+
+/** The tab a screen belongs to. A sub-screen keeps its parent tab lit. */
+/** The bar's title: the screen's own name where it has one, the app's otherwise. */
+@StringRes
+private fun titleFor(route: String?): Int = when (route) {
+    Routes.Reports -> R.string.reports_title
+    Routes.Income -> R.string.income_title
+    Routes.About -> R.string.about_title
+    else -> R.string.app_name
+}
+
+private fun activeTabFor(route: String?): String? = when (route) {
+    Routes.Installments -> Routes.Online
+    Routes.EnvelopeDetailRoute, Routes.EnvelopeDetail -> Routes.Envelopes
+    Routes.MonthSetup -> Routes.Envelopes
+    Routes.Extra -> Routes.Dashboard
+    // الإعدادات opens from the gear in الرئيسية's header, so الرئيسية stays lit.
+    Routes.Settings -> Routes.Dashboard
+    Routes.Reports -> Routes.Dashboard
+    Routes.Income -> Routes.Dashboard
+    Routes.About -> Routes.Dashboard
+    Routes.MonthDetailRoute -> Routes.History
+    Routes.MonthsHistory -> Routes.History
+    else -> route
+}
+
+private val bottomDestinations = listOf(
+    BottomDestination(Routes.Dashboard, R.string.dashboard, Icons.Filled.Home),
+    BottomDestination(Routes.Envelopes, R.string.envelopes, Icons.AutoMirrored.Filled.List),
+    BottomDestination(Routes.Online, R.string.online, Icons.Filled.ShoppingCart),
+    BottomDestination(Routes.History, R.string.history, Icons.Filled.DateRange)
+)
+
+/**
+ * App shell: navy app bar, bottom navigation and the settings shortcut.
+ * Split out of [HazmnyNavHost] so a single screen can be rendered inside the
+ * real shell off-device (see DashboardScreenshotTest).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HazmnyScaffold(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    onBack: () -> Unit = {},
+    /** The dashboard's add action: the sheet. Null keeps the old مصروف إضافي route. */
+    onAdd: (() -> Unit)? = null,
+    /**
+     * The system navigation area the bottom bar must clear. Defaults to the real
+     * inset; a still passes a number so every screen's still agrees with a device.
+     */
+    bottomInset: Dp? = null,
+    /**
+     * A screen whose name lives in its own data, like an envelope's, hands the bar its
+     * title here; the route alone cannot know it. Null means the route decides.
+     */
+    titleOverride: String? = null,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    // A tab screen offers the settings shortcut; anything else is somewhere you
+    // navigated into, so it offers the way back instead.
+    val isTab = bottomDestinations.any { it.route == currentRoute }
+    Scaffold(
+        topBar = {
+            // الرئيسية carries its own header: monogram, name, welcome and the way into
+            // الإعدادات. Every other screen keeps the plain title bar.
+            if (currentRoute == Routes.Dashboard) {
+                DashboardHeader(onSettings = { onNavigate(Routes.Settings) })
+            } else CenterAlignedTopAppBar(
+                title = {
+                    Text(titleOverride ?: stringResource(titleFor(currentRoute)))
+                },
+                // The header carries the gradient: navy at the reading start, deeper at the
+                // far edge. The container itself is transparent so this shows through.
+                modifier = Modifier.background(
+                    Brush.verticalGradient(listOf(HazmnyColors.NavyPrimary, HazmnyColors.NavyDeep))
+                ),
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                navigationIcon = {
+                    if (!isTab) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (isTab) {
+                        IconButton(onClick = { onNavigate(Routes.Settings) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.settings)
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            // The bar owns its own silhouette (GooeyNavBar): no Material
+            // NavigationBar underneath it, or the gooey edge would sit on a
+            // second bar's rectangle.
+            GooeyNavBar(
+                tabs = bottomDestinations.map {
+                    NavTab(route = it.route, icon = it.icon, labelRes = it.labelRes)
+                },
+                // A nested screen keeps its parent tab lit; only a screen that belongs
+                // to no tab leaves the bar with nothing active.
+                currentRoute = activeTabFor(currentRoute),
+                onNavigate = onNavigate,
+                bottomInset = bottomInset,
+                // The dashboard's add action lives in the bar's middle slot. Until the
+                // add-transaction sheet exists it opens مصروف إضافي, the one standalone
+                // entry the app has today.
+                onAdd = if (currentRoute == Routes.Dashboard) {
+                    onAdd ?: { onNavigate(Routes.Extra) }
+                } else null
+            )
+        },
+        content = content
+    )
+}
+
+@Composable
+fun HazmnyNavHost() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val currentRoute = currentDestination?.hierarchy?.firstOrNull { it.route != null }?.route
+
+    // The add sheet and the counter that tells the dashboard to re-read after a save.
+    var showAddSheet by remember { mutableStateOf(false) }
+    var savedCount by remember { mutableIntStateOf(0) }
+
+    // A screen can name the bar from its own data; leaving it clears the name again, so a
+    // stale envelope name cannot follow him onto another screen.
+    var barTitle by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentRoute) { barTitle = null }
+
+    HazmnyScaffold(
+        currentRoute = currentRoute,
+        onNavigate = { route -> navController.navigateToTab(route) },
+        onBack = { navController.popBackStack() },
+        onAdd = { showAddSheet = true },
+        titleOverride = barTitle
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.Dashboard,
+            modifier = Modifier.padding(innerPadding),
+            // DESIGN-MOTION.md §4: tabs fade and lift a little, nothing linear.
+            enterTransition = {
+                fadeIn(tween(HazmnyMotion.ScreenDuration)) +
+                    slideInVertically(
+                        animationSpec = tween(HazmnyMotion.ScreenDuration),
+                        initialOffsetY = { it / 24 }
+                    )
+            },
+            exitTransition = { fadeOut(tween(200)) },
+            popEnterTransition = { fadeIn(tween(250)) },
+            popExitTransition = {
+                fadeOut(tween(200)) +
+                    slideOutVertically(
+                        animationSpec = tween(HazmnyMotion.ScreenDuration),
+                        targetOffsetY = { it / 24 }
+                    )
+            }
+        ) {
+            composable(Routes.Dashboard) {
+                DashboardRoute(
+                    onEnvelopeClick = { id -> navController.navigate(Routes.envelopeDetail(id)) },
+                    onSeeAllEnvelopes = { navController.navigateToTab(Routes.Envelopes) },
+                    onAddMonth = { navController.navigateToTab(Routes.MonthSetup) },
+                    onOpenExtra = { navController.navigate(Routes.Extra) },
+                    onOpenReports = { navController.navigate(Routes.Reports) },
+                    refreshKey = savedCount
+                )
+            }
+            composable(Routes.MonthSetup) {
+                MonthSetupRoute(
+                    onMonthStarted = { navController.navigateToTab(Routes.Dashboard) }
+                )
+            }
+            composable(Routes.Envelopes) {
+                EnvelopesRoute(
+                    onEnvelopeClick = { id -> navController.navigate(Routes.envelopeDetail(id)) },
+                    onAddMonth = { navController.navigateToTab(Routes.MonthSetup) }
+                )
+            }
+            composable(
+                route = Routes.EnvelopeDetailRoute,
+                arguments = listOf(navArgument("monthEnvelopeId") { type = NavType.LongType }),
+                enterTransition = {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(HazmnyMotion.ScreenDuration)
+                    )
+                },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(HazmnyMotion.ScreenDuration)
+                    )
+                }
+            ) { entry ->
+                EnvelopeDetailRoute(
+                    monthEnvelopeId = entry.arguments?.getLong("monthEnvelopeId") ?: 0L,
+                    onAddExpense = { },
+                    onTitle = { barTitle = it }
+                )
+            }
+            composable(Routes.About) {
+                val context = LocalContext.current
+                AboutScreen(
+                    onOpenGithub = { context.openUrl(AboutLinks.GitHub) },
+                    onOpenWhatsApp = { context.openUrl(AboutLinks.WhatsApp) },
+                    onOpenProject = { context.openUrl(AboutLinks.Project) }
+                )
+            }
+            composable(Routes.Online) {
+                OnlineRoute(onOpenInstallments = { navController.navigate(Routes.Installments) })
+            }
+            composable(Routes.Installments) {
+                InstallmentsRoute()
+            }
+            composable(Routes.Extra) {
+                ExtraRoute()
+            }
+            // التاريخ is المعاملات now: the month's spends with their filters. The months
+            // list it used to show lives one step in, behind "السجل الكامل".
+            composable(Routes.History) {
+                TransactionsRoute(onOpenMonths = { navController.navigate(Routes.MonthsHistory) })
+            }
+            composable(Routes.MonthsHistory) {
+                HistoryRoute(onOpenMonth = { monthId ->
+                    navController.navigate(Routes.monthDetail(monthId))
+                })
+            }
+            composable(
+                route = Routes.MonthDetailRoute,
+                arguments = listOf(navArgument("monthId") { type = NavType.LongType })
+            ) { entry ->
+                MonthDetailRoute(
+                    monthId = entry.arguments?.getLong("monthId") ?: 0L
+                )
+            }
+            composable(
+                route = Routes.Settings,
+                enterTransition = {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(HazmnyMotion.ScreenDuration)
+                    )
+                },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = tween(HazmnyMotion.ScreenDuration)
+                    )
+                }
+            ) {
+                SettingsRoute(
+                    onOpenOnline = { navController.navigateToTab(Routes.Online) },
+                    onOpenAbout = { navController.navigate(Routes.About) },
+                    onOpenIncome = { navController.navigate(Routes.Income) }
+                )
+            }
+        }
+        if (showAddSheet) {
+            AddTransactionRoute(
+                onDismiss = { showAddSheet = false },
+                onSaved = {
+                    showAddSheet = false
+                    savedCount += 1
+                }
+            )
+        }
+    }
+}
+
+/** Wires the dashboard ViewModel to the stateless screen. */
+@Composable
+private fun DashboardRoute(
+    onEnvelopeClick: (Long) -> Unit,
+    onSeeAllEnvelopes: () -> Unit,
+    onAddMonth: () -> Unit,
+    onOpenExtra: () -> Unit = {},
+    onOpenReports: () -> Unit = {},
+    refreshKey: Int = 0
+) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    // A saved spend lands in the database, not in this ViewModel's state: re-read it.
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) viewModel.refresh()
+    }
+
+    DashboardScreen(
+        state = state,
+        locale = locale,
+        onEnvelopeClick = onEnvelopeClick,
+        onSeeAllEnvelopes = onSeeAllEnvelopes,
+        onAddMonth = onAddMonth,
+        onOpenExtra = onOpenExtra,
+        onPeriodChange = viewModel::setPeriod,
+        onOpenReports = onOpenReports,
+        onRetry = viewModel::refresh
+    )
+}
+
+/** Wires the settings ViewModel to the settings screen. */
+@Composable
+private fun SettingsRoute(
+    onOpenOnline: () -> Unit,
+    onOpenIncome: () -> Unit = {},
+    onOpenAbout: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    SettingsRouteContent(
+        onOpenIncome = onOpenIncome,
+        onOpenAbout = onOpenAbout,
+        viewModel = viewModel,
+        state = state,
+        onOpenOnline = onOpenOnline
+    )
+}
+
+/** Wires التقارير to its ViewModel. */
+@Composable
+private fun ReportsRoute() {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: ReportsViewModel = viewModel(factory = ReportsViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    ReportsScreen(
+        state = state,
+        onWindowChange = viewModel::setWindow,
+        locale = locale
+    )
+}
+
+/** Wires المعاملات to its ViewModel. */
+@Composable
+private fun TransactionsRoute(onOpenMonths: () -> Unit) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: TransactionsViewModel =
+        viewModel(factory = TransactionsViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    TransactionsScreen(
+        state = state,
+        onFilterChange = viewModel::setFilter,
+        onOpenMonths = onOpenMonths,
+        locale = locale
+    )
+}
+
+/** Wires the history ViewModel to the stateless screen. */
+@Composable
+private fun HistoryRoute(onOpenMonth: (Long) -> Unit) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    HistoryScreen(
+        state = state,
+        locale = locale,
+        onRetry = viewModel::refresh,
+        onOpenMonth = onOpenMonth
+    )
+}
+
+/** Wires the read-only month detail ViewModel to the stateless screen. */
+@Composable
+private fun MonthDetailRoute(monthId: Long) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: MonthDetailViewModel = viewModel(
+        factory = MonthDetailViewModel.Factory(repository, monthId)
+    )
+    val state by viewModel.state.collectAsState()
+
+    MonthDetailScreen(
+        state = state,
+        locale = locale,
+        onRetry = viewModel::refresh
+    )
+}
+
+/** Wires the extra-expenses ViewModel to the stateless screen. */
+@Composable
+private fun ExtraRoute() {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: ExtraViewModel = viewModel(factory = ExtraViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    ExtraScreen(
+        state = state,
+        locale = locale,
+        onRetry = viewModel::refresh,
+        onAdd = viewModel::openNew,
+        onOpen = viewModel::open,
+        onDismissSheet = viewModel::dismissSheet,
+        onDescriptionChange = viewModel::onDescriptionChange,
+        onAmountChange = viewModel::onAmountChange,
+        onSave = viewModel::save,
+        onDelete = viewModel::delete,
+        onUndoDelete = viewModel::undoDelete
+    )
+}
+
+/** Wires the month setup ViewModel to the stateless screen. */
+@Composable
+private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: MonthSetupViewModel = viewModel(factory = MonthSetupViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(state.savedMonthId) {
+        if (state.savedMonthId != null) onMonthStarted()
+    }
+
+    MonthSetupScreen(
+        state = state,
+        onSalaryChange = viewModel::onSalaryChange,
+        onPaydayChange = viewModel::onPaydayChange,
+        onAllocationChange = viewModel::onAllocationChange,
+        onCopyPrevious = viewModel::copyPreviousSettings,
+        onStartMonth = viewModel::startMonth,
+        onRetry = viewModel::load
+    )
+}
+
+/** Wires the envelopes ViewModel to the stateless screen. */
+@Composable
+private fun EnvelopesRoute(
+    onEnvelopeClick: (Long) -> Unit,
+    onAddMonth: () -> Unit
+) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: EnvelopesViewModel = viewModel(factory = EnvelopesViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    EnvelopesScreen(
+        state = state,
+        locale = locale,
+        onEnvelopeClick = onEnvelopeClick,
+        onAddMonth = onAddMonth,
+        onRetry = viewModel::refresh,
+        onToggleEditMode = viewModel::toggleEditMode,
+        onOpenAddSheet = viewModel::openAddSheet,
+        onEditTemplate = viewModel::openEditSheet,
+        onMoveTemplate = viewModel::moveTemplate,
+        onRestoreTemplate = viewModel::restoreTemplate,
+        onDismissSheet = viewModel::dismissSheet,
+        onNameChange = viewModel::onNameChange,
+        onIconSelect = viewModel::onIconSelect,
+        onColorSelect = viewModel::onColorSelect,
+        onKindSelect = viewModel::onKindSelect,
+        onSaveTemplate = viewModel::saveTemplate,
+        onDeleteTemplate = viewModel::deleteTemplate
+    )
+}
+
+/** Wires the online ViewModel to the stateless screen. */
+@Composable
+private fun OnlineRoute(onOpenInstallments: () -> Unit = {}) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: OnlineViewModel = viewModel(factory = OnlineViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    OnlineScreen(
+        state = state,
+        locale = locale,
+        onTogglePaid = viewModel::togglePaid,
+        onRetry = viewModel::refresh,
+        onAddObligation = viewModel::openNewObligation,
+        onOpenObligation = viewModel::openObligation,
+        onDismissSheet = viewModel::dismissSheet,
+        onNameChange = viewModel::onNameChange,
+        onAmountChange = viewModel::onAmountChange,
+        onCategoryChange = viewModel::onCategoryChange,
+        onToolChange = viewModel::onToolChange,
+        onSaveObligation = viewModel::saveObligation,
+        onUndoDelete = viewModel::undoDelete,
+        onDeleteObligation = viewModel::deleteObligation,
+        onOpenInstallments = onOpenInstallments
+    )
+}
+
+/** Wires the purchases-card ViewModel to the stateless screen. */
+@Composable
+private fun InstallmentsRoute() {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: InstallmentsViewModel =
+        viewModel(factory = InstallmentsViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+    // A new installment is paid with the purchases card by definition.
+    val purchasesCard = stringResource(R.string.purchases_card_tool)
+
+    InstallmentsScreen(
+        state = state,
+        locale = locale,
+        onRetry = viewModel::refresh,
+        onAdd = viewModel::openNew,
+        onOpen = viewModel::open,
+        onDismissSheet = viewModel::dismissSheet,
+        onNameChange = viewModel::onNameChange,
+        onAmountChange = viewModel::onAmountChange,
+        onMonthsChange = viewModel::onMonthsChange,
+        onStartMonthChange = viewModel::onStartMonthChange,
+        onSave = { viewModel.save(purchasesCard) },
+        onDelete = viewModel::delete,
+        onUndoDelete = viewModel::undoDelete
+    )
+}
+
+/** Wires the envelope detail ViewModel to the stateless screen. */
+@Composable
+private fun EnvelopeDetailRoute(
+    monthEnvelopeId: Long,
+    onAddExpense: () -> Unit,
+    onTitle: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: EnvelopeDetailViewModel = viewModel(
+        factory = EnvelopeDetailViewModel.Factory(repository, monthEnvelopeId)
+    )
+    val state by viewModel.state.collectAsState()
+
+    // The envelope's own name is the screen's title: the bar says ظرف مصروف البيت, not حزمني.
+    LaunchedEffect(state.name) {
+        if (state.name.isNotBlank()) onTitle(state.name)
+    }
+
+    EnvelopeDetailScreen(
+        state = state,
+        locale = locale,
+        onAddExpense = onAddExpense,
+        onRetry = viewModel::refresh,
+        onAddItem = viewModel::openNewItem,
+        onItemClick = viewModel::openItem,
+        onToggleItemPaid = viewModel::toggleItemPaid,
+        onDismissItemSheet = viewModel::dismissItemSheet,
+        onItemNameChange = viewModel::onItemNameChange,
+        onItemAmountChange = viewModel::onItemAmountChange,
+        onSaveItem = viewModel::saveItem,
+        onDeleteItem = viewModel::deleteItem,
+        onUndoDelete = viewModel::undoDelete
+    )
+}
+
+/**
+ * Temporary body for a screen that is not built yet.
+ * Keeps navigation and theming testable without shipping fake data.
+ */
+@Composable
+private fun PlaceholderScreen(@StringRes titleRes: Int, icon: ImageVector) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(top = 16.dp)
+        )
+        Text(
+            text = stringResource(R.string.under_construction),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+/** Navigate between bottom-bar tabs without stacking duplicates. */
+private fun androidx.navigation.NavHostController.navigateToTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}

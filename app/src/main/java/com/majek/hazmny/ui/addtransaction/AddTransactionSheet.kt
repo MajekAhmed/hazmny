@@ -1,0 +1,340 @@
+package com.majek.hazmny.ui.addtransaction
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.majek.hazmny.R
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnySpacing
+import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatPiastres
+import com.majek.hazmny.ui.preview.PreviewMonth
+
+/** The sheet on top of the screen, wired to its ViewModel. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddTransactionRoute(onDismiss: () -> Unit, onSaved: () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: AddTransactionViewModel =
+        viewModel(factory = AddTransactionViewModel.Factory(repository))
+    val state by viewModel.state.collectAsState()
+
+    LaunchedEffect(state.savedCount) {
+        if (state.savedCount > 0) onSaved()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceWhite,
+        dragHandle = null
+    ) {
+        AddTransactionSheetContent(
+            state = state,
+            onAmountChange = viewModel::onAmountChange,
+            onDescriptionChange = viewModel::onDescriptionChange,
+            onTargetChange = viewModel::setTarget,
+            onEnvelopeSelect = viewModel::selectEnvelope,
+            onSave = viewModel::save,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+/**
+ * The sheet's body: an amount, what it was for, and where the money came from. The same
+ * sheet writes an envelope entry or an extra expense, which is the whole point of one
+ * add action instead of two screens.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddTransactionSheetContent(
+    state: AddTransactionUiState,
+    onAmountChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onTargetChange: (AddTarget) -> Unit,
+    onEnvelopeSelect: (Long) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(SurfaceWhite)
+            .padding(horizontal = HazmnySpacing.md)
+            .padding(top = HazmnySpacing.sm, bottom = HazmnySpacing.md)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .width(44.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(HazmnyColors.TextSecondary.copy(alpha = 0.3f))
+        )
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.add_transaction_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.add_transaction_close),
+                    tint = HazmnyColors.TextSecondary
+                )
+            }
+        }
+        if (state.isMonthClosed) {
+            Text(
+                text = stringResource(R.string.add_transaction_closed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+            return@Column
+        }
+        Spacer(Modifier.height(HazmnySpacing.xs))
+        // The amount and its currency sit in one pill: digits at the start, ج.م next to
+        // them, the way every card in the app writes money. A TextField prefix would put
+        // the currency before the digits, and a suffix would strand it across the field.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(HazmnyColors.AppBackground)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            // Packed at the start, so the digits sit at the right edge and the currency
+            // follows them instead of drifting to the far side of the pill.
+            horizontalArrangement = Arrangement.Start
+        ) {
+            BasicTextField(
+                value = state.amountText,
+                onValueChange = onAmountChange,
+                modifier = Modifier,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    color = HazmnyColors.TextPrimary,
+                    textDirection = TextDirection.Ltr
+                ),
+                cursorBrush = SolidColor(HazmnyColors.NavyPrimary),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                decorationBox = { inner ->
+                    Box {
+                        if (state.amountText.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.add_transaction_amount_hint),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = HazmnyColors.TextSecondary.copy(alpha = 0.4f)
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+            Spacer(Modifier.width(HazmnySpacing.xs))
+            Text(
+                text = stringResource(R.string.add_transaction_currency),
+                style = MaterialTheme.typography.titleMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        TextField(
+            value = state.descriptionText,
+            onValueChange = onDescriptionChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            placeholder = { Text(stringResource(R.string.add_transaction_description_hint)) },
+            shape = RoundedCornerShape(18.dp),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = HazmnyColors.AppBackground,
+                unfocusedContainerColor = HazmnyColors.AppBackground
+            )
+        )
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+            TargetPill(
+                text = stringResource(R.string.add_transaction_from_envelope),
+                isSelected = state.target == AddTarget.Envelope,
+                onClick = { onTargetChange(AddTarget.Envelope) }
+            )
+            TargetPill(
+                text = stringResource(R.string.add_transaction_outside),
+                isSelected = state.target == AddTarget.Extra,
+                onClick = { onTargetChange(AddTarget.Extra) }
+            )
+        }
+        if (state.target == AddTarget.Envelope) {
+            Spacer(Modifier.height(HazmnySpacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+            ) {
+                state.envelopes.forEach { envelope ->
+                    EnvelopePill(
+                        envelope = envelope,
+                        isSelected = envelope.monthEnvelopeId == state.selectedEnvelopeId,
+                        onClick = { onEnvelopeSelect(envelope.monthEnvelopeId) }
+                    )
+                }
+            }
+        }
+        if (state.showError) {
+            Spacer(Modifier.height(HazmnySpacing.xs))
+            Text(
+                text = stringResource(R.string.add_transaction_error),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.RedAlert
+            )
+        }
+        Spacer(Modifier.height(HazmnySpacing.md))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    if (state.canSave) HazmnyColors.NavyPrimary
+                    else HazmnyColors.NavyPrimary.copy(alpha = 0.35f)
+                )
+                .clickable(enabled = state.canSave, onClick = onSave),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.add_transaction_save),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = SurfaceWhite
+            )
+        }
+    }
+}
+
+@Composable
+private fun TargetPill(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (isSelected) HazmnyColors.NavyPrimary else HazmnyColors.AppBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isSelected) SurfaceWhite else HazmnyColors.TextSecondary
+        )
+    }
+}
+
+@Composable
+private fun EnvelopePill(
+    envelope: EnvelopeChoiceUi,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isSelected) HazmnyColors.NavyPrimary.copy(alpha = 0.08f)
+                else HazmnyColors.AppBackground
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = envelope.name.removePrefix("ظرف "),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) HazmnyColors.NavyPrimary else HazmnyColors.TextPrimary
+        )
+        Text(
+            text = stringResource(
+                R.string.add_transaction_remaining,
+                formatPiastres(envelope.remainingPiastres)
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+    }
+}
+
+/** The still: the sheet open on a spend that already has its amount and its envelope. */
+val AddTransactionPreviewState = AddTransactionUiState(
+    isLoading = false,
+    hasMonth = true,
+    envelopes = PreviewMonth.envelopes
+        .filter { it.allocatedPiastres > 0L }
+        .map {
+            EnvelopeChoiceUi(
+                monthEnvelopeId = it.id,
+                name = it.name,
+                remainingPiastres = it.allocatedPiastres -
+                    (PreviewMonth.spentByEnvelope()[it.name] ?: 0L)
+            )
+        },
+    target = AddTarget.Envelope,
+    selectedEnvelopeId = PreviewMonth.envelopes.first().id,
+    amountText = "85",
+    descriptionText = "بقالة الشهر"
+)

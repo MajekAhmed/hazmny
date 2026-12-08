@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ draws its own splash before the app. Same background colour as
+     the first composable and the real logo, so the handover is invisible. -->
+<resources>
+    <style name="Theme.Hazmny" parent="Theme.Hazmny.Base">
+        <item name="android:windowSplashScreenBackground">@color/navy_primary</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/navy_primary</item>
+    </style>
+</resources>

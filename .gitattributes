@@ -1,0 +1,16 @@
+# Normalize line endings for a Windows + Linux (CI) mixed team.
+* text=auto eol=lf
+
+# Shell scripts must stay LF or CI cannot execute gradlew.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries
+*.jar binary
+*.png binary
+*.jpg binary
+*.apk binary

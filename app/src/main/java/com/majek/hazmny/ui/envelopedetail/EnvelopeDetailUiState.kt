@@ -1,0 +1,84 @@
+package com.majek.hazmny.ui.envelopedetail
+
+import com.majek.hazmny.ui.components.PendingUndo
+
+import java.time.LocalDate
+
+/** One expense row inside the envelope detail screen. */
+data class ExpenseRow(
+    val id: Long,
+    val description: String,
+    val amountPiastres: Long,
+    val date: LocalDate
+)
+
+/** One بند inside the envelope: its own value and its own paid mark. */
+data class ItemRow(
+    val id: Long,
+    val name: String,
+    val amountPiastres: Long,
+    val isPaid: Boolean
+)
+
+/** State of screen 4 — تفاصيل الظرف. */
+data class EnvelopeDetailUiState(
+    val isLoading: Boolean = true,
+    val hasError: Boolean = false,
+    val hasEnvelope: Boolean = false,
+    val name: String = "",
+    val month: Int = 1,
+    val year: Int = 2026,
+    /** What he typed into إعداد الشهر; ignored once the envelope has بنود. */
+    val manualAllocatedPiastres: Long = 0L,
+    val isMonthClosed: Boolean = false,
+    /**
+     * ببنود or متغير. A variable envelope has no بنود by design, so the screen leaves the
+     * section out entirely rather than showing an empty one with an add button.
+     */
+    val kind: String = "items",
+    val items: List<ItemRow> = emptyList(),
+    val entries: List<ExpenseRow> = emptyList(),
+    // The بند sheet: closed, creating, or editing one row.
+    val isItemSheetOpen: Boolean = false,
+    val editingItemId: Long? = null,
+    val itemNameText: String = "",
+    val itemAmountText: String = "",
+    val itemError: Boolean = false,
+    /** A just-deleted بند that can still be put back. */
+    val undo: PendingUndo? = null
+) {
+    /**
+     * Newest entered date first, creation order as the tie-break. The screen
+     * draws this, never the raw list, so a caller cannot hand it an unordered
+     * list by mistake.
+     */
+    val sortedEntries: List<ExpenseRow>
+        get() = entries.sortedWith(
+            compareByDescending<ExpenseRow> { it.date }.thenByDescending { it.id }
+        )
+
+    val isCreatingItem: Boolean get() = isItemSheetOpen && editingItemId == null
+
+    /** Whether this envelope works with بنود at all. */
+    val showsItems: Boolean get() = kind != "variable"
+
+    /** Sum of the بنود; 0 when the envelope has none. */
+    val itemTotalPiastres: Long get() = items.sumOf { it.amountPiastres }
+
+    /**
+     * What the envelope is measured against: its بنود when it has any, the
+     * manual allocation otherwise (his rule, Telegram 74874254).
+     */
+    val allocatedPiastres: Long
+        get() = if (items.isNotEmpty()) itemTotalPiastres else manualAllocatedPiastres
+
+    val spentPiastres: Long get() = entries.sumOf { it.amountPiastres }
+
+    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+
+    val paidCount: Int get() = items.count { it.isPaid }
+
+    val progress: Float
+        get() = if (allocatedPiastres <= 0L) 0f
+        else (spentPiastres.toFloat() / allocatedPiastres.toFloat()).coerceIn(0f, 1f)
+}

@@ -1,0 +1,389 @@
+package com.majek.hazmny.data.database
+
+import android.content.Context
+import com.majek.hazmny.BuildConfig
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room.TypeConverters
+import com.majek.hazmny.data.database.dao.EnvelopeDao
+import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
+import com.majek.hazmny.data.database.dao.EnvelopeItemDao
+import com.majek.hazmny.data.database.dao.ExtraExpenseDao
+import com.majek.hazmny.data.database.dao.IncomeSourceDao
+import com.majek.hazmny.data.database.dao.LegacyImportDao
+import com.majek.hazmny.data.database.dao.MonthIncomeDao
+import com.majek.hazmny.data.database.dao.MonthDao
+import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
+import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
+import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.database.entities.Envelope
+import com.majek.hazmny.data.database.entities.LegacyImportRow
+import com.majek.hazmny.data.database.entities.EnvelopeEntry
+import com.majek.hazmny.data.database.entities.EnvelopeItem
+import com.majek.hazmny.data.database.entities.ExtraExpense
+import com.majek.hazmny.data.database.entities.IncomeSource
+import com.majek.hazmny.data.database.entities.MonthIncome
+import com.majek.hazmny.data.database.entities.HazmnyTypeConverters
+import com.majek.hazmny.data.database.entities.Month
+import com.majek.hazmny.data.database.entities.MonthEnvelope
+import com.majek.hazmny.data.database.entities.MonthOnlinePayment
+import com.majek.hazmny.data.database.entities.OnlineObligation
+
+/**
+ * The single Room database of the app: seven tables, 100% offline.
+ * The schema JSON is exported to `app/schemas` so every migration is reviewable
+ * (AGENTS.md §4: schema changes only via documented migrations).
+ */
+@Database(
+    entities = [
+        Month::class,
+        OnlineObligation::class,
+        MonthOnlinePayment::class,
+        Envelope::class,
+        LegacyImportRow::class,
+        MonthEnvelope::class,
+        EnvelopeEntry::class,
+        EnvelopeItem::class,
+        ExtraExpense::class,
+        IncomeSource::class,
+        MonthIncome::class
+    ],
+    version = 8,
+    exportSchema = true
+)
+@TypeConverters(HazmnyTypeConverters::class)
+abstract class AppDatabase : RoomDatabase() {
+
+    abstract fun monthDao(): MonthDao
+
+    abstract fun onlineObligationDao(): OnlineObligationDao
+
+    abstract fun monthOnlinePaymentDao(): MonthOnlinePaymentDao
+
+    abstract fun envelopeDao(): EnvelopeDao
+
+    abstract fun monthEnvelopeDao(): MonthEnvelopeDao
+
+    abstract fun envelopeEntryDao(): EnvelopeEntryDao
+
+    abstract fun envelopeItemDao(): EnvelopeItemDao
+
+    abstract fun extraExpenseDao(): ExtraExpenseDao
+
+    abstract fun incomeSourceDao(): IncomeSourceDao
+
+    abstract fun monthIncomeDao(): MonthIncomeDao
+
+    abstract fun legacyImportDao(): LegacyImportDao
+
+    companion object {
+        private const val DATABASE_NAME = "hazmny_database"
+
+        /**
+         * v1 -> v2: envelopes carry the owner's own icon and colour.
+         * Both columns are nullable, so every existing envelope keeps working and
+         * falls back to the icon and colour inferred from its name.
+         */
+        /**
+         * v2 -> v3: بنود inside each envelope, each with its own value and a paid
+         * mark. Additive: existing envelopes simply have no items yet.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `EnvelopeItem` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`month_envelope_id` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`is_paid` INTEGER NOT NULL, " +
+                        "`paid_date` INTEGER, " +
+                        "`sort_order` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "`deleted_at` INTEGER, " +
+                        "FOREIGN KEY(`month_envelope_id`) REFERENCES `MonthEnvelope`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_EnvelopeItem_month_envelope_id` ON `EnvelopeItem` (`month_envelope_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_EnvelopeItem_deleted_at` ON `EnvelopeItem` (`deleted_at`)")
+            }
+        }
+
+        /**
+         * v3 -> v4: a repair migration.
+         *
+         * A debug build shipped a schema whose OnlineObligation table had no `is_active`
+         * column while still calling itself version 3, so a database made by it opens
+         * "successfully" and then the first query dies with `no such column`. Nothing
+         * here can change that file's past, but this adds whatever the table is missing
+         * so the app works again without wiping his data.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                repairOnlineObligation(db)
+                repairEnvelopeItem(db)
+            }
+
+            /**
+             * A build shipped this table without `is_active` while still calling itself
+             * version 3, so the first query died with `no such column`. Rebuilt in exactly
+             * the shape the entity declares, keeping the rows that are there.
+             */
+            private fun repairOnlineObligation(db: SupportSQLiteDatabase) {
+                val columns = mutableSetOf<String>()
+                db.query("PRAGMA table_info(`OnlineObligation`)").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+                    }
+                }
+                if ("is_active" in columns && "deleted_at" in columns) return
+
+                fun column(name: String, fallback: String): String =
+                    if (name in columns) "`$name`" else "$fallback AS `$name`"
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `OnlineObligation_new` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `amount` INTEGER NOT NULL, `category` TEXT NOT NULL, " +
+                        "`payment_tool` TEXT NOT NULL, `start_date` INTEGER, `end_date` INTEGER, " +
+                        "`priority` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER)"
+                )
+                db.execSQL(
+                    "INSERT INTO `OnlineObligation_new` " +
+                        "(id, name, amount, category, payment_tool, start_date, end_date, priority, is_active, created_at, updated_at, deleted_at) " +
+                        "SELECT `id`, `name`, `amount`, `category`, `payment_tool`, " +
+                        column("start_date", "NULL") + ", " +
+                        column("end_date", "NULL") + ", " +
+                        column("priority", "0") + ", " +
+                        column("is_active", "1") + ", " +
+                        "`created_at`, `updated_at`, " +
+                        column("deleted_at", "NULL") +
+                        " FROM `OnlineObligation`"
+                )
+                db.execSQL("DROP TABLE `OnlineObligation`")
+                db.execSQL("ALTER TABLE `OnlineObligation_new` RENAME TO `OnlineObligation`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_OnlineObligation_is_active` ON `OnlineObligation` (`is_active`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_OnlineObligation_deleted_at` ON `OnlineObligation` (`deleted_at`)")
+            }
+
+            /**
+             * The shipped 2->3 migration created بنود without the foreign key and index the
+             * entity declares, so every file that came through it disagrees with Room and
+             * fails validation. Rebuilt in the declared shape, rows and all.
+             */
+            private fun repairEnvelopeItem(db: SupportSQLiteDatabase) {
+                val hasForeignKey = db.query("PRAGMA foreign_key_list(`EnvelopeItem`)").use {
+                    it.count > 0
+                }
+                if (hasForeignKey) return
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `EnvelopeItem_new` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`month_envelope_id` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, `is_paid` INTEGER NOT NULL, `paid_date` INTEGER, " +
+                        "`sort_order` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, " +
+                        "FOREIGN KEY(`month_envelope_id`) REFERENCES `MonthEnvelope`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "INSERT INTO `EnvelopeItem_new` " +
+                        "(id, month_envelope_id, name, amount, is_paid, paid_date, sort_order, created_at, updated_at, deleted_at) " +
+                        "SELECT id, month_envelope_id, name, amount, is_paid, paid_date, sort_order, created_at, updated_at, deleted_at " +
+                        "FROM `EnvelopeItem`"
+                )
+                db.execSQL("DROP TABLE `EnvelopeItem`")
+                db.execSQL("ALTER TABLE `EnvelopeItem_new` RENAME TO `EnvelopeItem`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_EnvelopeItem_month_envelope_id` ON `EnvelopeItem` (`month_envelope_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_EnvelopeItem_deleted_at` ON `EnvelopeItem` (`deleted_at`)")
+            }
+        }
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Envelope ADD COLUMN icon TEXT")
+                db.execSQL("ALTER TABLE Envelope ADD COLUMN color TEXT")
+            }
+        }
+
+        /**
+         * v4 -> v5: no shape change. The version moves so a debug install can start from
+         * a clean file while the release path keeps a version to migrate into.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = Unit
+        }
+
+        /**
+         * v5 -> v6: income becomes a table of its own, and بنود get their own icon.
+         *
+         * Two things, one migration, because they are one schema change and a phone should
+         * not have to migrate twice.
+         *
+         * The بند icon columns are nullable, so every بند already there keeps working and
+         * falls back to the icon inferred from its name, exactly as envelopes did in v2.
+         *
+         * The income tables are new. Every month that already carries a salary keeps it:
+         * the salary becomes one income source named with the word the app already used
+         * for it, and one row per month carries the amount across. `Month.salary_amount`
+         * is left exactly as it was, so this migration only ever adds. Rolling the app
+         * back loses nothing he has entered; it only stops showing the new tables.
+         */
+        /**
+         * v6 -> v7: an envelope knows whether it works with بنود or with spends he adds.
+         *
+         * Every existing envelope becomes [Envelope.KIND_ITEMS], which is the shape it was
+         * already drawn in, so nothing he has changes meaning. Only a column is added.
+         */
+        /**
+         * v7 -> v8: the table that remembers each 1.2 row by the id it came with, so
+         * importing the same backup twice skips what is already here instead of doubling it.
+         * Nothing existing is touched.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `LegacyImportRow` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`legacy_id` TEXT NOT NULL, " +
+                        "`month_id` INTEGER NOT NULL, " +
+                        "`imported_at` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_LegacyImportRow_legacy_id` " +
+                        "ON `LegacyImportRow` (`legacy_id`)"
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `Envelope` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'items'"
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `EnvelopeItem` ADD COLUMN `icon_key` TEXT")
+                db.execSQL("ALTER TABLE `EnvelopeItem` ADD COLUMN `color_key` TEXT")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `IncomeSource` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`is_salary` INTEGER NOT NULL, " +
+                        "`sort_order` INTEGER NOT NULL, " +
+                        "`is_active` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "`deleted_at` INTEGER)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_IncomeSource_deleted_at` " +
+                        "ON `IncomeSource` (`deleted_at`)"
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `MonthIncome` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`month_id` INTEGER NOT NULL, " +
+                        "`income_source_id` INTEGER NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`month_id`) REFERENCES `Month`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`income_source_id`) REFERENCES `IncomeSource`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_MonthIncome_month_id` " +
+                        "ON `MonthIncome` (`month_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_MonthIncome_income_source_id` " +
+                        "ON `MonthIncome` (`income_source_id`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "`index_MonthIncome_month_id_income_source_id` " +
+                        "ON `MonthIncome` (`month_id`, `income_source_id`)"
+                )
+
+                // Dates in this database are epoch millis at the start of the day.
+                val now = "CAST(strftime('%s','now') AS INTEGER) * 1000"
+                db.execSQL(
+                    "INSERT INTO `IncomeSource` " +
+                        "(`name`, `is_salary`, `sort_order`, `is_active`, `created_at`, `updated_at`) " +
+                        "SELECT 'الراتب', 1, 0, 1, $now, $now " +
+                        "WHERE EXISTS (SELECT 1 FROM `Month` WHERE `salary_amount` > 0)"
+                )
+                db.execSQL(
+                    "INSERT INTO `MonthIncome` " +
+                        "(`month_id`, `income_source_id`, `amount`, `created_at`, `updated_at`) " +
+                        "SELECT m.`id`, (SELECT `id` FROM `IncomeSource` ORDER BY `id` LIMIT 1), " +
+                        "m.`salary_amount`, $now, $now " +
+                        "FROM `Month` m WHERE m.`salary_amount` > 0"
+                )
+            }
+        }
+
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        fun getDatabase(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: build(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+
+        private fun build(context: Context): AppDatabase {
+            val builder = Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                DATABASE_NAME
+            )
+            return if (BuildConfig.DEBUG) {
+                // Debug only, and on purpose: builds shipped tonight left files whose shape
+                // does not match the entities, and no migration can guess what drifted.
+                // A debug install has nothing worth keeping, so an old file is dropped and
+                // rebuilt from the current schema instead of failing at the first query.
+                // The release path keeps real migrations; it does not ship until a test
+                // opens every historical version against the current one.
+                builder.fallbackToDestructiveMigration().build()
+            } else {
+                buildWithMigrations(context)
+            }
+        }
+
+        /**
+         * The release path: real migrations, no destructive fallback. The schema-history
+         * test opens every recorded version through this same function, so the release
+         * path is the one under test rather than a copy of it.
+         */
+        internal fun buildWithMigrations(context: Context): AppDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                DATABASE_NAME
+            )
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+                    MIGRATION_6_7, MIGRATION_7_8
+                )
+                .build()
+
+        /** Test-only helper: drops the singleton so a fresh file can be created. */
+        fun destroyInstance() {
+            INSTANCE = null
+        }
+    }
+}

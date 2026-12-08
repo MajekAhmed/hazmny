@@ -1,0 +1,628 @@
+package com.majek.hazmny.ui.envelopedetail
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.majek.hazmny.R
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.ui.components.FabInsets
+import com.majek.hazmny.ui.components.UndoBar
+import com.majek.hazmny.ui.format.formatDayMonth
+import com.majek.hazmny.ui.format.formatNumber
+import com.majek.hazmny.ui.format.formatMonthYear
+import com.majek.hazmny.ui.format.formatPiastres
+import com.majek.hazmny.ui.style.HazmnyStyle
+import com.majek.hazmny.ui.style.IconTile
+import com.majek.hazmny.ui.style.MoneyText
+import com.majek.hazmny.ui.style.PaidSwitch
+import java.util.Locale
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+
+/**
+ * Screen 4 — تفاصيل الظرف: the envelope's balance on a navy card, then every
+ * expense inside it. Tapping a card in الأظرف leads here.
+ */
+@Composable
+fun EnvelopeDetailScreen(
+    state: EnvelopeDetailUiState,
+    locale: Locale,
+    onAddExpense: () -> Unit = {},
+    onRetry: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    onAddItem: () -> Unit = {},
+    onItemClick: (Long) -> Unit = {},
+    onToggleItemPaid: (Long) -> Unit = {},
+    onDismissItemSheet: () -> Unit = {},
+    onItemNameChange: (String) -> Unit = {},
+    onItemAmountChange: (String) -> Unit = {},
+    onSaveItem: () -> Unit = {},
+    onDeleteItem: (Long) -> Unit = {},
+    onUndoDelete: () -> Unit = {}
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(HazmnyColors.AppBackground)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            when {
+                state.isLoading -> Centered {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+
+                state.hasError -> Centered {
+                    Text(
+                        text = stringResource(R.string.error_occurred),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = HazmnyColors.TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                }
+
+                !state.hasEnvelope -> Centered {
+                    Text(
+                        text = stringResource(R.string.no_data),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("envelope-detail-list"),
+                    contentPadding = PaddingValues(
+                        start = FabInsets.Margin,
+                        end = FabInsets.Margin,
+                        bottom = FabInsets.ListBottomPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        DetailHeader(state = state, locale = locale)
+                    }
+                    item {
+                        BalanceCard(state = state)
+                    }
+                    // ببنود envelopes show their بنود; a variable one has none by design.
+                    if (state.showsItems) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.items_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = HazmnyColors.TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (state.items.isNotEmpty()) {
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.items_count,
+                                        state.items.size,
+                                        formatNumber(state.items.size)
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = HazmnyColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+                    if (state.items.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.items_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = HazmnyColors.TextSecondary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 14.dp)
+                            )
+                        }
+                    } else {
+                        items(state.items, key = { "item-" + it.id }) { item ->
+                            ItemCard(
+                                item = item,
+                                enabled = !state.isMonthClosed,
+                                onClick = { onItemClick(item.id) },
+                                onTogglePaid = { onToggleItemPaid(item.id) }
+                            )
+                        }
+                    }
+                    if (!state.isMonthClosed) {
+                        item {
+                            AddItemPill(onClick = onAddItem)
+                        }
+                    }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.detail_expenses),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = HazmnyColors.TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.detail_operations,
+                                    state.entries.size,
+                                    formatNumber(state.entries.size)
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = HazmnyColors.TextSecondary
+                            )
+                        }
+                    }
+                    if (state.sortedEntries.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.detail_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = HazmnyColors.TextSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp)
+                            )
+                        }
+                    } else {
+                        items(state.sortedEntries, key = { it.id }) { expense ->
+                            ExpenseCard(expense = expense, locale = locale)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.hasEnvelope) {
+            ExtendedFloatingActionButton(
+                onClick = onAddExpense,
+                containerColor = HazmnyColors.BlueAccent,
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(FabInsets.Margin),
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.add_expense)) }
+            )
+        }
+
+        if (state.isItemSheetOpen) {
+            ItemSheet(
+                state = state,
+                onDismiss = onDismissItemSheet,
+                onNameChange = onItemNameChange,
+                onAmountChange = onItemAmountChange,
+                onSave = onSaveItem,
+                onDelete = onDeleteItem
+            )
+        }
+        UndoBar(
+            undo = state.undo,
+            onUndo = onUndoDelete,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = FabInsets.Margin,
+                    end = FabInsets.Margin,
+                    bottom = FabInsets.ListBottomPadding
+                )
+        )
+    }
+}
+
+@Composable
+private fun DetailHeader(state: EnvelopeDetailUiState, locale: Locale) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        // The envelope's name is the bar's title now, so this line carries only the month.
+        Text(
+            text = formatMonthYear(state.month, state.year, locale),
+            style = MaterialTheme.typography.bodySmall,
+            color = HazmnyColors.TextSecondary,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun BalanceCard(state: EnvelopeDetailUiState) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 3.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyStyle.AnchorGradient)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.remaining_balance),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.75f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Start
+        )
+        MoneyText(
+            text = formatPiastres(state.remainingPiastres),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = Color.White
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.detail_allocated) + " " +
+                    formatPiastres(state.allocatedPiastres),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.75f)
+            )
+            Text(
+                text = "  ·  ",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.5f)
+            )
+            Text(
+                text = stringResource(R.string.detail_spent) + " " +
+                    formatPiastres(state.spentPiastres),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.75f)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.25f))
+        ) {
+            if (state.progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .fillMaxWidth(state.progress)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseCard(expense: ExpenseRow, locale: Locale) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.SurfaceWhite)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // A spend he typed has no category to infer an icon from, so it gets the one icon
+        // that means "money went out" rather than a letter standing in for an icon.
+        IconTile(icon = Icons.Rounded.Receipt, color = HazmnyColors.TextSecondary)
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = expense.description,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Text(
+                text = formatDayMonth(expense.date, locale),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        MoneyText(
+            text = formatPiastres(expense.amountPiastres),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = HazmnyColors.RedAlert
+        )
+    }
+}
+
+/**
+ * One بند: its name and value, with the paid mark as a pill on the trailing edge.
+ * Tapping the pill flips the mark; tapping the rest of the row edits the بند.
+ */
+@Composable
+private fun ItemCard(
+    item: ItemRow,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onTogglePaid: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.SurfaceWhite)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            MoneyText(
+                text = formatPiastres(item.amountPiastres),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        PaidSwitch(
+            isPaid = item.isPaid,
+            enabled = enabled,
+            onToggle = onTogglePaid
+        )
+    }
+}
+
+/** The إضافة بند pill, same shape as إضافة ظرف on the envelopes screen. */
+@Composable
+private fun AddItemPill(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(HazmnyColors.OnlineLight)
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = null,
+            tint = HazmnyColors.BlueAccent,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.item_add),
+            style = MaterialTheme.typography.labelLarge,
+            color = HazmnyColors.BlueAccent
+        )
+    }
+}
+
+/** Add or edit one بند: name, value, save, and delete when it already exists. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ItemSheet(
+    state: EnvelopeDetailUiState,
+    onDismiss: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(
+            topStart = HazmnyStyle.HeroRadius,
+            topEnd = HazmnyStyle.HeroRadius
+        )
+    ) {
+        ItemSheetSurface(
+            state = state,
+            onDismiss = onDismiss,
+            onNameChange = onNameChange,
+            onAmountChange = onAmountChange,
+            onSave = onSave,
+            onDelete = onDelete
+        )
+    }
+}
+
+/** The بند sheet's surface, split out so a still can render it without a dialog. */
+@Composable
+internal fun ItemSheetSurface(
+    state: EnvelopeDetailUiState,
+    onDismiss: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 10.dp, bottom = 12.dp)
+                .align(Alignment.CenterHorizontally)
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(HazmnyColors.Disabled)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(
+                    if (state.isCreatingItem) R.string.item_new_title else R.string.item_edit_title
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.cancel),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        TextField(
+            value = state.itemNameText,
+            onValueChange = onNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+            label = { Text(stringResource(R.string.item_name)) },
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = HazmnyColors.AppBackground,
+                unfocusedContainerColor = HazmnyColors.AppBackground
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        TextField(
+            value = state.itemAmountText,
+            onValueChange = onAmountChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            isError = state.itemError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+            label = { Text(stringResource(R.string.item_amount)) },
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = HazmnyColors.AppBackground,
+                unfocusedContainerColor = HazmnyColors.AppBackground
+            )
+        )
+        if (state.itemError) {
+            Text(
+                text = stringResource(R.string.item_amount_required),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.RedAlert,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(HazmnyColors.NavyPrimary)
+                .clickable(onClick = onSave)
+                .padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = stringResource(R.string.save),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White
+            )
+        }
+        if (!state.isCreatingItem) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .clickable { state.editingItemId?.let(onDelete) }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.item_delete),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HazmnyColors.RedAlert
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        content()
+    }
+}

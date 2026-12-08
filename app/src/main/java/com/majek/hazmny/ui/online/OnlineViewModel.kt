@@ -1,0 +1,220 @@
+package com.majek.hazmny.ui.online
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.R
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.components.PendingUndo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import com.majek.hazmny.ui.monthsetup.parsePiastres
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Screen 5 — الأون لاين. The paid state is per month, so this loads the month's
+ * payment rows rather than the obligation list: the same obligation appears once
+ * per month, with its own mark.
+ */
+class OnlineViewModel(private val repository: HazmnyRepository) : ViewModel() {
+
+    /** The obligation a delete can still be taken back from, and its timer. */
+    private var undoJob: Job? = null
+
+    private val _state = MutableStateFlow(OnlineUiState())
+    val state: StateFlow<OnlineUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = try {
+                val month = repository.getLatestMonth()
+                if (month == null) {
+                    OnlineUiState(isLoading = false, hasMonth = false)
+                } else {
+                    val rows = repository.getOnlinePaymentsWithNames(month.id).map { row ->
+                        OnlineRow(
+                            paymentId = row.id,
+                            obligationId = row.obligationId,
+                            name = row.obligationName,
+                            amountPiastres = row.amountPaid,
+                            category = "",
+                            paymentTool = "",
+                            isPaid = row.isPaid
+                        )
+                    }
+                    val installments = repository.getInstallments()
+                    OnlineUiState(
+                        isLoading = false,
+                        hasMonth = true,
+                        month = month.month,
+                        year = month.year,
+                        isMonthClosed = month.isClosed,
+                        rows = rows,
+                        installmentCount = installments.size,
+                        installmentMonthlyPiastres = installments.sumOf { it.amount }
+                    )
+                }
+            } catch (error: Exception) {
+                _state.value.copy(isLoading = false, hasError = true)
+            }
+        }
+    }
+
+    // ==================== الالتزام نفسه ====================
+
+    fun openNewObligation() {
+        if (_state.value.isMonthClosed) return
+        _state.value = _state.value.copy(
+            isSheetOpen = true,
+            editingObligationId = null,
+            nameText = "",
+            amountText = "",
+            categoryText = "",
+            toolText = "",
+            sheetError = false
+        )
+    }
+
+    /** Opens the sheet on the obligation behind one of this month's rows. */
+    fun openObligation(obligationId: Long) {
+        if (_state.value.isMonthClosed) return
+        viewModelScope.launch {
+            val obligation = repository.getOnlineObligations()
+                .firstOrNull { it.id == obligationId } ?: return@launch
+            _state.value = _state.value.copy(
+                isSheetOpen = true,
+                editingObligationId = obligation.id,
+                nameText = obligation.name,
+                amountText = (obligation.amount / 100L).toString(),
+                categoryText = obligation.category,
+                toolText = obligation.paymentTool,
+                sheetError = false
+            )
+        }
+    }
+
+    fun dismissSheet() {
+        _state.value = _state.value.copy(isSheetOpen = false, editingObligationId = null, sheetError = false)
+    }
+
+    fun onNameChange(text: String) {
+        _state.value = _state.value.copy(nameText = text, sheetError = false)
+    }
+
+    fun onAmountChange(text: String) {
+        _state.value = _state.value.copy(amountText = text, sheetError = false)
+    }
+
+    fun onCategoryChange(text: String) {
+        _state.value = _state.value.copy(categoryText = text)
+    }
+
+    fun onToolChange(text: String) {
+        _state.value = _state.value.copy(toolText = text)
+    }
+
+    fun saveObligation() {
+        val current = _state.value
+        val amount = parsePiastres(current.amountText)
+        if (current.nameText.isBlank() || amount <= 0L) {
+            _state.value = current.copy(sheetError = true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                if (current.editingObligationId == null) {
+                    repository.createOnlineObligation(
+                        name = current.nameText,
+                        amountPiastres = amount,
+                        category = current.categoryText,
+                        paymentTool = current.toolText
+                    )
+                } else {
+                    repository.updateOnlineObligation(
+                        id = current.editingObligationId,
+                        name = current.nameText,
+                        amountPiastres = amount,
+                        category = current.categoryText,
+                        paymentTool = current.toolText
+                    )
+                }
+                _state.value = _state.value.copy(isSheetOpen = false, editingObligationId = null)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(sheetError = true)
+            }
+        }
+    }
+
+    fun deleteObligation(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.softDeleteOnlineObligation(id)
+                _state.value = _state.value.copy(
+                    isSheetOpen = false,
+                    editingObligationId = null,
+                    undo = PendingUndo(id, R.string.undo_deleted_obligation)
+                )
+                refresh()
+                holdUndo()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(sheetError = true)
+            }
+        }
+    }
+
+    /** Puts the deleted obligation back, with its payment rows where they were. */
+    fun undoDelete() {
+        val undo = _state.value.undo ?: return
+        undoJob?.cancel()
+        viewModelScope.launch {
+            try {
+                repository.restoreOnlineObligation(undo.id)
+                _state.value = _state.value.copy(undo = null)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(undo = null)
+            }
+        }
+    }
+
+    private fun holdUndo() {
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            delay(UNDO_MILLIS)
+            _state.value = _state.value.copy(undo = null)
+        }
+    }
+
+    companion object {
+        private const val UNDO_MILLIS = 6_000L
+    }
+
+    /** Marking is per month: last month's payment does not mark this month's. */
+    fun togglePaid(paymentId: Long) {
+        val row = _state.value.rows.firstOrNull { it.paymentId == paymentId } ?: return
+        viewModelScope.launch {
+            try {
+                repository.markOnlinePaid(paymentId, !row.isPaid)
+                refresh()
+            } catch (error: Exception) {
+                // A closed month refuses the write; the screen already shows it read-only.
+            }
+        }
+    }
+
+    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return OnlineViewModel(repository) as T
+        }
+    }
+}

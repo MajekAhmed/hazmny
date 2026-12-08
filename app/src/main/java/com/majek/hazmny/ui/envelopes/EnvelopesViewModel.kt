@@ -1,0 +1,193 @@
+package com.majek.hazmny.ui.envelopes
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.data.database.entities.Envelope
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.model.EnvelopeRow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Screen 3 — الأظرف: every envelope of the current month with its balance. */
+class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(EnvelopesUiState())
+    val state: StateFlow<EnvelopesUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = try {
+                val month = repository.getLatestMonth()
+                if (month == null) {
+                    EnvelopesUiState(isLoading = false, hasMonth = false)
+                } else {
+                    EnvelopesUiState(
+                        isLoading = false,
+                        hasMonth = true,
+                        month = month.month,
+                        year = month.year,
+                        envelopes = repository.getEnvelopeBalances(month.id).map { row ->
+                            EnvelopeRow(
+                                monthEnvelopeId = row.monthEnvelopeId,
+                                name = row.name,
+                                allocatedPiastres = row.allocatedPiastres,
+                                spentPiastres = row.spentPiastres,
+                                isStopped = row.isStopped,
+                                templateId = row.templateId,
+                                iconKey = row.iconKey,
+                                colorKey = row.colorKey
+                            )
+                        }
+                    )
+                }
+            } catch (error: Exception) {
+                _state.value.copy(isLoading = false, hasError = true)
+            }
+        }
+    }
+
+    // ==================== تعديل الأظرف ====================
+
+    fun toggleEditMode() {
+        val next = !_state.value.isEditMode
+        _state.value = _state.value.copy(isEditMode = next, isSheetOpen = false)
+        if (next) loadTemplates()
+    }
+
+    private fun loadTemplates() {
+        viewModelScope.launch {
+            val templates = repository.getAllEnvelopeTemplates().map {
+                EnvelopeTemplateUi(
+                    id = it.id,
+                    name = it.name,
+                    iconKey = it.icon,
+                    colorKey = it.color,
+                    kind = it.kind,
+                    isStopped = it.deletedAt != null
+                )
+            }
+            _state.value = _state.value.copy(templates = templates)
+        }
+    }
+
+    fun openAddSheet() {
+        _state.value = _state.value.copy(
+            isSheetOpen = true,
+            editingTemplateId = null,
+            nameText = "",
+            iconKey = null,
+            colorKey = null,
+            kind = Envelope.KIND_ITEMS,
+            sheetError = null
+        )
+    }
+
+    fun openEditSheet(templateId: Long) {
+        val template = _state.value.templates.firstOrNull { it.id == templateId } ?: return
+        _state.value = _state.value.copy(
+            isSheetOpen = true,
+            editingTemplateId = templateId,
+            nameText = template.name,
+            iconKey = template.iconKey,
+            colorKey = template.colorKey,
+            kind = template.kind,
+            sheetError = null
+        )
+    }
+
+    fun onNameChange(text: String) {
+        _state.value = _state.value.copy(nameText = text.take(30), sheetError = null)
+    }
+
+    fun onIconSelect(key: String?) {
+        _state.value = _state.value.copy(iconKey = key)
+    }
+
+    fun onColorSelect(key: String?) {
+        _state.value = _state.value.copy(colorKey = key)
+    }
+
+    /** ببنود or متغير. Changing it on an existing envelope is guarded by the repository. */
+    fun onKindSelect(kind: String) {
+        _state.value = _state.value.copy(kind = kind, sheetError = null)
+    }
+
+    fun dismissSheet() {
+        _state.value = _state.value.copy(isSheetOpen = false, sheetError = null)
+    }
+
+    fun saveTemplate() {
+        val current = _state.value
+        if (!current.canSaveTemplate) return
+        viewModelScope.launch {
+            try {
+                if (current.editingTemplateId == null) {
+                    repository.createEnvelope(
+                        name = current.nameText,
+                        icon = current.iconKey,
+                        color = current.colorKey,
+                        kind = current.kind
+                    )
+                } else {
+                    repository.updateEnvelope(
+                        id = current.editingTemplateId,
+                        name = current.nameText,
+                        icon = current.iconKey,
+                        color = current.colorKey
+                    )
+                    // The kind is its own setting; the repository refuses the one direction
+                    // that could lose his بنود, and its reason lands in the sheet.
+                    val before = _state.value.templates.firstOrNull { it.id == current.editingTemplateId }
+                    if (before != null && before.kind != current.kind) {
+                        repository.setEnvelopeKind(current.editingTemplateId, current.kind)
+                    }
+                }
+                _state.value = _state.value.copy(isSheetOpen = false, sheetError = null)
+                loadTemplates()
+                refresh()
+            } catch (invalid: IllegalArgumentException) {
+                _state.value = _state.value.copy(sheetError = invalid.message)
+            }
+        }
+    }
+
+    fun deleteTemplate(templateId: Long) {
+        viewModelScope.launch {
+            repository.deleteEnvelope(templateId)
+            _state.value = _state.value.copy(isSheetOpen = false)
+            loadTemplates()
+            refresh()
+        }
+    }
+
+    fun restoreTemplate(templateId: Long) {
+        viewModelScope.launch {
+            repository.restoreEnvelope(templateId)
+            loadTemplates()
+            refresh()
+        }
+    }
+
+    fun moveTemplate(templateId: Long, up: Boolean) {
+        viewModelScope.launch {
+            repository.moveEnvelope(templateId, up)
+            loadTemplates()
+            refresh()
+        }
+    }
+
+    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return EnvelopesViewModel(repository) as T
+        }
+    }
+}

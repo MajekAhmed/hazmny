@@ -1,0 +1,67 @@
+package com.majek.hazmny.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.majek.hazmny.data.database.entities.EnvelopeEntry
+import java.time.LocalDate
+
+@Dao
+interface EnvelopeEntryDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: EnvelopeEntry): Long
+
+    @Update
+    suspend fun update(entry: EnvelopeEntry)
+
+    @Query(
+        """
+        SELECT * FROM EnvelopeEntry
+        WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
+        ORDER BY date DESC, created_at DESC
+        """
+    )
+    suspend fun getByMonthEnvelope(monthEnvelopeId: Long): List<EnvelopeEntry>
+
+    /** Every spend in the month, across all its envelopes, newest first. */
+    @Query(
+        """
+        SELECT e.id AS id, e.description AS description, e.amount AS amountPiastres,
+               e.date AS date, env.name AS envelopeName, 0 AS isExtra, 0 AS isOnline
+        FROM EnvelopeEntry e
+        INNER JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+        INNER JOIN Envelope env ON env.id = me.envelope_id
+        WHERE me.month_id = :monthId AND e.deleted_at IS NULL
+        ORDER BY e.date DESC, e.id DESC
+        """
+    )
+    suspend fun getActivityForMonth(monthId: Long): List<ActivityRow>
+
+    @Query("SELECT * FROM EnvelopeEntry WHERE id = :id")
+    suspend fun getById(id: Long): EnvelopeEntry?
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
+        WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
+        """
+    )
+    suspend fun getTotalSpent(monthEnvelopeId: Long): Long
+
+    @Query("UPDATE EnvelopeEntry SET deleted_at = :deletedAt, updated_at = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: Long, deletedAt: LocalDate, updatedAt: LocalDate)
+
+    /** Puts a row back exactly as it was: the undo behind a delete. */
+    @Query("UPDATE EnvelopeEntry SET deleted_at = NULL, updated_at = :updatedAt WHERE id = :id")
+    suspend fun restore(id: Long, updatedAt: LocalDate)
+
+    /**
+     * Every row, including the ones hidden from the screens, for the backup file: a copy
+     * that leaves out a deleted row would restore a different app than the one he had.
+     */
+    @Query("SELECT * FROM EnvelopeEntry")
+    suspend fun getAllForBackup(): List<EnvelopeEntry>
+}

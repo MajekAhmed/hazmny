@@ -1,0 +1,1150 @@
+package com.majek.hazmny.data.repository
+
+import androidx.room.withTransaction
+import com.majek.hazmny.data.backup.DatabaseBackup
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.dao.EnvelopeDao
+import com.majek.hazmny.data.database.dao.ActivityRow
+import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
+import com.majek.hazmny.data.database.dao.EnvelopeItemDao
+import com.majek.hazmny.data.database.dao.ExtraExpenseDao
+import com.majek.hazmny.data.database.dao.MonthDao
+import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
+import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
+import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.database.entities.Envelope
+import com.majek.hazmny.data.database.entities.EnvelopeEntry
+import com.majek.hazmny.data.database.entities.EnvelopeItem
+import com.majek.hazmny.data.database.dao.IncomeSourceDao
+import com.majek.hazmny.data.database.dao.LegacyImportDao
+import com.majek.hazmny.data.database.dao.MonthIncomeDao
+import com.majek.hazmny.data.database.dao.MonthIncomeRow
+import com.majek.hazmny.data.database.entities.IncomeSource
+import com.majek.hazmny.data.database.entities.MonthIncome
+import com.majek.hazmny.data.backup.BackupDocument
+import com.majek.hazmny.data.database.entities.LegacyImportRow
+import com.majek.hazmny.data.legacy.LegacyImportPlan
+import com.majek.hazmny.data.legacy.LegacyPlanner
+import com.majek.hazmny.data.database.entities.ExtraExpense
+import com.majek.hazmny.data.database.entities.Month
+import com.majek.hazmny.data.database.entities.MonthEnvelope
+import com.majek.hazmny.data.database.entities.MonthOnlinePayment
+import com.majek.hazmny.data.database.entities.OnlineObligation
+import com.majek.hazmny.data.demo.DemoData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/**
+ * Single source of truth for business logic (AGENTS.md §4).
+ * Every write that touches more than one table runs inside one Room transaction.
+ */
+class HazmnyRepository(private val appDatabase: AppDatabase) {
+
+    private val monthDao: MonthDao = appDatabase.monthDao()
+    private val onlineObligationDao: OnlineObligationDao = appDatabase.onlineObligationDao()
+    private val monthOnlinePaymentDao: MonthOnlinePaymentDao = appDatabase.monthOnlinePaymentDao()
+    private val envelopeDao: EnvelopeDao = appDatabase.envelopeDao()
+    private val monthEnvelopeDao: MonthEnvelopeDao = appDatabase.monthEnvelopeDao()
+    private val envelopeEntryDao: EnvelopeEntryDao = appDatabase.envelopeEntryDao()
+    private val envelopeItemDao: EnvelopeItemDao = appDatabase.envelopeItemDao()
+    private val extraExpenseDao: ExtraExpenseDao = appDatabase.extraExpenseDao()
+    private val incomeSourceDao: IncomeSourceDao = appDatabase.incomeSourceDao()
+    private val monthIncomeDao: MonthIncomeDao = appDatabase.monthIncomeDao()
+    private val legacyImportDao: LegacyImportDao = appDatabase.legacyImportDao()
+
+    // ==================== Months ====================
+
+    suspend fun getMonthById(id: Long): Month? = monthDao.getById(id)
+
+    suspend fun getMonthByMonthYear(month: Int, year: Int): Month? =
+        monthDao.getByMonthYear(month, year)
+
+    suspend fun getLatestMonth(): Month? = monthDao.getLatestMonth()
+
+    suspend fun getAllMonths(): List<Month> = monthDao.getAll()
+
+    fun observeMonths(): Flow<List<Month>> = monthDao.observeAll()
+
+    /**
+     * Creates a month and seeds it from the previous one:
+     * - one [MonthEnvelope] per active envelope, with last month's allocation
+     * - one [MonthOnlinePayment] per active obligation, unpaid
+     * - installments that already ended before the month are skipped (PROJECT.md §6)
+     *
+     * Returns the new month id, or the existing id when the month already exists.
+     */
+    suspend fun createMonth(
+        year: Int,
+        month: Int,
+        salaryPiastres: Long,
+        payday: Int,
+        copyFromPrevious: Boolean = true
+    ): Long {
+        require(salaryPiastres > 0) { "salary must be positive" }
+        require(payday in 21..28) { "payday must be between 21 and 28" }
+        require(month in 1..12) { "month must be between 1 and 12" }
+
+        monthDao.getByMonthYear(month, year)?.let { return it.id }
+
+        return appDatabase.withTransaction {
+            val now = LocalDate.now()
+            val monthId = monthDao.insert(
+                Month(
+                    month = month,
+                    year = year,
+                    salaryAmount = salaryPiastres,
+                    salaryDay = payday,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+
+            // The salary is one income item among the sources, so the month opens with it
+            // already recorded instead of a second figure the income page would not know.
+            val salarySource = salarySource()
+            monthIncomeDao.insert(
+                MonthIncome(
+                    monthId = monthId,
+                    incomeSourceId = salarySource.id,
+                    amount = salaryPiastres,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+
+            val previous = if (copyFromPrevious) monthDao.getPreviousMonth(month, year) else null
+            val previousAllocations = previous
+                ?.let { monthEnvelopeDao.getByMonth(it.id) }
+                ?.associate { it.envelopeId to it.allocatedAmount }
+                ?: emptyMap()
+
+            val activeEnvelopes = envelopeDao.getActive()
+            if (activeEnvelopes.isNotEmpty()) {
+                monthEnvelopeDao.insertAll(
+                    activeEnvelopes.map { envelope ->
+                        MonthEnvelope(
+                            monthId = monthId,
+                            envelopeId = envelope.id,
+                            allocatedAmount = previousAllocations[envelope.id] ?: 0L,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    }
+                )
+            }
+
+            val monthStart = LocalDate.of(year, month, 1)
+            val activeObligations = onlineObligationDao.getActive()
+                .filter { obligation ->
+                    // An installment that ended before this month is not carried over.
+                    val end = obligation.endDate
+                    end == null || !end.isBefore(monthStart)
+                }
+            if (activeObligations.isNotEmpty()) {
+                monthOnlinePaymentDao.insertAll(
+                    activeObligations.map { obligation ->
+                        MonthOnlinePayment(
+                            monthId = monthId,
+                            obligationId = obligation.id,
+                            amountPaid = obligation.amount,
+                            isPaid = false,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    }
+                )
+            }
+
+            monthId
+        }
+    }
+
+    /** Closes a month, which makes it read-only (PROJECT.md §6). */
+    suspend fun closeMonth(id: Long) {
+        monthDao.closeMonth(id, LocalDate.now())
+    }
+
+    suspend fun updateSalary(monthId: Long, salaryPiastres: Long, payday: Int) {
+        require(salaryPiastres > 0) { "salary must be positive" }
+        require(payday in 21..28) { "payday must be between 21 and 28" }
+        monthDao.updateSalary(monthId, salaryPiastres, payday, LocalDate.now())
+    }
+
+    /** Aggregated numbers the dashboard needs, in piastres. */
+    suspend fun getMonthSummary(monthId: Long): MonthSummary {
+        val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
+        val onlineDue = monthOnlinePaymentDao.getTotalDue(monthId)
+        val onlinePaid = monthOnlinePaymentDao.getTotalPaid(monthId)
+        // The cash figures come from the same rows the screens draw, so a month detail can
+        // never say 9,760 while its own envelope rows add up to something else.
+        val balances = getEnvelopeBalances(monthId)
+        val cashAllocated = balances.sumOf { it.allocatedPiastres }
+        val cashSpent = balances.sumOf { it.spentPiastres }
+        val extraSpent = extraExpenseDao.getTotalSpent(monthId)
+        // What came in: the month's own income rows, the same rows the income page sums.
+        // A month with none keeps its stored salary figure, so an older month shows what it
+        // was given instead of a zero.
+        val income = monthIncomeDao.getTotalForMonth(monthId).takeIf { it > 0L }
+            ?: month.salaryAmount
+
+        return MonthSummary(
+            month = month,
+            salary = month.salaryAmount,
+            income = income,
+            onlineDue = onlineDue,
+            onlinePaid = onlinePaid,
+            cashAllocated = cashAllocated,
+            cashSpent = cashSpent,
+            extraSpent = extraSpent,
+            remaining = income - onlineDue - cashAllocated - extraSpent,
+            onlinePaidCount = monthOnlinePaymentDao.countPaid(monthId),
+            onlineTotalCount = monthOnlinePaymentDao.countByMonth(monthId),
+            isClosed = month.isClosed
+        )
+    }
+
+    // ==================== Envelope entries ====================
+
+    /** Adds an expense inside an envelope. Closed months are read-only. */
+    suspend fun addEnvelopeEntry(
+        monthEnvelopeId: Long,
+        description: String,
+        amountPiastres: Long,
+        date: LocalDate = LocalDate.now()
+    ): Long {
+        require(amountPiastres > 0) { "amount must be positive" }
+        require(description.isNotBlank()) { "description is required" }
+        require(description.length <= 50) { "description is too long" }
+
+        val monthEnvelope = requireNotNull(monthEnvelopeDao.getById(monthEnvelopeId)) {
+            "envelope row not found"
+        }
+
+        requireEditable(monthEnvelope.monthId)
+
+        return envelopeEntryDao.insert(
+            EnvelopeEntry(
+                monthEnvelopeId = monthEnvelopeId,
+                description = description,
+                amount = amountPiastres,
+                date = date
+            )
+        )
+    }
+
+    suspend fun getEnvelopeEntries(monthEnvelopeId: Long): List<EnvelopeEntry> =
+        envelopeEntryDao.getByMonthEnvelope(monthEnvelopeId)
+
+    suspend fun softDeleteEnvelopeEntry(id: Long) {
+        if (envelopeEntryDao.getById(id) == null) return
+        val now = LocalDate.now()
+        envelopeEntryDao.softDelete(id, now, now)
+    }
+
+    /** Undo for a deleted entry: the row comes back as it was, in its own envelope. */
+    suspend fun restoreEnvelopeEntry(id: Long) {
+        if (envelopeEntryDao.getById(id) == null) return
+        envelopeEntryDao.restore(id, LocalDate.now())
+    }
+
+    suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
+        return allocatedAmount - spent
+    }
+
+    // ==================== Envelopes ====================
+
+    suspend fun getActiveEnvelopes(): List<Envelope> = envelopeDao.getActive()
+
+    fun observeActiveEnvelopes(): Flow<List<Envelope>> = envelopeDao.observeActive()
+
+    suspend fun getMonthEnvelopes(monthId: Long) = monthEnvelopeDao.getByMonth(monthId)
+
+    suspend fun getMonthEnvelopesWithNames(monthId: Long) =
+        monthEnvelopeDao.getMonthEnvelopesWithNames(monthId)
+
+    /** Envelope rows of one month with their spent total, for the dashboard. */
+    suspend fun getEnvelopeBalances(monthId: Long): List<EnvelopeBalance> {
+        // One query for every envelope's بنود, then one per envelope for its
+        // entries: the list screen must not run a query per card.
+        val itemTotals = envelopeItemDao.getTotalsByMonth(monthId)
+            .associate { it.monthEnvelopeId to it.total }
+        return monthEnvelopeDao.getMonthEnvelopesWithNames(monthId).map { row ->
+            val itemTotal = itemTotals[row.id] ?: 0L
+            EnvelopeBalance(
+                monthEnvelopeId = row.id,
+                name = row.envelopeName,
+                // His rule: an envelope with بنود takes its amount from their sum,
+                // one without them keeps the manual amount.
+                allocatedPiastres = if (itemTotal > 0L) itemTotal else row.allocatedAmount,
+                manualAllocatedPiastres = row.allocatedAmount,
+                itemTotalPiastres = itemTotal,
+                spentPiastres = envelopeEntryDao.getTotalSpent(row.id),
+                isStopped = row.envelopeDeletedAt != null,
+                templateId = row.envelopeId,
+                iconKey = row.envelopeIcon,
+                colorKey = row.envelopeColor
+            )
+        }
+    }
+
+    /** One month's spend, oldest first, for التقارير's chart. */
+    data class MonthlySpend(
+        val year: Int,
+        val month: Int,
+        val spentPiastres: Long
+    )
+
+    /**
+     * What each of the last [months] months spent in total - envelope spends, extras and
+     * paid online bills - oldest first. Every figure is the same summary the month itself
+     * reports, so the chart cannot disagree with the month it draws.
+     */
+    suspend fun getMonthlySpendSeries(months: Int): List<MonthlySpend> =
+        monthDao.getAll()
+            .take(months)
+            .reversed()
+            .map { month ->
+                val summary = getMonthSummary(month.id)
+                MonthlySpend(
+                    year = month.year,
+                    month = month.month,
+                    spentPiastres = summary.onlinePaid + summary.cashSpent + summary.extraSpent
+                )
+            }
+
+    /**
+     * What each envelope spent over the last [months] months, ending with the month
+     * [monthId] belongs to. The dashboard's ring reads this when the period it shows is
+     * longer than the month on screen.
+     */
+    suspend fun getEnvelopeSpendOverMonths(
+        monthId: Long,
+        months: Int
+    ): List<MonthEnvelopeDao.EnvelopePeriodSpend> {
+        val month = monthDao.getById(monthId) ?: return emptyList()
+        val end = java.time.YearMonth.of(month.year, month.month)
+        val start = end.minusMonths((months - 1).toLong())
+        return monthEnvelopeDao.getSpentByEnvelopeBetween(
+            fromKey = start.year * 100 + start.monthValue,
+            toKey = end.year * 100 + end.monthValue
+        )
+    }
+
+    /** One envelope of a month with its expenses, for the detail screen. */
+    suspend fun getEnvelopeDetail(monthEnvelopeId: Long): EnvelopeDetail? {
+        val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId) ?: return null
+        val envelope = envelopeDao.getById(monthEnvelope.envelopeId)
+        val month = monthDao.getById(monthEnvelope.monthId)
+        val items = envelopeItemDao.getByMonthEnvelope(monthEnvelopeId)
+        val itemTotal = items.sumOf { it.amount }
+        return EnvelopeDetail(
+            monthEnvelopeId = monthEnvelope.id,
+            name = envelope?.name.orEmpty(),
+            allocatedPiastres = if (itemTotal > 0L) itemTotal else monthEnvelope.allocatedAmount,
+            manualAllocatedPiastres = monthEnvelope.allocatedAmount,
+            month = month?.month ?: 1,
+            year = month?.year ?: 2026,
+            isMonthClosed = month?.isClosed == true,
+            kind = envelope?.kind ?: Envelope.KIND_ITEMS,
+            items = items,
+            entries = envelopeEntryDao.getByMonthEnvelope(monthEnvelopeId)
+        )
+    }
+
+    suspend fun setEnvelopeAllocation(monthEnvelopeId: Long, amountPiastres: Long) {
+        require(amountPiastres >= 0) { "allocation cannot be negative" }
+        monthEnvelopeDao.updateAllocatedAmount(monthEnvelopeId, amountPiastres, LocalDate.now())
+    }
+
+    // ==================== بنود الظرف ====================
+
+    suspend fun getEnvelopeItems(monthEnvelopeId: Long): List<EnvelopeItem> =
+        envelopeItemDao.getByMonthEnvelope(monthEnvelopeId)
+
+    /**
+     * The amount an envelope is measured against: the sum of its بنود when it has
+     * any, its manual allocation otherwise (his rule, Telegram 74874254). The
+     * paid mark never enters this number.
+     */
+    suspend fun getEffectiveAllocation(monthEnvelopeId: Long, manualAmount: Long): Long {
+        val itemTotal = envelopeItemDao.getTotal(monthEnvelopeId)
+        return if (itemTotal > 0L) itemTotal else manualAmount
+    }
+
+    suspend fun addEnvelopeItem(
+        monthEnvelopeId: Long,
+        name: String,
+        amountPiastres: Long,
+        isPaid: Boolean = false
+    ): Long {
+        require(amountPiastres >= 0) { "item amount cannot be negative" }
+        val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId)
+            ?: throw IllegalArgumentException("no such envelope")
+        requireEditable(monthEnvelope.monthId)
+        val order = envelopeItemDao.getByMonthEnvelope(monthEnvelopeId).size
+        return envelopeItemDao.insert(
+            EnvelopeItem(
+                monthEnvelopeId = monthEnvelopeId,
+                name = validItemName(name),
+                amount = amountPiastres,
+                isPaid = isPaid,
+                paidDate = if (isPaid) LocalDate.now() else null,
+                sortOrder = order
+            )
+        )
+    }
+
+    suspend fun updateEnvelopeItem(id: Long, name: String, amountPiastres: Long) {
+        require(amountPiastres >= 0) { "item amount cannot be negative" }
+        val item = envelopeItemDao.getById(id) ?: return
+        requireItemEditable(item)
+        envelopeItemDao.update(
+            item.copy(
+                name = validItemName(name),
+                amount = amountPiastres,
+                updatedAt = LocalDate.now()
+            )
+        )
+    }
+
+    /** تم الدفع is a status only: it never moves money or changes the total. */
+    suspend fun setEnvelopeItemPaid(id: Long, paid: Boolean) {
+        val item = envelopeItemDao.getById(id) ?: return
+        requireItemEditable(item)
+        envelopeItemDao.setPaid(
+            id = id,
+            paid = paid,
+            paidDate = if (paid) LocalDate.now() else null,
+            updatedAt = LocalDate.now()
+        )
+    }
+
+    suspend fun softDeleteEnvelopeItem(id: Long) {
+        val item = envelopeItemDao.getById(id) ?: return
+        requireItemEditable(item)
+        val now = LocalDate.now()
+        envelopeItemDao.softDelete(id, now, now)
+    }
+
+    /** Undo for a deleted بند. A closed month refuses it, the same as the delete itself. */
+    suspend fun restoreEnvelopeItem(id: Long) {
+        val item = envelopeItemDao.getById(id) ?: return
+        requireItemEditable(item)
+        envelopeItemDao.restore(id, LocalDate.now())
+    }
+
+    private suspend fun requireItemEditable(item: EnvelopeItem) {
+        val monthEnvelope = monthEnvelopeDao.getById(item.monthEnvelopeId) ?: return
+        requireEditable(monthEnvelope.monthId)
+    }
+
+    private fun validItemName(name: String): String {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "item name cannot be blank" }
+        return trimmed
+    }
+
+    // ==================== Envelope templates ====================
+
+    suspend fun getEnvelopeTemplates(): List<Envelope> = envelopeDao.getAll()
+
+    /** Templates with the deleted ones included, for the settings list. */
+    suspend fun getAllEnvelopeTemplates(): List<Envelope> = envelopeDao.getAllIncludingDeleted()
+
+    suspend fun restoreEnvelope(id: Long) {
+        envelopeDao.restore(id, LocalDate.now())
+    }
+
+    /**
+     * A new envelope template. Envelopes are settings, not month data, so this is
+     * not behind the closed-month guard: renaming one changes how history is
+     * labelled, which is a separate question from editing a closed month's money.
+     */
+    suspend fun createEnvelope(
+        name: String,
+        icon: String? = null,
+        color: String? = null,
+        kind: String = Envelope.KIND_ITEMS
+    ): Long {
+        val clean = validEnvelopeName(name)
+        require(Envelope.isValidKind(kind)) { "unknown envelope kind" }
+        val order = (envelopeDao.getAll().maxOfOrNull { it.sortOrder } ?: 0) + 1
+        return envelopeDao.insert(
+            Envelope(name = clean, icon = icon, color = color, kind = kind, sortOrder = order)
+        )
+    }
+
+    /**
+     * Writes a planned 1.2 import. Additive only: a month that already exists keeps every
+     * row it has and gains the imported ones beside them, and a row whose 1.2 id is already
+     * here is skipped, so running the same backup twice cannot double his money.
+     *
+     * A month he has closed is left alone and its rows are reported instead: the app treats
+     * a closed month as read-only everywhere else, and an import is no exception.
+     *
+     * Rows land as spends without an envelope: the file carries a category, not an envelope,
+     * and the category is kept in the description.
+     */
+    suspend fun importLegacy(plan: LegacyImportPlan, payday: Int = 25): LegacyImportResult {
+        val seen = legacyImportDao.allLegacyIds().toHashSet()
+        var created = 0
+        var touched = 0
+        var closedMonths = 0
+        var written = 0
+        var alreadyImported = 0
+        var closedRows = 0
+        var total = 0L
+
+        for (monthPlan in plan.months) {
+            val existing = monthDao.getByMonthYear(monthPlan.month, monthPlan.year)
+            if (existing?.isClosed == true) {
+                closedMonths++
+                closedRows += monthPlan.rows.count { it.id !in seen }
+                continue
+            }
+            val monthId = if (existing != null) existing.id else {
+                created++
+                monthDao.insert(
+                    Month(
+                        month = monthPlan.month,
+                        year = monthPlan.year,
+                        // His 1.2 rows carry no salary, and inventing one would put a number
+                        // on the month he never had. The payday is the app's own default and
+                        // is his to change.
+                        salaryAmount = 0L,
+                        salaryDay = payday.coerceIn(21, 28)
+                    )
+                )
+            }
+            touched++
+            for (tx in monthPlan.rows) {
+                if (!seen.add(tx.id)) {
+                    alreadyImported++
+                    continue
+                }
+                extraExpenseDao.insert(
+                    ExtraExpense(
+                        monthId = monthId,
+                        description = LegacyPlanner.descriptionOf(tx),
+                        amount = tx.amountPiastres,
+                        date = tx.date
+                    )
+                )
+                legacyImportDao.insert(LegacyImportRow(legacyId = tx.id, monthId = monthId))
+                written++
+                total += tx.amountPiastres
+            }
+        }
+
+        return LegacyImportResult(
+            monthsCreated = created,
+            monthsTouched = touched,
+            monthsClosed = closedMonths,
+            rowsWritten = written,
+            rowsAlreadyImported = alreadyImported,
+            rowsInClosedMonths = closedRows,
+            rowsUnreadable = plan.droppedRows,
+            totalPiastres = total
+        )
+    }
+
+    /** One envelope template, as stored: its name, its colours and its kind. */
+    suspend fun envelopeTemplate(id: Long): Envelope? = envelopeDao.getById(id)
+
+    /**
+     * Switches an envelope between fixed بنود and variable spends.
+     *
+     * The dangerous direction is ببنود -> متغير while بنود exist, and it is refused rather
+     * than resolved: deleting them to make the switch possible would destroy something he
+     * entered, and keeping them hidden would leave rows the screen no longer shows. He
+     * clears them himself, and then the switch is one tap.
+     */
+    suspend fun setEnvelopeKind(templateId: Long, kind: String) {
+        require(Envelope.isValidKind(kind)) { "unknown envelope kind" }
+        val current = requireNotNull(envelopeDao.getById(templateId)) { "envelope not found" }
+        if (current.kind == kind) return
+        if (current.kind == Envelope.KIND_ITEMS && kind == Envelope.KIND_VARIABLE) {
+            val items = envelopeItemDao.countForTemplate(templateId)
+            require(items == 0) { "ظرف فيه بنود مينفعش يبقى متغير: امسح بنوده الأول" }
+        }
+        envelopeDao.setKind(templateId, kind, LocalDate.now())
+    }
+
+    suspend fun updateEnvelope(
+        id: Long,
+        name: String,
+        icon: String?,
+        color: String?,
+        isActive: Boolean? = null
+    ) {
+        val current = requireNotNull(envelopeDao.getById(id)) { "envelope not found" }
+        val clean = validEnvelopeName(name)
+        envelopeDao.update(
+            current.copy(
+                name = clean,
+                icon = icon,
+                color = color,
+                isActive = isActive ?: current.isActive,
+                updatedAt = LocalDate.now()
+            )
+        )
+    }
+
+    /** Soft delete: financial history keeps pointing at the envelope. */
+    suspend fun deleteEnvelope(id: Long) {
+        val now = LocalDate.now()
+        envelopeDao.softDelete(id, now, now)
+    }
+
+    /** Moves an envelope one place up or down by swapping sort orders. */
+    suspend fun moveEnvelope(id: Long, up: Boolean) {
+        val ordered = envelopeDao.getAll()
+        val index = ordered.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val swapWith = if (up) index - 1 else index + 1
+        if (swapWith !in ordered.indices) return
+        val a = ordered[index]
+        val b = ordered[swapWith]
+        val now = LocalDate.now()
+        envelopeDao.updateSortOrder(a.id, b.sortOrder, now)
+        envelopeDao.updateSortOrder(b.id, a.sortOrder, now)
+    }
+
+    private fun validEnvelopeName(name: String): String {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "name is required" }
+        require(clean.length <= 30) { "name is too long" }
+        return clean
+    }
+
+    // ==================== Online obligations ====================
+
+    suspend fun getActiveOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getActive()
+
+    fun observeActiveOnlineObligations(): Flow<List<OnlineObligation>> =
+        onlineObligationDao.observeActive()
+
+    suspend fun getOnlinePaymentsWithNames(monthId: Long) =
+        monthOnlinePaymentDao.getPaymentsWithObligationNames(monthId)
+
+    suspend fun markOnlinePaid(paymentId: Long, paid: Boolean = true) {
+        val now = LocalDate.now()
+        if (paid) {
+            monthOnlinePaymentDao.markPaid(paymentId, now, now)
+        } else {
+            monthOnlinePaymentDao.markUnpaid(paymentId, now)
+        }
+    }
+
+    // ==================== Online obligations ====================
+
+    suspend fun getOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getAll()
+
+    /**
+     * Creates an obligation and its row for the open month in one step, so it
+     * appears where he can mark it paid. Editing it later only changes the
+     * template: a month that already recorded an amount keeps that snapshot.
+     */
+    suspend fun createOnlineObligation(
+        name: String,
+        amountPiastres: Long,
+        category: String,
+        paymentTool: String
+    ): Long {
+        require(amountPiastres >= 0) { "obligation amount cannot be negative" }
+        val now = LocalDate.now()
+        val id = onlineObligationDao.insert(
+            OnlineObligation(
+                name = validObligationName(name),
+                amount = amountPiastres,
+                category = category.trim(),
+                paymentTool = paymentTool.trim(),
+                isActive = true,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        val month = monthDao.getLatestMonth()
+        if (month != null && !month.isClosed) {
+            monthOnlinePaymentDao.insert(
+                MonthOnlinePayment(
+                    monthId = month.id,
+                    obligationId = id,
+                    amountPaid = amountPiastres,
+                    isPaid = false,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+        return id
+    }
+
+    suspend fun updateOnlineObligation(
+        id: Long,
+        name: String,
+        amountPiastres: Long,
+        category: String,
+        paymentTool: String
+    ) {
+        require(amountPiastres >= 0) { "obligation amount cannot be negative" }
+        val obligation = onlineObligationDao.getById(id) ?: return
+        onlineObligationDao.update(
+            obligation.copy(
+                name = validObligationName(name),
+                amount = amountPiastres,
+                category = category.trim(),
+                paymentTool = paymentTool.trim(),
+                updatedAt = LocalDate.now()
+            )
+        )
+    }
+
+    /**
+     * Deleting the obligation leaves every month that already recorded it alone:
+     * the history of what was paid stays true, and the row keeps its name.
+     */
+    suspend fun softDeleteOnlineObligation(id: Long) {
+        val now = LocalDate.now()
+        onlineObligationDao.softDelete(id, now, now)
+    }
+
+    suspend fun restoreOnlineObligation(id: Long) {
+        onlineObligationDao.restore(id, LocalDate.now())
+    }
+
+    private fun validObligationName(name: String): String {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "obligation name cannot be blank" }
+        return trimmed
+    }
+
+    // ==================== كارت المشتريات (installments) ====================
+
+    /**
+     * An installment is an obligation with an end month (PROJECT.md §7); a fixed bill
+     * has none. So the purchases-card screen is this filter, not a second table.
+     */
+    suspend fun getInstallments(): List<OnlineObligation> =
+        onlineObligationDao.getActive().filter { it.endDate != null }
+
+    /**
+     * Adds an installment that runs from this month for [months] months. It also lands in
+     * the open month's online list right away (US-08), so it can be marked paid there.
+     */
+    suspend fun createInstallment(
+        name: String,
+        amountPiastres: Long,
+        months: Int,
+        paymentTool: String,
+        category: String = "",
+        start: LocalDate? = null
+    ): Long {
+        require(months in 1..120) { "installment months must be between 1 and 120" }
+        val start = (start ?: LocalDate.now()).withDayOfMonth(1)
+        val end = com.majek.hazmny.ui.installments.InstallmentMath.endFor(start, months)
+        val id = createOnlineObligation(name, amountPiastres, category, paymentTool)
+        val obligation = onlineObligationDao.getById(id) ?: return id
+        onlineObligationDao.update(
+            obligation.copy(startDate = start, endDate = end, updatedAt = LocalDate.now())
+        )
+        return id
+    }
+
+    /** Editing an installment re-counts its end month; past months keep their own rows. */
+    suspend fun updateInstallment(
+        id: Long,
+        name: String,
+        amountPiastres: Long,
+        months: Int,
+        start: LocalDate? = null
+    ) {
+        require(months in 1..120) { "installment months must be between 1 and 120" }
+        val obligation = onlineObligationDao.getById(id) ?: return
+        val start = (start ?: obligation.startDate ?: LocalDate.now()).withDayOfMonth(1)
+        onlineObligationDao.update(
+            obligation.copy(
+                name = validObligationName(name),
+                amount = amountPiastres,
+                startDate = start,
+                endDate = com.majek.hazmny.ui.installments.InstallmentMath.endFor(start, months),
+                updatedAt = LocalDate.now()
+            )
+        )
+    }
+
+    // ==================== Extra expenses ====================
+
+    suspend fun addExtraExpense(
+        monthId: Long,
+        description: String,
+        amountPiastres: Long,
+        date: LocalDate = LocalDate.now()
+    ): Long {
+        require(amountPiastres > 0) { "amount must be positive" }
+        requireEditable(monthId)
+        return extraExpenseDao.insert(
+            ExtraExpense(
+                monthId = monthId,
+                description = description,
+                amount = amountPiastres,
+                date = date
+            )
+        )
+    }
+
+    /** Editing an extra expense keeps its month and its date; only the words and the amount change. */
+    suspend fun updateExtraExpense(id: Long, description: String, amountPiastres: Long) {
+        require(amountPiastres > 0) { "amount must be positive" }
+        val expense = extraExpenseDao.getById(id) ?: return
+        requireEditable(expense.monthId)
+        extraExpenseDao.update(
+            expense.copy(
+                description = description.trim().ifEmpty { expense.description },
+                amount = amountPiastres,
+                updatedAt = LocalDate.now()
+            )
+        )
+    }
+
+    suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> = extraExpenseDao.getByMonth(monthId)
+
+    suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId)
+
+    suspend fun softDeleteExtraExpense(id: Long) {
+        val now = LocalDate.now()
+        extraExpenseDao.softDelete(id, now, now)
+    }
+
+    suspend fun restoreExtraExpense(id: Long) {
+        extraExpenseDao.restore(id, LocalDate.now())
+    }
+
+    // ==================== Totals ====================
+
+    /**
+     * Cash spent inside the envelopes only. Extra expenses are counted separately
+     * ([getTotalExtraExpenses]); the two are added together where a total is shown.
+     */
+    suspend fun getTotalCashSpent(monthId: Long): Long {
+        var total = 0L
+        monthEnvelopeDao.getByMonth(monthId).forEach { monthEnvelope ->
+            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id)
+        }
+        return total
+    }
+
+    suspend fun getTotalOnlinePaid(monthId: Long): Long = monthOnlinePaymentDao.getTotalPaid(monthId)
+
+    suspend fun getRemainingBalance(month: Month): Long {
+        val onlineDue = monthOnlinePaymentDao.getTotalDue(month.id)
+        val cashAllocated = monthEnvelopeDao.getTotalAllocated(month.id)
+        val extra = extraExpenseDao.getTotalSpent(month.id)
+        return month.salaryAmount - onlineDue - cashAllocated - extra
+    }
+
+    suspend fun getOnlinePaidProgress(monthId: Long): Pair<Int, Int> {
+        val paid = monthOnlinePaymentDao.countPaid(monthId)
+        val total = monthOnlinePaymentDao.countByMonth(monthId)
+        return paid to total
+    }
+
+    // ==================== Demo seed ====================
+
+    /**
+     * Seeds the owner's sheet data once, for debug builds only.
+     * Safe to call on every launch: it does nothing when data already exists.
+     */
+    /** The month's newest spends, envelope spends and extra expenses together. */
+    suspend fun getRecentActivity(monthId: Long, limit: Int = 6): List<ActivityRow> =
+        (
+            envelopeEntryDao.getActivityForMonth(monthId) +
+                extraExpenseDao.getActivityForMonth(monthId) +
+                monthOnlinePaymentDao.getActivityForMonth(monthId)
+            )
+            .sortedWith(compareByDescending<ActivityRow> { it.date }.thenByDescending { it.id })
+            .take(limit)
+
+    // ==================== Backup ====================
+
+    /** Every row as JSON, ready to be written wherever he wants to keep it. */
+    suspend fun exportBackup(appVersion: String, createdAt: String): String =
+        withContext(Dispatchers.IO) {
+            DatabaseBackup.export(appDatabase.openHelper.writableDatabase, appVersion, createdAt)
+        }
+
+    /** Replaces everything with the backup. Throws with a readable reason if it cannot. */
+    suspend fun restoreBackup(json: String): DatabaseBackup.Report =
+        withContext(Dispatchers.IO) {
+            DatabaseBackup.restore(appDatabase.openHelper.writableDatabase, json)
+        }
+
+    suspend fun seedDemoDataIfEmpty() {
+        if (envelopeDao.count() > 0 || onlineObligationDao.count() > 0) return
+
+        // One transaction, parents before children: envelopes and obligations first,
+        // then the month, then the rows that point at them. If any insert fails the whole
+        // thing rolls back, so a half-seeded database can never be left behind and the
+        // next launch simply tries again.
+        appDatabase.withTransaction {
+            envelopeDao.insertAll(
+                *DemoData.envelopes.map { seed ->
+                    Envelope(
+                        name = seed.name,
+                        sortOrder = seed.sortOrder,
+                        isActive = seed.isActive
+                    )
+                }.toTypedArray()
+            )
+
+            val obligationIds = DemoData.obligations.map { seed ->
+                onlineObligationDao.insert(
+                    OnlineObligation(
+                        name = seed.name,
+                        amount = seed.amount,
+                        category = seed.category,
+                        paymentTool = seed.paymentTool,
+                        priority = 1,
+                        isActive = true
+                    )
+                )
+            }
+
+            val monthId = createMonth(
+                year = DemoData.YEAR,
+                month = DemoData.MONTH,
+                salaryPiastres = DemoData.SALARY_PIASTRES,
+                payday = DemoData.PAYDAY,
+                copyFromPrevious = false
+            )
+
+            // Mark the obligations the sheet shows as paid this month.
+            DemoData.obligations.forEachIndexed { index, seed ->
+                if (!seed.paidThisMonth) return@forEachIndexed
+                val payment = monthOnlinePaymentDao
+                    .getByMonthAndObligation(monthId, obligationIds[index])
+                    ?: return@forEachIndexed
+                val now = LocalDate.now()
+                monthOnlinePaymentDao.markPaid(payment.id, now, now)
+            }
+
+            // Allocations from the "الاظرف" sheet for this month.
+            val monthEnvelopes = monthEnvelopeDao.getByMonth(monthId)
+            val envelopes = envelopeDao.getAll().associateBy { it.name }
+            DemoData.envelopes.forEach { seed ->
+                val envelope = envelopes[seed.name] ?: return@forEach
+                val row = monthEnvelopes.firstOrNull { it.envelopeId == envelope.id } ?: return@forEach
+                monthEnvelopeDao.updateAllocatedAmount(row.id, seed.allocation, LocalDate.now())
+            }
+        }
+    }
+
+    // ==================== Income ====================
+
+    /**
+     * مصادر الدخل: the salary first, then the sources he added, in his order.
+     *
+     * The salary row is permanent - created once, never renamed and never removed - because
+     * every month needs one and the rest of the app still reads the month's salary figure.
+     */
+    suspend fun getIncomeSources(): List<IncomeSource> =
+        incomeSourceDao.getActive().sortedWith(
+            compareByDescending<IncomeSource> { it.isSalary }.thenBy { it.sortOrder }
+        )
+
+    /** The permanent salary source, created on first use so a fresh install has one. */
+    suspend fun salarySource(): IncomeSource {
+        incomeSourceDao.getSalarySource()?.let { return it }
+        val now = LocalDate.now()
+        val id = incomeSourceDao.insert(
+            IncomeSource(name = SALARY_SOURCE_NAME, isSalary = true, createdAt = now, updatedAt = now)
+        )
+        return requireNotNull(incomeSourceDao.getById(id)) { "salary source could not be created" }
+    }
+
+    suspend fun getMonthIncome(monthId: Long): List<MonthIncomeRow> =
+        monthIncomeDao.getRowsForMonth(monthId)
+
+    suspend fun getMonthIncomeTotal(monthId: Long): Long = monthIncomeDao.getTotalForMonth(monthId)
+
+    /**
+     * What one source brought into one month. Setting the salary keeps the month's own
+     * salary figure in step, so the hero and the income page can never disagree.
+     */
+    suspend fun setMonthIncome(monthId: Long, incomeSourceId: Long, amountPiastres: Long) {
+        require(amountPiastres >= 0L) { "amount cannot be negative" }
+        requireEditable(monthId)
+        val now = LocalDate.now()
+        if (monthIncomeDao.getAmount(monthId, incomeSourceId) == null) {
+            monthIncomeDao.insert(
+                MonthIncome(
+                    monthId = monthId,
+                    incomeSourceId = incomeSourceId,
+                    amount = amountPiastres,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        } else {
+            monthIncomeDao.updateAmount(monthId, incomeSourceId, amountPiastres, now)
+        }
+        val source = incomeSourceDao.getById(incomeSourceId)
+        if (source?.isSalary == true) {
+            val month = monthDao.getById(monthId) ?: return
+            monthDao.updateSalary(monthId, amountPiastres, month.salaryDay, now)
+        }
+    }
+
+    /** A source he adds: named by him, carries an amount in whichever months he fills in. */
+    suspend fun addIncomeSource(name: String): Long {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "name is required" }
+        require(clean.length <= 30) { "name is too long" }
+        val now = LocalDate.now()
+        val order = incomeSourceDao.getActive().size
+        return incomeSourceDao.insert(
+            IncomeSource(name = clean, sortOrder = order, createdAt = now, updatedAt = now)
+        )
+    }
+
+    /** The salary row is fixed: its name cannot change, so the app never loses track of it. */
+    suspend fun renameIncomeSource(id: Long, name: String) {
+        val source = requireNotNull(incomeSourceDao.getById(id)) { "source not found" }
+        require(!source.isSalary) { "the salary source cannot be renamed" }
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "name is required" }
+        require(clean.length <= 30) { "name is too long" }
+        incomeSourceDao.rename(id, clean, LocalDate.now())
+    }
+
+    /** Removing a source keeps every month it appeared in; only the list stops showing it. */
+    suspend fun removeIncomeSource(id: Long) {
+        val source = requireNotNull(incomeSourceDao.getById(id)) { "source not found" }
+        require(!source.isSalary) { "the salary source cannot be removed" }
+        incomeSourceDao.softDelete(id, LocalDate.now())
+    }
+
+    /** The month before this one, for the copy option when a month opens. */
+    suspend fun previousMonthSalary(monthId: Long): Long? {
+        val month = monthDao.getById(monthId) ?: return null
+        val previous = monthDao.getPreviousMonth(month.month, month.year) ?: return null
+        val total = monthIncomeDao.getTotalForMonth(previous.id)
+        return if (total > 0L) total else null
+    }
+
+    private suspend fun requireEditable(monthId: Long) {
+        val month = monthDao.getById(monthId)
+        require(month == null || !month.isClosed) { "month is closed and read-only" }
+    }
+
+    /**
+     * Every row the app holds, for the backup file. Nothing is filtered, totalled or
+     * rounded here: the file he keeps has to be the rows themselves, or a restore would
+     * put back a different app than the one he had.
+     */
+    suspend fun backupSnapshot(): BackupDocument.Snapshot = BackupDocument.Snapshot(
+        months = monthDao.getAll(),
+        envelopeTemplates = envelopeDao.getAllForBackup(),
+        monthEnvelopes = monthEnvelopeDao.getAllForBackup(),
+        envelopeItems = envelopeItemDao.getAllForBackup(),
+        envelopeEntries = envelopeEntryDao.getAllForBackup(),
+        onlineObligations = onlineObligationDao.getAllForBackup(),
+        onlinePayments = monthOnlinePaymentDao.getAllForBackup(),
+        extraExpenses = extraExpenseDao.getAllForBackup(),
+        incomeSources = incomeSourceDao.getAllForBackup(),
+        monthIncome = monthIncomeDao.getAllForBackup()
+    )
+
+    companion object {
+        /** The one name the migration also uses for the salary carried out of v5. */
+        const val SALARY_SOURCE_NAME = "الراتب"
+
+        @Volatile
+        private var INSTANCE: HazmnyRepository? = null
+
+        /** Test-only helper: drops the singleton so a fresh database can be handed in. */
+        fun destroyInstance() {
+            INSTANCE = null
+        }
+
+        fun getInstance(appDatabase: AppDatabase): HazmnyRepository {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: HazmnyRepository(appDatabase).also { INSTANCE = it }
+            }
+        }
+    }
+}
+
+/** One envelope inside a month with its allocation and spending, in piastres. */
+data class EnvelopeBalance(
+    val monthEnvelopeId: Long,
+    val name: String,
+    /** What the envelope is measured against: بنود sum, else the manual amount. */
+    val allocatedPiastres: Long,
+    /** What he typed into إعداد الشهر, kept so the UI can say where the number came from. */
+    val manualAllocatedPiastres: Long = 0L,
+    /** Sum of the envelope's بنود; 0 when it has none. */
+    val itemTotalPiastres: Long = 0L,
+    val spentPiastres: Long,
+    /** The template was deleted, but this month still carries its money. */
+    val isStopped: Boolean = false,
+    val templateId: Long = 0L,
+    val iconKey: String? = null,
+    val colorKey: String? = null
+)
+
+/** One envelope of a month with its expenses, for the detail screen. */
+data class EnvelopeDetail(
+    val monthEnvelopeId: Long,
+    val name: String,
+    val allocatedPiastres: Long,
+    val manualAllocatedPiastres: Long = 0L,
+    val month: Int,
+    val year: Int,
+    val isMonthClosed: Boolean = false,
+    /** ببنود or متغير: what the detail screen is allowed to draw. */
+    val kind: String = Envelope.KIND_ITEMS,
+    val items: List<EnvelopeItem> = emptyList(),
+    val entries: List<EnvelopeEntry>
+)
+
+/** What an import did, in numbers he can read: written, skipped, and why. */
+data class LegacyImportResult(
+    val monthsCreated: Int,
+    val monthsTouched: Int,
+    /** Months he closed: their rows are reported, never written. */
+    val monthsClosed: Int,
+    val rowsWritten: Int,
+    /** Rows already imported on an earlier run. */
+    val rowsAlreadyImported: Int,
+    val rowsInClosedMonths: Int,
+    /** Rows the file had that could not be read at all. */
+    val rowsUnreadable: Int,
+    val totalPiastres: Long
+) {
+    val isEmpty: Boolean get() = rowsWritten == 0 && rowsAlreadyImported == 0
+}
+
+/** Everything the dashboard needs about one month, in piastres. */
+data class MonthSummary(
+    val month: Month,
+    /** The month's stored salary figure, kept for the month's own record. */
+    val salary: Long,
+    /**
+     * What came into the month: the sum of its income sources, which is what the income
+     * page draws. Equal to [salary] only while the salary is the only source.
+     */
+    val income: Long = salary,
+    val onlineDue: Long,
+    val onlinePaid: Long,
+    val cashAllocated: Long,
+    val cashSpent: Long,
+    val extraSpent: Long,
+    val remaining: Long,
+    val onlinePaidCount: Int,
+    val onlineTotalCount: Int,
+    val isClosed: Boolean
+)

@@ -1,0 +1,198 @@
+package com.majek.hazmny.ui.envelopedetail
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.R
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.components.PendingUndo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import com.majek.hazmny.ui.monthsetup.parsePiastres
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Screen 4 — تفاصيل الظرف: one envelope, its بنود and every expense inside it. */
+class EnvelopeDetailViewModel(
+    private val repository: HazmnyRepository,
+    private val monthEnvelopeId: Long
+) : ViewModel() {
+
+    private var undoJob: Job? = null
+
+    private val _state = MutableStateFlow(EnvelopeDetailUiState())
+    val state: StateFlow<EnvelopeDetailUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = try {
+                val detail = repository.getEnvelopeDetail(monthEnvelopeId)
+                if (detail == null) {
+                    EnvelopeDetailUiState(isLoading = false, hasEnvelope = false)
+                } else {
+                    _state.value.copy(
+                        isLoading = false,
+                        hasError = false,
+                        hasEnvelope = true,
+                        name = detail.name,
+                        month = detail.month,
+                        year = detail.year,
+                        manualAllocatedPiastres = detail.manualAllocatedPiastres,
+                        isMonthClosed = detail.isMonthClosed,
+                        kind = detail.kind,
+                        items = detail.items.map { item ->
+                            ItemRow(
+                                id = item.id,
+                                name = item.name,
+                                amountPiastres = item.amount,
+                                isPaid = item.isPaid
+                            )
+                        },
+                        entries = detail.entries.map { entry ->
+                            ExpenseRow(
+                                id = entry.id,
+                                description = entry.description,
+                                amountPiastres = entry.amount,
+                                date = entry.date
+                            )
+                        }
+                    )
+                }
+            } catch (error: Exception) {
+                _state.value.copy(isLoading = false, hasError = true)
+            }
+        }
+    }
+
+    // ==================== بنود ====================
+
+    fun openNewItem() {
+        if (_state.value.isMonthClosed) return
+        _state.value = _state.value.copy(
+            isItemSheetOpen = true,
+            editingItemId = null,
+            itemNameText = "",
+            itemAmountText = "",
+            itemError = false
+        )
+    }
+
+    fun openItem(id: Long) {
+        if (_state.value.isMonthClosed) return
+        val item = _state.value.items.firstOrNull { it.id == id } ?: return
+        _state.value = _state.value.copy(
+            isItemSheetOpen = true,
+            editingItemId = item.id,
+            itemNameText = item.name,
+            itemAmountText = (item.amountPiastres / 100L).toString(),
+            itemError = false
+        )
+    }
+
+    fun dismissItemSheet() {
+        _state.value = _state.value.copy(isItemSheetOpen = false, editingItemId = null, itemError = false)
+    }
+
+    fun onItemNameChange(text: String) {
+        _state.value = _state.value.copy(itemNameText = text, itemError = false)
+    }
+
+    fun onItemAmountChange(text: String) {
+        _state.value = _state.value.copy(itemAmountText = text, itemError = false)
+    }
+
+    /** Saves the open sheet: a new بند or the one being edited. */
+    fun saveItem() {
+        val current = _state.value
+        val amount = parsePiastres(current.itemAmountText)
+        if (amount <= 0L) {
+            _state.value = current.copy(itemError = true)
+            return
+        }
+        val name = current.itemNameText.trim()
+        viewModelScope.launch {
+            try {
+                if (current.editingItemId == null) {
+                    repository.addEnvelopeItem(monthEnvelopeId, name, amount)
+                } else {
+                    repository.updateEnvelopeItem(current.editingItemId, name, amount)
+                }
+                _state.value = _state.value.copy(isItemSheetOpen = false, editingItemId = null)
+                refresh()
+            } catch (error: Exception) {
+                // A closed month refuses the write; keep what he typed and say so.
+                _state.value = _state.value.copy(itemError = true)
+            }
+        }
+    }
+
+    /** تم الدفع is a status only: it never changes the بند's value or the total. */
+    fun toggleItemPaid(id: Long) {
+        val item = _state.value.items.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            try {
+                repository.setEnvelopeItemPaid(id, !item.isPaid)
+                refresh()
+            } catch (error: Exception) {
+                // Closed month: nothing to do, the screen already shows it read-only.
+            }
+        }
+    }
+
+    fun deleteItem(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.softDeleteEnvelopeItem(id)
+                _state.value = _state.value.copy(
+                    isItemSheetOpen = false,
+                    editingItemId = null,
+                    undo = PendingUndo(id, R.string.undo_deleted_item)
+                )
+                refresh()
+                holdUndo()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(itemError = true)
+            }
+        }
+    }
+
+    /** Puts the deleted بند back. A closed month refuses it, as it refuses the delete. */
+    fun undoDelete() {
+        val undo = _state.value.undo ?: return
+        undoJob?.cancel()
+        viewModelScope.launch {
+            try {
+                repository.restoreEnvelopeItem(undo.id)
+                _state.value = _state.value.copy(undo = null)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(undo = null)
+            }
+        }
+    }
+
+    private fun holdUndo() {
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            delay(6_000L)
+            _state.value = _state.value.copy(undo = null)
+        }
+    }
+
+    class Factory(
+        private val repository: HazmnyRepository,
+        private val monthEnvelopeId: Long
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return EnvelopeDetailViewModel(repository, monthEnvelopeId) as T
+        }
+    }
+}

@@ -1,0 +1,261 @@
+package com.majek.hazmny.ui.transactions
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.majek.hazmny.R
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnyElevation
+import com.majek.hazmny.theme.HazmnyHues
+import com.majek.hazmny.theme.HazmnyRadii
+import com.majek.hazmny.theme.HazmnySpacing
+import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatPiastres
+import com.majek.hazmny.ui.preview.PreviewMonth
+import com.majek.hazmny.ui.style.IconTile
+import com.majek.hazmny.ui.style.MoneyText
+import com.majek.hazmny.ui.style.envelopeVisuals
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * المعاملات: every spend in the month, with three chips that narrow it to the envelope
+ * spends or to the extras. The rows are the same shape as the dashboard's, so a spend
+ * looks the same wherever it appears.
+ */
+@Composable
+fun TransactionsScreen(
+    state: TransactionsUiState,
+    onFilterChange: (TransactionFilter) -> Unit,
+    onOpenMonths: () -> Unit,
+    modifier: Modifier = Modifier,
+    locale: Locale = Locale("ar")
+) {
+    when {
+        state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = HazmnyColors.NavyPrimary)
+        }
+        state.hasError -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.transactions_error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        !state.hasMonth -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.transactions_no_month),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        else -> Column(modifier = modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HazmnySpacing.screen, vertical = HazmnySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = state.monthLabel,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = HazmnyColors.TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onOpenMonths) {
+                    Text(
+                        text = stringResource(R.string.transactions_full_history),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.BlueAccent
+                    )
+                }
+            }
+            FilterChips(selected = state.filter, onSelect = onFilterChange)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HazmnySpacing.screen, vertical = HazmnySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.transactions_total),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HazmnyColors.TextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                MoneyText(
+                    text = formatPiastres(state.totalPiastres),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = HazmnyColors.TextPrimary
+                )
+            }
+            if (state.visibleRows.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.transactions_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary,
+                    modifier = Modifier.padding(HazmnySpacing.screen)
+                )
+            } else {
+                val dayFormat = DateTimeFormatter.ofPattern("d MMMM", locale)
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        start = HazmnySpacing.screen,
+                        end = HazmnySpacing.screen,
+                        bottom = HazmnySpacing.xl
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+                ) {
+                    items(state.visibleRows, key = { "${it.kind}-${it.id}" }) { row ->
+                        TransactionRowCard(row = row, dayFormat = dayFormat)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Three chips, one selected: the row never wraps, so the labels stay short. */
+@Composable
+private fun FilterChips(selected: TransactionFilter, onSelect: (TransactionFilter) -> Unit) {
+    val options = listOf(
+        TransactionFilter.All to stringResource(R.string.transactions_filter_all),
+        TransactionFilter.Envelopes to stringResource(R.string.transactions_filter_envelopes),
+        TransactionFilter.Extras to stringResource(R.string.transactions_filter_extras),
+        TransactionFilter.Online to stringResource(R.string.transactions_filter_online)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HazmnySpacing.screen),
+        horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+    ) {
+        options.forEach { (filter, label) ->
+            val isSelected = selected == filter
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(HazmnyRadii.pill))
+                    .background(if (isSelected) HazmnyColors.NavyPrimary else SurfaceWhite)
+                    .clickable { onSelect(filter) }
+                    .padding(horizontal = HazmnySpacing.sm, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSelected) SurfaceWhite else HazmnyColors.TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionRowCard(
+    row: TransactionRow,
+    dayFormat: DateTimeFormatter
+) {
+    val visuals = envelopeVisuals(row.envelopeName ?: "", row.iconKey, row.colorKey)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
+            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .background(SurfaceWhite)
+            .padding(HazmnySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconTile(
+            icon = when (row.kind) {
+                TransactionKind.Extra -> Icons.Rounded.AddCircle
+                TransactionKind.Online -> Icons.Rounded.ReceiptLong
+                TransactionKind.Envelope -> visuals.first
+            },
+            color = when (row.kind) {
+                TransactionKind.Extra -> HazmnyHues.Orange.base
+                TransactionKind.Online -> HazmnyHues.Blue.base
+                TransactionKind.Envelope -> visuals.second
+            },
+            size = 36.dp,
+            radius = 12.dp
+        )
+        Spacer(Modifier.width(HazmnySpacing.sm))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.description,
+                style = MaterialTheme.typography.bodyLarge,
+                color = HazmnyColors.TextPrimary,
+                maxLines = 1
+            )
+            Text(
+                text = listOfNotNull(
+                    row.envelopeName ?: stringResource(
+                        if (row.kind == TransactionKind.Online) R.string.transactions_online_label
+                        else R.string.transactions_extra_label
+                    ),
+                    row.date.format(dayFormat)
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary,
+                maxLines = 1
+            )
+        }
+        MoneyText(
+            text = formatPiastres(row.amountPiastres),
+            style = MaterialTheme.typography.titleMedium,
+            color = HazmnyColors.TextPrimary
+        )
+    }
+}
+
+/** Preview data for the still: the same rows every other screen's preview reads. */
+val TransactionsPreviewState = TransactionsUiState(
+    isLoading = false,
+    hasMonth = true,
+    monthLabel = "نوفمبر 2026",
+    filter = TransactionFilter.All,
+    rows = PreviewMonth.entries.map { entry ->
+        TransactionRow(
+            id = entry.id,
+            description = entry.description,
+            envelopeName = entry.envelopeName,
+            date = entry.date,
+            amountPiastres = entry.amountPiastres,
+            kind = when (entry.kind) {
+                PreviewMonth.Kind.Envelope -> TransactionKind.Envelope
+                PreviewMonth.Kind.Extra -> TransactionKind.Extra
+                PreviewMonth.Kind.Online -> TransactionKind.Online
+            }
+        )
+    }
+)

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: a simple envelope, the core symbol of Hazmny
+     (envelope budgeting). Brand navy background, white envelope. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,40 h44 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-44 a4,4 0 0 1 -4,-4 v-20 a4,4 0 0 1 4,-4 z" />
+
+    <path
+        android:fillColor="#1B3F72"
+        android:pathData="M28,44 L54,60 L80,44 L80,49.5 L54,65.5 L28,49.5 Z" />
+</vector>

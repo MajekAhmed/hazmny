@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Platform theme only. All real styling is done by Compose (HazmnyTheme);
+     this exists so the window has the right colours before Compose draws. -->
+<resources>
+    <style name="Theme.Hazmny.Base" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/navy_primary</item>
+        <item name="android:colorAccent">@color/blue_accent</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/navy_primary</item>
+        <item name="android:navigationBarColor">@color/navy_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- The splash theme only adds what the OS needs; colours stay in one place. -->
+    <style name="Theme.Hazmny" parent="Theme.Hazmny.Base" />
+</resources>

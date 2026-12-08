@@ -1,0 +1,61 @@
+{
+  "//": "مهام التشغيل من داخل VS Code — تشترط ضبط JAVA_HOME و ANDROID_HOME في متغيرات المستخدم.",
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Android: Doctor (versions)",
+      "type": "shell",
+      "command": "java -version; ./gradlew.bat --version",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Build debug APK",
+      "type": "shell",
+      "command": "./gradlew.bat assembleDebug",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Unit tests",
+      "type": "shell",
+      "command": "./gradlew.bat testDebugUnitTest",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Start emulator",
+      "type": "shell",
+      "command": "${env:ANDROID_HOME}/emulator/emulator.exe -avd Medium_Phone_API_37.0",
+      "isBackground": true,
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Install debug on emulator",
+      "type": "shell",
+      "command": "./gradlew.bat installDebug",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Launch app",
+      "type": "shell",
+      "command": "${env:ANDROID_HOME}/platform-tools/adb.exe shell am start -n com.majek.hazmny/.theme.HazmnyActivity",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: Run on emulator (build + install + launch)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Android: Build debug APK",
+        "Android: Install debug on emulator",
+        "Android: Launch app"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

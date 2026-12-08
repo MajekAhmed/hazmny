@@ -1,0 +1,588 @@
+package com.majek.hazmny.ui.online
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.majek.hazmny.R
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.ui.components.FabInsets
+import com.majek.hazmny.ui.format.formatMonthYear
+import com.majek.hazmny.ui.format.formatPiastres
+import com.majek.hazmny.ui.components.UndoBar
+import com.majek.hazmny.ui.style.HazmnyStyle
+import com.majek.hazmny.ui.style.MoneyText
+import com.majek.hazmny.ui.style.PaidSwitch
+import com.majek.hazmny.ui.style.PickerField
+import java.util.Locale
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.text.style.TextOverflow
+
+/**
+ * Screen 5 — الأون لاين. Every online obligation that belongs to this month, with
+ * its own paid mark: paying it in December says nothing about January.
+ */
+@Composable
+fun OnlineScreen(
+    state: OnlineUiState,
+    locale: Locale,
+    onTogglePaid: (Long) -> Unit = {},
+    onRetry: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    onAddObligation: () -> Unit = {},
+    onOpenObligation: (Long) -> Unit = {},
+    onDismissSheet: () -> Unit = {},
+    onNameChange: (String) -> Unit = {},
+    onAmountChange: (String) -> Unit = {},
+    onCategoryChange: (String) -> Unit = {},
+    onToolChange: (String) -> Unit = {},
+    onSaveObligation: () -> Unit = {},
+    onDeleteObligation: (Long) -> Unit = {},
+    onUndoDelete: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {}
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(HazmnyColors.AppBackground)
+    ) {
+        when {
+            state.isLoading -> Centered {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+
+            state.hasError -> Centered {
+                Text(
+                    text = stringResource(R.string.error_occurred),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = HazmnyColors.TextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+
+            !state.hasMonth -> Centered {
+                Text(
+                    text = stringResource(R.string.no_month_yet),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = HazmnyColors.TextSecondary
+                )
+            }
+
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("online-list"),
+                contentPadding = PaddingValues(
+                    start = FabInsets.Margin,
+                    end = FabInsets.Margin,
+                    bottom = FabInsets.ListBottomPadding
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    Column(modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) {
+                        Text(
+                            text = stringResource(R.string.online),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                        Text(
+                            text = formatMonthYear(state.month, state.year, locale),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+                item { SummaryCard(state) }
+                item {
+                    InstallmentsEntryCard(
+                        count = state.installmentCount,
+                        monthlyPiastres = state.installmentMonthlyPiastres,
+                        onClick = onOpenInstallments
+                    )
+                }
+                if (state.rows.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.online_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp)
+                        )
+                    }
+                } else {
+                    items(state.rows, key = { it.paymentId }) { row ->
+                        OnlineCard(
+                            row = row,
+                            enabled = !state.isMonthClosed,
+                            onClick = { onOpenObligation(row.obligationId) },
+                            onTogglePaid = { onTogglePaid(row.paymentId) }
+                        )
+                    }
+                    if (!state.isMonthClosed) {
+                        item { AddObligationPill(onClick = onAddObligation) }
+                    }
+                }
+            }
+        }
+
+        if (state.isSheetOpen) {
+            ObligationSheet(
+                state = state,
+                onDismiss = onDismissSheet,
+                onNameChange = onNameChange,
+                onAmountChange = onAmountChange,
+                onCategoryChange = onCategoryChange,
+                onToolChange = onToolChange,
+                onSave = onSaveObligation,
+                onDelete = onDeleteObligation
+            )
+        }
+        UndoBar(
+            undo = state.undo,
+            onUndo = onUndoDelete,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = FabInsets.Margin,
+                    end = FabInsets.Margin,
+                    bottom = FabInsets.ListBottomPadding
+                )
+        )
+    }
+}
+
+/** The إضافة التزام pill, same shape as إضافة بند inside an envelope. */
+@Composable
+private fun AddObligationPill(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(HazmnyColors.OnlineLight)
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = null,
+            tint = HazmnyColors.BlueAccent,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.obligation_add),
+            style = MaterialTheme.typography.labelLarge,
+            color = HazmnyColors.BlueAccent
+        )
+    }
+}
+
+/**
+ * Add or edit one online obligation. Same sheet pattern as the بند sheet: drag
+ * handle, title, the fields, a navy save pill and a red delete for an existing
+ * one. The paid mark is not in here - that belongs to the month, not the
+ * obligation.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ObligationSheet(
+    state: OnlineUiState,
+    onDismiss: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onCategoryChange: (String) -> Unit,
+    onToolChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(
+            topStart = HazmnyStyle.HeroRadius,
+            topEnd = HazmnyStyle.HeroRadius
+        )
+    ) {
+        ObligationSheetSurface(
+            state = state,
+            onDismiss = onDismiss,
+            onNameChange = onNameChange,
+            onAmountChange = onAmountChange,
+            onCategoryChange = onCategoryChange,
+            onToolChange = onToolChange,
+            onSave = onSave,
+            onDelete = onDelete
+        )
+    }
+}
+
+/** The sheet's own surface, split out so a still can render it without a dialog. */
+@Composable
+internal fun ObligationSheetSurface(
+    state: OnlineUiState,
+    onDismiss: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onCategoryChange: (String) -> Unit,
+    onToolChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 10.dp, bottom = 12.dp)
+                .align(Alignment.CenterHorizontally)
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(HazmnyColors.Disabled)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(
+                    if (state.isCreatingObligation) R.string.obligation_new
+                    else R.string.obligation_edit
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.cancel),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        SheetField(
+            value = state.nameText,
+            onValueChange = onNameChange,
+            label = stringResource(R.string.obligation_name)
+        )
+        Spacer(Modifier.height(10.dp))
+        SheetField(
+            value = state.amountText,
+            onValueChange = onAmountChange,
+            label = stringResource(R.string.obligation_amount),
+            numeric = true,
+            isError = state.sheetError
+        )
+        Spacer(Modifier.height(10.dp))
+        PickerField(
+            value = state.categoryText,
+            onSelect = onCategoryChange,
+            label = stringResource(R.string.obligation_category),
+            emptyLabel = stringResource(R.string.obligation_category_empty),
+            options = stringArrayResource(R.array.obligation_categories).toList(),
+            testTag = "obligation-category"
+        )
+        Spacer(Modifier.height(10.dp))
+        PickerField(
+            value = state.toolText,
+            onSelect = onToolChange,
+            label = stringResource(R.string.obligation_tool),
+            emptyLabel = stringResource(R.string.obligation_tool_empty),
+            options = stringArrayResource(R.array.obligation_tools).toList(),
+            testTag = "obligation-tool"
+        )
+        if (state.sheetError) {
+            Text(
+                text = stringResource(R.string.obligation_required),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.RedAlert,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(HazmnyColors.NavyPrimary)
+                .clickable(onClick = onSave)
+                .padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = stringResource(R.string.save),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White
+            )
+        }
+        if (!state.isCreatingObligation) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .clickable { state.editingObligationId?.let(onDelete) }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.obligation_delete),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HazmnyColors.RedAlert
+                )
+            }
+        }
+    }
+}
+
+
+/**
+ * The way into كارت المشتريات. Installments are part of the online obligations
+ * (PROJECT.md §3), so the door sits on this screen rather than in the bottom bar.
+ */
+@Composable
+private fun InstallmentsEntryCard(count: Int, monthlyPiastres: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyStyle.CardRadius))
+            .background(HazmnyColors.SurfaceWhite)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.installments),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = HazmnyColors.TextPrimary
+            )
+            Text(
+                text = stringResource(
+                    R.string.installments_link_sub,
+                    count.toString(),
+                    formatPiastres(monthlyPiastres)
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Icon(
+            imageVector = Icons.Filled.ChevronLeft,
+            contentDescription = null,
+            tint = HazmnyColors.TextSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+@Composable
+private fun SheetField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    numeric: Boolean = false,
+    isError: Boolean = false
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        isError = isError,
+        keyboardOptions = if (numeric) {
+            KeyboardOptions(keyboardType = KeyboardType.Number)
+        } else {
+            KeyboardOptions.Default
+        },
+        shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+        label = { Text(label) },
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedContainerColor = HazmnyColors.AppBackground,
+            unfocusedContainerColor = HazmnyColors.AppBackground
+        )
+    )
+}
+
+@Composable
+private fun SummaryCard(state: OnlineUiState) {
+    val shape = RoundedCornerShape(HazmnyStyle.HeroRadius)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(HazmnyStyle.AnchorGradient)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.online_remaining),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.75f)
+        )
+        MoneyText(
+            text = formatPiastres(state.remainingPiastres),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = Color.White
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.online_due) + " " + formatPiastres(state.totalDuePiastres),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.75f)
+            )
+            Text(
+                text = "  ·  ",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.5f)
+            )
+            Text(
+                text = stringResource(R.string.online_paid) + " " + formatPiastres(state.totalPaidPiastres),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.75f)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = pluralStringResource(
+                R.plurals.online_paid_count,
+                state.rows.size,
+                state.paidCount,
+                state.rows.size
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.85f)
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.25f))
+        ) {
+            if (state.progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .fillMaxWidth(state.progress)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlineCard(
+    row: OnlineRow,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onTogglePaid: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.SurfaceWhite)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            MoneyText(
+                text = formatPiastres(row.amountPiastres),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        PaidSwitch(isPaid = row.isPaid, enabled = enabled, onToggle = onTogglePaid)
+    }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        content()
+    }
+}

@@ -1,0 +1,79 @@
+package com.majek.hazmny.ui.dashboard
+
+/**
+ * Everything the dashboard draws, already reduced to display values.
+ * The screen stays stateless so it can be rendered off-device (see
+ * DashboardScreenshotTest) and previewed without a database.
+ */
+data class DashboardUiState(
+    val isLoading: Boolean = true,
+    val hasError: Boolean = false,
+    /** Type, message, stack top, device and Android version of whatever failed. */
+    val errorDetail: String? = null,
+    val hasMonth: Boolean = false,
+    val month: Int = 1,
+    val year: Int = 2026,
+    /** What came into the month: the sum of its income sources, not the salary alone. */
+    val incomePiastres: Long = 0L,
+    val payday: Int = 25,
+    val onlineDuePiastres: Long = 0L,
+    val onlinePaidPiastres: Long = 0L,
+    val cashAllocatedPiastres: Long = 0L,
+    val cashSpentPiastres: Long = 0L,
+    val remainingPiastres: Long = 0L,
+    val extraSpentPiastres: Long = 0L,
+    val envelopes: List<EnvelopeBalanceUi> = emptyList(),
+    /** The month's newest spends, envelope spends and extra expenses together. */
+    val recent: List<RecentActivityUi> = emptyList(),
+    /**
+     * What is left across every envelope this month, the figure he asked for
+     * first. Derived from [envelopes] by default so a caller cannot hand the
+     * screen a total that disagrees with the rows under it.
+     */
+    val envelopesRemainingPiastres: Long =
+        envelopes.sumOf { it.allocatedPiastres - it.spentPiastres },
+    /** The window the ring covers: 1, 3 or 6 months, ending with the month on screen. */
+    val periodMonths: Int = 1,
+    /**
+     * Spending per envelope over [periodMonths]. Empty when the period is the month
+     * itself, where [envelopes] already holds the figures.
+     */
+    val periodSpending: List<PeriodSpendUi> = emptyList()
+)
+
+/** One envelope's total spend over the ring's period. */
+data class PeriodSpendUi(
+    val name: String,
+    val spentPiastres: Long
+)
+
+/** One envelope row: allocated, spent and what is left, in piastres. */
+data class EnvelopeBalanceUi(
+    val monthEnvelopeId: Long,
+    val name: String,
+    val allocatedPiastres: Long,
+    val spentPiastres: Long,
+    /** His chosen icon and colour, if he set any; null means the initial and a stable tint. */
+    val iconKey: String? = null,
+    val colorKey: String? = null
+) {
+    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+
+    /** 0f..1f, clamped, for the progress bar. */
+    val progress: Float
+        get() = if (allocatedPiastres <= 0L) 0f
+        else (spentPiastres.toFloat() / allocatedPiastres.toFloat()).coerceIn(0f, 1f)
+
+    /** PROJECT.md §8: an envelope with a zero allocation is shown as not enabled. */
+    val isEnabled: Boolean get() = allocatedPiastres > 0L
+}
+
+/** One row under آخر الحركات: what was spent, where, and when. */
+data class RecentActivityUi(
+    val description: String,
+    /** The envelope's name, or null when it was an extra expense. */
+    val envelopeName: String?,
+    val date: java.time.LocalDate,
+    val amountPiastres: Long,
+    val isExtra: Boolean
+)
