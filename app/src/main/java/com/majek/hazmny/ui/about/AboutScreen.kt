@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -162,24 +163,18 @@ fun AboutScreen(
     }
 }
 
-/** The app's mark: a navy disc with the app's own letter, standing where a logo would. */
+/**
+ * The app's own logo, the same artwork the splash screen shows. It replaces the letter that
+ * used to stand in for a logo here: the app has one, so a monogram in its place was a
+ * placeholder he did not want to see.
+ */
 @Composable
 private fun AppMark() {
-    Box(
-        modifier = Modifier
-            .size(76.dp)
-            .shadow(HazmnyElevation.raised, CircleShape)
-            .clip(CircleShape)
-            .background(HazmnyStyle.AnchorGradient),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = stringResource(R.string.about_mark_letter),
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp),
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.logo_mascot),
+        contentDescription = stringResource(R.string.app_name),
+        modifier = Modifier.size(92.dp)
+    )
 }
 
 /**
