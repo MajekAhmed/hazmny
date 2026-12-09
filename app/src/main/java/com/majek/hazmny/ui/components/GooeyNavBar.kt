@@ -79,6 +79,33 @@ fun GooeyNavBar(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
     showLabels: Boolean = true,
+    bottomInset: Dp? = null,
+    onAdd: (() -> Unit)? = null
+) {
+    // No early return: a composable that returns before its content leaves Compose's
+    // group stack unbalanced, and the next recomposition dies at endRoot with
+    // IndexOutOfBoundsException. An empty tab list draws nothing; the content
+    // composable still opens and closes its own group.
+    if (tabs.isNotEmpty()) {
+        GooeyNavBarContent(
+            tabs = tabs,
+            currentRoute = currentRoute,
+            onNavigate = onNavigate,
+            modifier = modifier,
+            showLabels = showLabels,
+            bottomInset = bottomInset,
+            onAdd = onAdd
+        )
+    }
+}
+
+@Composable
+private fun GooeyNavBarContent(
+    tabs: List<NavTab>,
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = true,
     /**
      * Height of the system navigation area the bar must clear. Defaults to the
      * real inset; a still passes a number so the clearance can be checked
@@ -91,7 +118,6 @@ fun GooeyNavBar(
      */
     onAdd: (() -> Unit)? = null
 ) {
-    if (tabs.isEmpty()) return
     val addLabel = stringResource(R.string.dashboard_add_action)
     // A route that is not a tab (الإعدادات, for one) has nothing to raise.
     val activeIndex = tabs.indexOfFirst { it.route == currentRoute }

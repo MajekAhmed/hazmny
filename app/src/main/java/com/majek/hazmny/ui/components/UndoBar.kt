@@ -36,7 +36,10 @@ fun UndoBar(
     onUndo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (undo == null) return
+    // No early return: a composable that returns before its content leaves Compose's
+    // group stack unbalanced, and the next recomposition crashes at endRoot with
+    // IndexOutOfBoundsException. The guard is a branch instead.
+    if (undo != null) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -65,5 +68,6 @@ fun UndoBar(
                 )
             }
         }
+    }
     }
 }

@@ -100,23 +100,23 @@ fun IncomeScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (state.isLoading) {
+    // No early returns here. A composable that returns before its content leaves
+    // Compose's group stack unbalanced, and the recomposition that follows the data
+    // arriving (loading to loaded) dies at endRoot with IndexOutOfBoundsException.
+    // That is the crash he hit on this screen. One structure, always closed.
+    if (state.isLoading || !state.hasMonth) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = HazmnyColors.NavyPrimary)
+            if (state.isLoading) {
+                CircularProgressIndicator(color = HazmnyColors.NavyPrimary)
+            } else {
+                Text(
+                    text = stringResource(R.string.income_no_month),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary
+                )
+            }
         }
-        return
-    }
-    if (!state.hasMonth) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.income_no_month),
-                style = MaterialTheme.typography.bodyMedium,
-                color = HazmnyColors.TextSecondary
-            )
-        }
-        return
-    }
-
+    } else {
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -153,6 +153,7 @@ fun IncomeScreen(
             onSave = onSave,
             onDismiss = onDismissSheet
         )
+    }
     }
 }
 

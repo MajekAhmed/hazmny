@@ -135,8 +135,8 @@ fun EnvelopesScreen(
 
                 state.envelopes.isEmpty() -> EmptyState(
                     text = stringResource(R.string.envelopes_empty),
-                    action = stringResource(R.string.add_month),
-                    onAction = onAddMonth
+                    action = stringResource(R.string.add_envelope),
+                    onAction = onOpenAddSheet
                 )
 
                 else -> LazyColumn(
@@ -224,8 +224,10 @@ fun EnvelopesScreen(
         // the list carries its own إضافة ظرف pill, so the FAB would duplicate it
         // and cover the last card.
         if (!state.isEditMode) {
+            // + adds an envelope. It used to open شهر جديد, which read as "the app took
+            // me somewhere else" the moment he tried to add one.
             FloatingActionButton(
-                onClick = onAddMonth,
+                onClick = onOpenAddSheet,
                 shape = CircleShape,
                 containerColor = HazmnyColors.BlueAccent,
                 contentColor = Color.White,
@@ -235,7 +237,7 @@ fun EnvelopesScreen(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.add_expense)
+                    contentDescription = stringResource(R.string.add_envelope)
                 )
             }
         }
