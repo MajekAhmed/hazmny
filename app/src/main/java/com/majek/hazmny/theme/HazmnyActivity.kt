@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -123,6 +124,13 @@ class HazmnyActivity : ComponentActivity() {
                             wrongPin = false
                         }
                     }
+                    // The shell composes underneath the splash, so the dashboard is already
+                    // reading the database while the logo is on screen: the wait is the longer
+                    // of the two, not their sum. Nothing behind the lock is composed at all.
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    if (!locked.value) {
+                        HazmnyNavHost(quickAddSignal = quickAddSignal.intValue)
+                    }
                     if (showSplash) {
                         HazmnySplashScreen(
                             animated = animationsEnabled,
@@ -171,8 +179,7 @@ class HazmnyActivity : ComponentActivity() {
                                 null
                             }
                         )
-                    } else {
-                        HazmnyNavHost(quickAddSignal = quickAddSignal.intValue)
+                    }
                     }
                 }
             }

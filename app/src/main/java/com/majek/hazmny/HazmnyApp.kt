@@ -24,37 +24,30 @@ class HazmnyApp : Application() {
         CrashLog.install(this)
         super.onCreate()
 
-        try {
-            val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(this))
-            if (BuildConfig.DEBUG) {
-                appScope.launch {
-                    // A failure in here is on a background thread, where it would kill the
-                    // process with nothing on screen; write it down instead.
-                    try {
-                        repository.seedDemoDataIfEmpty()
-                    } catch (error: Throwable) {
-                        // Loudly, and without taking the app down: the note goes on screen.
-                        CrashLog.write(this@HazmnyApp, error)
-                        runCatching {
-                            startActivity(
-                                android.content.Intent(
-                                    this@HazmnyApp,
-                                    com.majek.hazmny.data.crash.CrashReportActivity::class.java
-                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }
+        // Nothing heavy on the main thread at launch. Opening the database runs the
+        // migrations and the first read of the schema, and in a debug build the seed then
+        // writes rows; both belong on IO, after the first frame is on its way. The open is
+        // still warmed here, so the screens' own getDatabase() call finds it ready.
+        appScope.launch {
+            // A failure in here is on a background thread, where it would kill the process
+            // with nothing on screen; write it down instead.
+            try {
+                val repository =
+                    HazmnyRepository.getInstance(AppDatabase.getDatabase(this@HazmnyApp))
+                if (BuildConfig.DEBUG) {
+                    repository.seedDemoDataIfEmpty()
                 }
-            }
-        } catch (error: Throwable) {
-            // The database could not even be built. Write it down and put it on screen
-            // instead of dying before the first frame, where nobody can see why.
-            CrashLog.write(this, error)
-            runCatching {
-                startActivity(
-                    android.content.Intent(this, com.majek.hazmny.data.crash.CrashReportActivity::class.java)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            } catch (error: Throwable) {
+                // Loudly, and without taking the app down: the note goes on screen.
+                CrashLog.write(this@HazmnyApp, error)
+                runCatching {
+                    startActivity(
+                        android.content.Intent(
+                            this@HazmnyApp,
+                            com.majek.hazmny.data.crash.CrashReportActivity::class.java
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
             }
         }
     }

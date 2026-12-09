@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import com.majek.hazmny.ui.components.KpiCard
 import com.majek.hazmny.ui.components.DonutChart
 import com.majek.hazmny.ui.components.DonutLegend
 import com.majek.hazmny.ui.components.DonutSlice
+import com.majek.hazmny.ui.splash.HazmnyLoadingScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,7 +107,9 @@ fun DashboardScreen(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
-            state.isLoading -> LoadingState()
+            // Only the first load takes the whole screen. A period change or a refresh keeps
+            // the figures on screen instead of replacing them with a loader.
+            state.isLoading && !state.hasMonth -> LoadingState()
             state.hasError -> ErrorState(detail = state.errorDetail, onRetry = onRetry)
             !state.hasMonth -> EmptyState(onAddMonth = onAddMonth)
             else -> DashboardContent(
@@ -868,10 +870,8 @@ private fun AddMonthButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LoadingState() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = BlueAccent)
-    }
+internal fun LoadingState(animated: Boolean = true) {
+    HazmnyLoadingScreen(animated = animated)
 }
 
 @Composable
