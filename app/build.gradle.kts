@@ -13,8 +13,11 @@ android {
         minSdk = 26
         targetSdk = 34
         // خط الإصدار 1.0.0: يُرفع فقط عند قطع إصدار بقرار المالك، لا مع كل شاشة.
-        versionCode = 7
-        versionName = "1.1.5"
+        // First build that can reach Google Play, and the first one under the release
+        // key. The name continues his own numbering (his 1.2 app was the React Native one),
+        // and the code starts at 10 so the intermediate test builds never have to be reused.
+        versionCode = 10
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(ls "$SDK_ROOT"/build-tools/*/apksigner | tail -1)"
-          EXPECTED="4A:D4:55:D8:9A:1E:F6:44:2A:45:A4:46:24:58:CE:B3:0F:74:66:2F:B1:6B:13:D2:BF:7B:C4:88:17:43:E6:F0"
+          EXPECTED="30:D8:9F:AA:90:4A:C4:C5:0C:2F:A7:3A:92:79:09:2A:6D:EA:45:6F:88:B5:61:F9:8F:1A:BD:41:4F:E3:CE:CB"
           ACTUAL="$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i 'certificate SHA-256 digest' | head -1 | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
           echo "بصمة التوقيع: $ACTUAL"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
@@ -125,6 +125,24 @@ jobs:
         with:
           name: hazmny-release-apk
           path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      # Google Play takes an AAB, not an APK: same signed build, the form the store needs.
+      - name: بناء AAB للتوزيع
+        if: github.event_name == 'push' && env.HAZMNY_KEYSTORE_BASE64 != ''
+        env:
+          HAZMNY_KEYSTORE: ${{ runner.temp }}/hazmny-release.jks
+          HAZMNY_STORE_PASSWORD: ${{ secrets.HAZMNY_STORE_PASSWORD }}
+          HAZMNY_KEY_ALIAS: ${{ secrets.HAZMNY_KEY_ALIAS }}
+          HAZMNY_KEY_PASSWORD: ${{ secrets.HAZMNY_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: رفع AAB كـ Artifact
+        uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && env.HAZMNY_KEYSTORE_BASE64 != ''
+        with:
+          name: hazmny-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
       - name: رفع تقارير الاختبارات عند الفشل
