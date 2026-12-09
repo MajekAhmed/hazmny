@@ -30,6 +30,10 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                 if (month == null) {
                     EnvelopesUiState(isLoading = false, hasMonth = false)
                 } else {
+                    // An envelope made before this build could exist as a template with no row
+                    // in the month, which is exactly what «مبقدرش أضيف أظرف» was: repair it
+                    // before drawing, so the list and the month agree.
+                    repository.joinMissingEnvelopesIntoLatestMonth()
                     // Last month, for the "up or down" line on each row. Null when there is
                     // no earlier month, so no row claims a comparison it cannot make.
                     val previous = repository.getPreviousEnvelopeSpend(month.id)

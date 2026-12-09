@@ -122,4 +122,30 @@ class NewEnvelopeMonthTest {
 
         assertEquals(1, repository.getEnvelopeBalances(monthId).size)
     }
+
+    @Test
+    fun anEnvelopeLeftBehindByTheOldBuildIsBroughtBackIntoTheMonth() = runBlocking {
+        val monthId = repository.createMonth(2026, 12, salaryPiastres = 850_000L, payday = 25)
+        // 1.3.0 wrote the template and never the row: this is the state his phone is in now.
+        database.envelopeDao().insert(
+            Envelope(name = "مصاريف البيت", kind = Envelope.KIND_VARIABLE, sortOrder = 1)
+        )
+        assertTrue(repository.getEnvelopeBalances(monthId).isEmpty())
+
+        repository.joinMissingEnvelopesIntoLatestMonth()
+
+        assertEquals("مصاريف البيت", repository.getEnvelopeBalances(monthId).single().name)
+    }
+
+    @Test
+    fun theAmountAlsoRepairsAnEnvelopeThatWasLeftOutOfTheMonth() = runBlocking {
+        val monthId = repository.createMonth(2026, 12, salaryPiastres = 850_000L, payday = 25)
+        val id = database.envelopeDao().insert(
+            Envelope(name = "مصاريف البيت", kind = Envelope.KIND_VARIABLE)
+        )
+
+        repository.setEnvelopeAmountForLatestMonth(id, 300_000L)
+
+        assertEquals(300_000L, repository.getEnvelopeBalances(monthId).single().allocatedPiastres)
+    }
 }

@@ -567,8 +567,28 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         require(amountPiastres >= 0) { "allocation cannot be negative" }
         val month = monthDao.getLatestMonth() ?: return
         if (month.isClosed) return
+        joinOpenMonth(templateId, LocalDate.now())
         val row = monthEnvelopeDao.getByMonthAndEnvelope(month.id, templateId) ?: return
         monthEnvelopeDao.updateAllocatedAmount(row.id, amountPiastres, LocalDate.now())
+    }
+
+    /**
+     * Puts every active envelope the month is missing into it.
+     *
+     * [createMonth] seeds the envelopes that exist when it opens, and [createEnvelope] adds
+     * one the moment he makes it. What this repairs is the envelope made by a build that
+     * wrote no row - 1.3.0 did exactly that - or made while no month was open. It is
+     * idempotent, and it only ever touches the open month: a closed month is read-only and
+     * past months are history.
+     */
+    suspend fun joinMissingEnvelopesIntoLatestMonth() {
+        val month = monthDao.getLatestMonth() ?: return
+        if (month.isClosed) return
+        val present = monthEnvelopeDao.getByMonth(month.id).map { it.envelopeId }.toHashSet()
+        val now = LocalDate.now()
+        envelopeDao.getActive()
+            .filter { it.id !in present }
+            .forEach { joinOpenMonth(it.id, now) }
     }
 
     /**
