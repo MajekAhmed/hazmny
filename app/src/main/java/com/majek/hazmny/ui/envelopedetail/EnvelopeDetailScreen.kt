@@ -698,6 +698,7 @@ internal fun ItemSheetSurface(
  * because an expense has no other way out of the app, and a wrong entry he cannot remove
  * would sit in his envelope for good.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpenseSheet(
     state: EnvelopeDetailUiState,
