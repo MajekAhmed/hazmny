@@ -158,6 +158,19 @@ class ImportFilesTest {
                 .onFirst().performClick()
         }
         rule.waitForIdle()
+        // If the touch on the row did nothing, use the row's own accessibility action
+        // before giving up: the screen is wired, so a dead row means the touch missed it.
+        if (rule.onAllNodesWithText("اختار الملف", substring = true).fetchSemanticsNodes().isEmpty()) {
+            runCatching {
+                rule.onAllNodes(
+                    hasText("استيراد بيانات النسخة القديمة", substring = true) and hasClickAction()
+                ).onFirst().performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.OnClick
+                )
+            }
+            rule.waitForIdle()
+        }
+        save("import-screen.txt", tree())
         awaitText("اختار الملف")
     }
 

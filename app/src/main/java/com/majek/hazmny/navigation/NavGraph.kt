@@ -305,10 +305,17 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
 
     // The add sheet and the counter that tells the dashboard to re-read after a save.
     var showAddSheet by remember { mutableStateOf(false) }
+    // Which envelope the sheet opens on. Set only when the sheet is started from an
+    // envelope's own screen, so the entry is counted against that envelope; null means
+    // the sheet opens on whatever it last used, which is the plain add from the bar.
+    var addSheetEnvelopeId by remember { mutableStateOf<Long?>(null) }
     // The launcher's long-press shortcut asks for the sheet directly; the app still came
     // through its own lock before this composable was built.
     LaunchedEffect(quickAddSignal) {
-        if (quickAddSignal > 0) showAddSheet = true
+        if (quickAddSignal > 0) {
+            addSheetEnvelopeId = null
+            showAddSheet = true
+        }
     }
     var savedCount by remember { mutableIntStateOf(0) }
 
@@ -326,7 +333,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
         currentRoute = currentRoute,
         onNavigate = { route -> navController.navigateToTab(route) },
         onBack = { navController.popBackStack() },
-        onAdd = { showAddSheet = true },
+        onAdd = {
+            addSheetEnvelopeId = null
+            showAddSheet = true
+        },
         titleOverride = barTitle
     ) { innerPadding ->
         NavHost(
@@ -390,7 +400,13 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
             ) { entry ->
                 EnvelopeDetailRoute(
                     monthEnvelopeId = entry.arguments?.getLong("monthEnvelopeId") ?: 0L,
-                    onAddExpense = { },
+                    // The envelope's own add button opens the one add sheet with this
+                    // envelope already chosen, so the entry lands in the envelope he is
+                    // looking at instead of in whichever one the sheet last had.
+                    onAddExpense = {
+                        addSheetEnvelopeId = entry.arguments?.getLong("monthEnvelopeId") ?: 0L
+                        showAddSheet = true
+                    },
                     onTitle = { barTitle = it },
                     onDeleted = { navController.popBackStack() }
                 )
@@ -476,9 +492,14 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
         }
         if (showAddSheet) {
             AddTransactionRoute(
-                onDismiss = { showAddSheet = false },
+                initialEnvelopeId = addSheetEnvelopeId,
+                onDismiss = {
+                    showAddSheet = false
+                    addSheetEnvelopeId = null
+                },
                 onSaved = {
                     showAddSheet = false
+                    addSheetEnvelopeId = null
                     savedCount += 1
                 }
             )

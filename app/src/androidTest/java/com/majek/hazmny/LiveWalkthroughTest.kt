@@ -178,6 +178,27 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Opens a settings row and says whether the touch actually took us anywhere. A touch
+     * on the label's centre sometimes lands on the row's padding and does nothing, so the
+     * row's own accessibility action is the fallback rather than a longer wait.
+     */
+    private fun openRow(label: String, expect: String) {
+        val rows = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+        if (rows.fetchSemanticsNodes().isEmpty()) {
+            rule.onAllNodesWithText(label, substring = true).onFirst().performClick()
+        } else {
+            rows.onFirst().performClick()
+            rule.waitForIdle()
+            if (rule.onAllNodesWithText(expect, substring = true).fetchSemanticsNodes().isEmpty()) {
+                rows.onFirst().performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.OnClick
+                )
+            }
+        }
+        rule.waitForIdle()
+    }
+
     private fun tapDescription(description: String) {
         rule.waitUntil(8_000) {
             rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
@@ -250,6 +271,9 @@ class LiveWalkthroughTest {
         // 4. Add an expense inside that envelope: amount, description, save.
         step("add-expense") {
             tapDescription("إضافة مصروف")
+            // What the button opened, before a field is touched: if this is the envelope
+            // screen again, the button did nothing.
+            shot("add-sheet-open")
             typeInto(0, "150")
             runCatching { typeInto(1, "بند اختبار") }
             tapText("حفظ")
@@ -373,7 +397,7 @@ class LiveWalkthroughTest {
             rule.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("مصادر الدخل", substring = true))
             rule.waitForIdle()
-            rule.onAllNodesWithText("مصادر الدخل", substring = true).onFirst().performClick()
+            openRow("مصادر الدخل", "إجمالي الدخل")
             awaitText("إجمالي الدخل")
         }
 
@@ -403,7 +427,7 @@ class LiveWalkthroughTest {
             rule.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("قفل التطبيق", substring = true))
             rule.waitForIdle()
-            rule.onAllNodesWithText("قفل التطبيق", substring = true).onFirst().performClick()
+            openRow("قفل التطبيق", "الرقم السري")
             awaitText("الرقم السري")
         }
 

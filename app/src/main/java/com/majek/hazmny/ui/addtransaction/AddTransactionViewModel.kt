@@ -72,6 +72,19 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         }
     }
 
+    /**
+     * Opens the sheet already pointed at one envelope. Called when the add starts from
+     * that envelope's own screen, so he does not have to pick it again and the entry is
+     * counted against the envelope whose button he pressed.
+     */
+    fun preselectEnvelope(monthEnvelopeId: Long) {
+        _state.value = _state.value.copy(
+            selectedEnvelopeId = monthEnvelopeId,
+            target = AddTarget.Envelope,
+            showError = false
+        )
+    }
+
     fun setTarget(target: AddTarget) {
         _state.value = _state.value.copy(target = target, showError = false)
     }

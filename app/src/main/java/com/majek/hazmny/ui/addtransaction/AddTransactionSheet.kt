@@ -57,7 +57,11 @@ import com.majek.hazmny.ui.preview.PreviewMonth
 /** The sheet on top of the screen, wired to its ViewModel. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTransactionRoute(onDismiss: () -> Unit, onSaved: () -> Unit) {
+fun AddTransactionRoute(
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    initialEnvelopeId: Long? = null
+) {
     val context = LocalContext.current
     val repository = remember {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
@@ -65,6 +69,14 @@ fun AddTransactionRoute(onDismiss: () -> Unit, onSaved: () -> Unit) {
     val viewModel: AddTransactionViewModel =
         viewModel(factory = AddTransactionViewModel.Factory(repository))
     val state by viewModel.state.collectAsState()
+
+    // The sheet keeps one ViewModel for the whole session, so the envelope is applied on
+    // every open rather than only when the ViewModel is first created.
+    LaunchedEffect(initialEnvelopeId) {
+        if (initialEnvelopeId != null && initialEnvelopeId > 0L) {
+            viewModel.preselectEnvelope(initialEnvelopeId)
+        }
+    }
 
     LaunchedEffect(state.savedCount) {
         if (state.savedCount > 0) {
