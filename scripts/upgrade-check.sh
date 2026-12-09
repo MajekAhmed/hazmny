@@ -113,8 +113,15 @@ adb shell input keyevent 4
 sleep 1
 shot 02-month-form
 tap "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
-sleep 4
+# The write is a database call off the main thread; on a cold emulator it lands
+# seconds later, so the dashboard is waited for instead of assumed.
+for _ in $(seq 30); do
+  dump /tmp/ui.xml || true
+  grep -q "متبقي الشهر" /tmp/ui.xml && break
+  sleep 1
+done
 shot 03-old-dashboard
+grep -q "متبقي الشهر" "$SHOTS/03-old-dashboard.xml" || fail "الشهر ما اتعملش في النسخة القديمة"
 
 say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
 adb install -r "$NEW" 2>&1 | tee "$SHOTS/install.txt"
