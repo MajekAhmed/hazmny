@@ -16,8 +16,10 @@ android {
         // First build that can reach Google Play, and the first one under the release
         // key. The name continues his own numbering (his 1.2 app was the React Native one),
         // and the code starts at 10 so the intermediate test builds never have to be reused.
-        versionCode = 10
-        versionName = "1.3.0"
+        // 1.3.1 هو أول بناء يروح Google Play. الكود اتزوّد عشان النسخة اللي على تليفونه
+        // (10) تتحدّث في مكانها من المتجر بدل ما تتحمّل من الأول.
+        versionCode = 11
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -35,6 +37,19 @@ android {
     val hasReleaseKey = releaseKeystore != null && releaseStorePassword != null &&
         releaseKeyPassword != null && file(releaseKeystore).exists()
 
+    // Google Play signs what it ships with the app-signing key (his own key, uploaded once to
+    // Play). The bundle we upload is signed with a separate upload key, so the key that can
+    // authorise an upload is not the key that signs the installed app. -PplayBundle switches
+    // bundleRelease to the upload key; assembleRelease keeps the app key, which is the APK
+    // that updates his phone in place.
+    val uploadKeystore = System.getenv("HAZMNY_UPLOAD_KEYSTORE")
+    val uploadStorePassword = System.getenv("HAZMNY_UPLOAD_STORE_PASSWORD")
+    val uploadKeyAlias = System.getenv("HAZMNY_UPLOAD_KEY_ALIAS") ?: "upload"
+    val uploadKeyPassword = System.getenv("HAZMNY_UPLOAD_KEY_PASSWORD") ?: uploadStorePassword
+    val hasUploadKey = uploadKeystore != null && uploadStorePassword != null &&
+        uploadKeyPassword != null && file(uploadKeystore).exists()
+    val playBundle = project.hasProperty("playBundle") && hasUploadKey
+
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
@@ -42,6 +57,14 @@ android {
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+            }
+        }
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(uploadKeystore!!)
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
             }
         }
     }
@@ -54,10 +77,10 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            signingConfig = if (hasReleaseKey) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                playBundle -> signingConfigs.getByName("upload")
+                hasReleaseKey -> signingConfigs.getByName("release")
+                else -> signingConfigs.getByName("debug")
             }
             isMinifyEnabled = false
             proguardFiles(

@@ -20,6 +20,7 @@ jobs:
       # التوقيع مشروع المالك وحده: المفتاح موجود في أسرار المستودع الخاص فقط. أي نسخة من
       # الكود من غير الأسرار دي بتبني وتختبر وترفع APK للتصحيح، وبتتخطى نسخة التوزيع بس.
       HAZMNY_KEYSTORE_BASE64: ${{ secrets.HAZMNY_KEYSTORE_BASE64 }}
+      HAZMNY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.HAZMNY_UPLOAD_KEYSTORE_BASE64 }}
 
     steps:
       - name: نسخ الكود من المستودع
@@ -128,6 +129,18 @@ jobs:
           if-no-files-found: error
 
       # Google Play takes an AAB, not an APK: same signed build, the form the store needs.
+      # Google Play takes an AAB, not an APK. The AAB is signed with the upload key, not the
+      # app-signing key: Google re-signs what it ships, so the app on the phone still carries
+      # the project key, while the key that can authorise an upload is a separate one.
+      - name: كتابة مفتاح الرفع من الأسرار
+        if: github.event_name == 'push' && env.HAZMNY_UPLOAD_KEYSTORE_BASE64 != ''
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.HAZMNY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hazmny-upload.jks"
+          chmod 600 "$RUNNER_TEMP/hazmny-upload.jks"
+
       - name: بناء AAB للتوزيع
         if: github.event_name == 'push' && env.HAZMNY_KEYSTORE_BASE64 != ''
         env:
@@ -135,7 +148,33 @@ jobs:
           HAZMNY_STORE_PASSWORD: ${{ secrets.HAZMNY_STORE_PASSWORD }}
           HAZMNY_KEY_ALIAS: ${{ secrets.HAZMNY_KEY_ALIAS }}
           HAZMNY_KEY_PASSWORD: ${{ secrets.HAZMNY_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease --no-daemon
+          HAZMNY_UPLOAD_KEYSTORE: ${{ runner.temp }}/hazmny-upload.jks
+          HAZMNY_UPLOAD_STORE_PASSWORD: ${{ secrets.HAZMNY_UPLOAD_STORE_PASSWORD }}
+          HAZMNY_UPLOAD_KEY_ALIAS: ${{ secrets.HAZMNY_UPLOAD_KEY_ALIAS }}
+          HAZMNY_UPLOAD_KEY_PASSWORD: ${{ secrets.HAZMNY_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease -PplayBundle --no-daemon
+
+      # An AAB signed with the wrong key is rejected by Play at upload time, hours later.
+      # This fails the job instead, and names which key signed it.
+      - name: التحقق من توقيع AAB
+        if: github.event_name == 'push' && env.HAZMNY_KEYSTORE_BASE64 != ''
+        run: |
+          set -euo pipefail
+          export PATH="${JAVA_HOME:-$JAVA_HOME}/bin:$PATH"
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" > /dev/null
+          ACTUAL="$(keytool -printcert -jarfile "$AAB" | grep -i 'SHA256:' | head -1 | awk '{print $2}')"
+          APP_KEY="30:D8:9F:AA:90:4A:C4:C5:0C:2F:A7:3A:92:79:09:2A:6D:EA:45:6F:88:B5:61:F9:8F:1A:BD:41:4F:E3:CE:CB"
+          UPLOAD_KEY="41:53:B5:75:36:E8:C6:B0:59:58:FC:FB:6D:78:7D:E1:F6:44:DD:36:53:52:85:BF:AE:10:9F:70:02:86:95:58"
+          echo "بصمة توقيع AAB: $ACTUAL"
+          if [ "$ACTUAL" = "$UPLOAD_KEY" ]; then
+            echo "AAB موقّع بمفتاح الرفع، جاهز للرفع على Play"
+          elif [ "$ACTUAL" = "$APP_KEY" ]; then
+            echo "مفتاح الرفع مش متسجّل في الأسرار: AAB اتبنى بمفتاح التطبيق"
+          else
+            echo "توقيع AAB مش معروف" >&2
+            exit 1
+          fi
 
       - name: رفع AAB كـ Artifact
         uses: actions/upload-artifact@v4
