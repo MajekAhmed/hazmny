@@ -38,6 +38,7 @@ object CrashLog {
         appendLine("النوع: ${error.javaClass.name}")
         appendLine("الرسالة: ${error.message ?: "(بدون رسالة)"}")
         appendLine("الجهاز: ${Build.MANUFACTURER} ${Build.MODEL} — أندرويد ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("الشاشة: ${ScreenTrace.route ?: "(لسه ماوصلتش)"}")
         appendLine()
         appendLine(error.stackTraceToString().take(2_500))
     }
@@ -49,6 +50,7 @@ object CrashLog {
             appendLine("الجهاز: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("أندرويد: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("الإصدار: ${context.packageName}")
+            appendLine("الشاشة: ${ScreenTrace.route ?: "(لسه ماوصلتش)"}")
             appendLine()
             appendLine("النوع: ${error.javaClass.name}")
             appendLine("الرسالة: ${error.message ?: "(بدون رسالة)"}")

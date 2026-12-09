@@ -1,5 +1,6 @@
 package com.majek.hazmny.navigation
 
+import com.majek.hazmny.data.crash.ScreenTrace
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
@@ -314,7 +315,12 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
     // A screen can name the bar from its own data; leaving it clears the name again, so a
     // stale envelope name cannot follow him onto another screen.
     var barTitle by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(currentRoute) { barTitle = null }
+    LaunchedEffect(currentRoute) {
+        barTitle = null
+        // For the crash note: the crash he reported left a stack with no line of our own
+        // code in it, so the note now records which screen was on top.
+        ScreenTrace.onRoute(currentRoute)
+    }
 
     HazmnyScaffold(
         currentRoute = currentRoute,
