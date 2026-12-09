@@ -20,6 +20,9 @@ data class EnvelopesUiState(
     val hasMonth: Boolean = false,
     val month: Int = 1,
     val year: Int = 2026,
+    /** The month the per-row comparison is against; null when there is no earlier month. */
+    val previousMonth: Int? = null,
+    val previousYear: Int? = null,
     val envelopes: List<EnvelopeRow> = emptyList(),
     val isEditMode: Boolean = false,
     val isSheetOpen: Boolean = false,

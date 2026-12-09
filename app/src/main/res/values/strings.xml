@@ -101,6 +101,9 @@
     </plurals>
     <string name="dashboard_envelopes_remaining">Envelopes remaining %1$s %2$s</string>
     <string name="remaining_month_label">Month remaining</string>
+    <string name="spend_less_than_last_month">Less than last month by</string>
+    <string name="spend_more_than_last_month">More than last month by</string>
+    <string name="spend_same_as_last_month">Same as last month</string>
 
     <string name="settings_language">Language</string>
     <string name="language_arabic">العربية</string>

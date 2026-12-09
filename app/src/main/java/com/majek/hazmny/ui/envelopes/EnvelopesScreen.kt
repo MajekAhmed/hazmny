@@ -729,6 +729,25 @@ fun EnvelopeCard(
                         color = HazmnyColors.TextSecondary
                     )
                 }
+                // Up or down against the same envelope last month, and by how much. One
+                // sentence, because a bare arrow leaves him to work out which figure moved.
+                val delta = envelope.spendDeltaPiastres
+                if (delta != null) {
+                    Text(
+                        text = when {
+                            delta < 0L ->
+                                stringResource(R.string.spend_less_than_last_month) + " " +
+                                    formatPiastres(-delta)
+                            delta > 0L ->
+                                stringResource(R.string.spend_more_than_last_month) + " " +
+                                    formatPiastres(delta)
+                            else -> stringResource(R.string.spend_same_as_last_month)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazmnyColors.TextSecondary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(10.dp))
             EnvelopeBar(progress = envelope.progress, color = statusColor)

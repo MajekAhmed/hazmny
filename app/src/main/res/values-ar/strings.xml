@@ -108,6 +108,9 @@
     </plurals>
     <string name="dashboard_envelopes_remaining">متبقي الأظرف %1$s %2$s</string>
     <string name="remaining_month_label">متبقي الشهر</string>
+    <string name="spend_less_than_last_month">أقل من الشهر اللي فات بـ</string>
+    <string name="spend_more_than_last_month">أكتر من الشهر اللي فات بـ</string>
+    <string name="spend_same_as_last_month">زي الشهر اللي فات</string>
 
     <string name="settings_language">اللغة</string>
     <string name="language_arabic">العربية</string>

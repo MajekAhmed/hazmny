@@ -17,9 +17,15 @@ data class EnvelopeRow(
     val isStopped: Boolean = false,
     val templateId: Long = 0L,
     val iconKey: String? = null,
-    val colorKey: String? = null
+    val colorKey: String? = null,
+    /** What the same envelope spent last month; null when there was no month to compare. */
+    val previousSpentPiastres: Long? = null
 ) {
     val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+
+    /** More (+) or less (-) than last month, in piastres; null when there is nothing to compare. */
+    val spendDeltaPiastres: Long?
+        get() = previousSpentPiastres?.let { spentPiastres - it }
 
     /** 0f..1f, clamped, for the progress bar. */
     val progress: Float

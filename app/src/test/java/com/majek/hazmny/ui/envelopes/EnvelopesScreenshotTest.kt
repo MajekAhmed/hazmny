@@ -71,13 +71,15 @@ class EnvelopesScreenshotTest {
         name: String,
         allocated: Long,
         spent: Long,
-        stopped: Boolean = false
+        stopped: Boolean = false,
+        previousSpent: Long? = null
     ) = EnvelopeRow(
         monthEnvelopeId = id,
         name = name,
         allocatedPiastres = allocated * 100,
         spentPiastres = spent * 100,
-        isStopped = stopped
+        isStopped = stopped,
+        previousSpentPiastres = previousSpent?.times(100)
     )
 
     /** The five states of the approved design, in the design's order. */
@@ -87,9 +89,11 @@ class EnvelopesScreenshotTest {
         month = 11,
         year = 2026,
         envelopes = listOf(
-            envelope(1, "مصروف البيت", 3_000, 1_800),
-            envelope(2, "عليا", 1_550, 1_240),
-            envelope(3, "يونس", 500, 200),
+            // Three directions of the month-over-month line: down, up and unchanged.
+            // The rest carry no comparison, which is what a first month looks like.
+            envelope(1, "مصروف البيت", 3_000, 1_800, previousSpent = 2_050),
+            envelope(2, "عليا", 1_550, 1_240, previousSpent = 1_000),
+            envelope(3, "يونس", 500, 200, previousSpent = 200),
             envelope(4, "المرافق", 300, 0),
             envelope(5, "الأقساط", 700, 700),
             envelope(6, "ظرف الطوارئ", 0, 0),

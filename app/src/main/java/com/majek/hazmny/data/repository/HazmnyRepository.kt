@@ -290,6 +290,33 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         }
     }
 
+    /** Which month the comparison is against, and what each envelope spent in it. */
+    data class PreviousEnvelopeSpend(
+        val month: Int,
+        val year: Int,
+        /** Envelope template id -> what it spent that month. */
+        val spentByEnvelope: Map<Long, Long>
+    )
+
+    /**
+     * What each envelope spent in the month before [monthId]'s.
+     *
+     * Null when there is no earlier month: comparing against a month that does not exist
+     * would read as "he spent nothing last month", which is a claim about his money that
+     * nothing supports. The figures come from [getEnvelopeBalances] for that month, the same
+     * rows its own screen draws, so the comparison cannot disagree with the month it names.
+     */
+    suspend fun getPreviousEnvelopeSpend(monthId: Long): PreviousEnvelopeSpend? {
+        val month = monthDao.getById(monthId) ?: return null
+        val previous = monthDao.getPreviousMonth(month.month, month.year) ?: return null
+        val rows = getEnvelopeBalances(previous.id)
+        return PreviousEnvelopeSpend(
+            month = previous.month,
+            year = previous.year,
+            spentByEnvelope = rows.associate { it.templateId to it.spentPiastres }
+        )
+    }
+
     /** One month's spend, oldest first, for التقارير's chart. */
     data class MonthlySpend(
         val year: Int,

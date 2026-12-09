@@ -29,11 +29,16 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                 if (month == null) {
                     EnvelopesUiState(isLoading = false, hasMonth = false)
                 } else {
+                    // Last month, for the "up or down" line on each row. Null when there is
+                    // no earlier month, so no row claims a comparison it cannot make.
+                    val previous = repository.getPreviousEnvelopeSpend(month.id)
                     EnvelopesUiState(
                         isLoading = false,
                         hasMonth = true,
                         month = month.month,
                         year = month.year,
+                        previousMonth = previous?.month,
+                        previousYear = previous?.year,
                         envelopes = repository.getEnvelopeBalances(month.id).map { row ->
                             EnvelopeRow(
                                 monthEnvelopeId = row.monthEnvelopeId,
@@ -43,7 +48,9 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                                 isStopped = row.isStopped,
                                 templateId = row.templateId,
                                 iconKey = row.iconKey,
-                                colorKey = row.colorKey
+                                colorKey = row.colorKey,
+                                previousSpentPiastres =
+                                    previous?.spentByEnvelope?.get(row.templateId)
                             )
                         }
                     )
