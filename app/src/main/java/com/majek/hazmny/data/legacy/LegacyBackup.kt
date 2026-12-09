@@ -73,14 +73,24 @@ object LegacyBackupReader {
     fun labelOf(key: String): String = labels[key] ?: labels.getValue("other")
 
     fun parse(text: String): LegacyBackup {
+        val body = text.trim()
+        // A file the phone handed us but that came back empty is a reading problem, not a
+        // wrong file, and saying which one it is saves a round trip.
+        if (body.isEmpty()) {
+            throw LegacyBackupException("الملف فاضي: مقدرتش أقرا منه ولا حرف")
+        }
         val root = try {
-            JSONObject(text.trim().let { if (it.startsWith("[")) "{\"txs\":$it}" else it })
+            JSONObject(if (body.startsWith("[")) "{\"txs\":$body}" else body)
         } catch (error: Exception) {
             throw LegacyBackupException("الملف مش نسخة احتياطية من حزمني: مش مقروء")
         }
 
+        // The size goes in the message: it is the one thing that tells a wrong file in
+        // التنزيلات apart from a file that was cut short on the way to the phone.
         val raw: JSONArray = root.optJSONArray("txs")
-            ?: throw LegacyBackupException("الملف مش نسخة احتياطية من حزمني: مفيش حركات فيه")
+            ?: throw LegacyBackupException(
+                "الملف مش نسخة احتياطية من حزمني: مفيش حركات فيه (${body.length} حرف مقروء)"
+            )
 
         val settings = readSettings(root.optJSONObject("settings"))
         var dropped = 0

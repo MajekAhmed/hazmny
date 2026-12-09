@@ -9,6 +9,9 @@ on:
     branches: [main]
     paths:
       - 'app/src/androidTest/**'
+      - 'app/src/main/**'
+      - 'app/build.gradle.kts'
+      - 'scripts/**'
       - '.github/workflows/live-walkthrough.yml'
 
 concurrency:
@@ -43,6 +46,26 @@ jobs:
 
       - name: منح صلاحية تنفيذ gradlew
         run: chmod +x gradlew
+
+      # The two import files are his own spending, so they live in the private notes
+      # repo and are fetched here instead of being committed to a public one. Without
+      # the token the import tests skip themselves rather than fail.
+      - name: جلب ملفات الاستيراد من المستودع الخاص
+        env:
+          FIXTURE_TOKEN: ${{ secrets.FIXTURE_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p fixtures
+          if [ -z "${FIXTURE_TOKEN:-}" ]; then
+            echo "مفيش توكن: اختبارات ملفات الاستيراد هتتخطى"
+            exit 0
+          fi
+          HDR="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$FIXTURE_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$HDR" clone --depth 1 \
+            --branch docs/project-truth \
+            https://github.com/MajekAhmed/hazmny-notes.git notes-fixtures
+          cp notes-fixtures/testdata/*.json fixtures/ && rm -rf notes-fixtures
+          ls -l fixtures
 
       - name: بناء التطبيق وملف الاختبارات
         run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon

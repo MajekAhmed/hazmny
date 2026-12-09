@@ -186,13 +186,23 @@ class HazmnyDatabaseTest {
         assertNotNull(month)
         val summary = repository.getMonthSummary(month!!.id)
         assertEquals(DemoData.SALARY_PIASTRES, summary.salary)
+        // Derived from DemoData instead of typed in: the figures below were hardcoded
+        // against an older sample set and quietly stopped matching it.
+        // onlineDue is everything due online this month, paid or not - the same figure
+        // the dashboard's "أون لاين" card and the online tab's total show.
         assertEquals(
-            DemoData.obligations.filter { !it.paidThisMonth }.sumOf { it.amount },
+            DemoData.obligations.sumOf { it.amount },
             summary.onlineDue
         )
-        assertEquals(145_500L, summary.onlinePaid)
-        assertEquals(7, summary.onlinePaidCount)
-        assertEquals(10, summary.onlineTotalCount)
+        assertEquals(
+            DemoData.obligations.filter { it.paidThisMonth }.sumOf { it.amount },
+            summary.onlinePaid
+        )
+        assertEquals(
+            DemoData.obligations.count { it.paidThisMonth },
+            summary.onlinePaidCount
+        )
+        assertEquals(DemoData.obligations.size, summary.onlineTotalCount)
         assertEquals(
             DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.cashAllocated

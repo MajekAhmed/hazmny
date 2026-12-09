@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -17,29 +18,42 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.majek.hazmny.theme.HazmnyActivity
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 import java.io.File
 import java.io.FileOutputStream
 
 /**
  * Drives the real app on a device/emulator and walks the screens a person would
- * touch, saving a PNG of every step next to the result. The point is evidence,
- * not unit coverage: the off-device stills prove how a screen looks, this proves
- * the buttons actually work end to end on Android.
+ * touch, saving a PNG of every step plus the semantics tree next to it. The point
+ * is evidence, not unit coverage: the off-device stills prove how a screen looks,
+ * this proves the buttons actually work end to end on Android.
  *
- * Every step is isolated: a failure is recorded with its message and the walk
- * carries on, so one run reports every broken step instead of stopping at the
- * first. The test fails at the end if any step failed.
+ * The sweep is split into several tests, each starting from a fresh launch of the
+ * activity. One test that leaves the app in a strange place can no longer poison
+ * the steps after it, which is what happened when a blind double back press on an
+ * already-finished activity destroyed it half way through the run.
+ *
+ * Every step is isolated inside its test: a failure is recorded with its message
+ * and the walk carries on, so one run reports every broken step instead of
+ * stopping at the first. Each test fails at the end if any of its steps failed.
  */
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class LiveWalkthroughTest {
 
     @get:Rule
     val rule = createAndroidComposeRule<HazmnyActivity>()
 
+    /** External files dir: the script pulls this one. */
     private lateinit var shots: File
+
+    /** Internal files dir: pulled with run-as when /sdcard is not readable from adb. */
+    private lateinit var mirror: File
+
     private val failures = mutableListOf<String>()
     private var index = 0
 
@@ -47,16 +61,33 @@ class LiveWalkthroughTest {
     fun setUp() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        mirror = File(ctx.filesDir, "shots").apply { mkdirs() }
         // A fresh install has no PIN and the debug build seeds one month, so the
         // dashboard is the first screen; give the seed a moment to land.
         rule.waitForIdle()
     }
 
+    private fun save(name: String, bytes: ByteArray) {
+        listOf(shots, mirror).forEach { dir ->
+            runCatching { FileOutputStream(File(dir, name)).use { it.write(bytes) } }
+        }
+    }
+
+    /** The tree as text: what a failed step actually had on screen. */
+    private fun tree(): String = runCatching {
+        rule.onRoot().printToString(maxDepth = 25)
+    }.getOrElse { "لا توجد شجرة واجهة: ${it.message}" }
+
     private fun shot(name: String) {
         index += 1
-        val file = File(shots, "%02d-%s.png".format(index, name))
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val base = "%02d-%s".format(index, name)
+        runCatching {
+            val bitmap: Bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+            val out = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            save("$base.png", out.toByteArray())
+        }
+        save("$base.txt", tree().toByteArray())
     }
 
     private fun step(name: String, block: () -> Unit) {
@@ -65,7 +96,11 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             shot(name)
         } catch (t: Throwable) {
-            failures += "$name -> ${t.message?.lineSequence()?.firstOrNull() ?: t::class.java.simpleName}"
+            val reason = t.message?.lineSequence()?.firstOrNull() ?: t::class.java.simpleName
+            // Keep a slice of the tree in the report itself: the artifacts are the
+            // real evidence, but the failure line is what is read first.
+            val onScreen = tree().lineSequence().take(40).joinToString(" ⏎ ")
+            failures += "$name -> $reason | على الشاشة: ${onScreen.take(900)}"
             runCatching {
                 rule.waitForIdle()
                 shot("FAILED-$name")
@@ -113,8 +148,36 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Walks back to the dashboard tab without ever pressing back on a finished
+     * activity: a blind double press at the root exits the app and every step after
+     * it then fails with "no compose hierarchies".
+     */
+    private fun home() {
+        repeat(5) {
+            if (rule.onAllNodesWithText("الرئيسية", substring = true).fetchSemanticsNodes().isNotEmpty()) {
+                return
+            }
+            val state = rule.activityRule.scenario.state
+            check(!state.isAtLeast(androidx.lifecycle.Lifecycle.State.DESTROYED)) {
+                "التطبيق اتقفل قبل ما نوصل للرئيسية (الحالة: $state)"
+            }
+            back()
+        }
+        awaitText("الرئيسية")
+    }
+
+    private fun assertNoFailures() {
+        assertTrue(
+            "خطوات فشلت: " + failures.joinToString(separator = " | "),
+            failures.isEmpty()
+        )
+    }
+
+    // ==================== 1. Dashboard, envelopes, expenses ====================
+
     @Test
-    fun walksTheWholeApp() {
+    fun a_dashboardAndExpenses() {
         // 1. The app opens on the dashboard with the seeded month.
         step("dashboard-opens") {
             awaitText("الرئيسية")
@@ -160,7 +223,6 @@ class LiveWalkthroughTest {
         step("delete-expense") {
             tapDescription("حذف")
             awaitText("تراجع")
-            shot("delete-expense-confirm")
         }
 
         // 6. Undo puts it back.
@@ -169,7 +231,13 @@ class LiveWalkthroughTest {
             awaitText("150")
         }
 
-        // 7. Online tab: the obligations and their paid state.
+        assertNoFailures()
+    }
+
+    // ==================== 2. Online tab ====================
+
+    @Test
+    fun b_onlineTab() {
         step("online-tab") {
             tapText("الأون لاين")
             awaitText("إجمالي أون لاين")
@@ -177,10 +245,15 @@ class LiveWalkthroughTest {
 
         step("online-toggle-paid") {
             tapText("غير مسدد")
-            rule.waitForIdle()
         }
 
-        // 8. History tab and one past month, which is read-only.
+        assertNoFailures()
+    }
+
+    // ==================== 3. History ====================
+
+    @Test
+    fun c_historyTab() {
         step("history-tab") {
             tapText("التاريخ")
             awaitText("الراتب")
@@ -191,17 +264,20 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
         }
 
-        // 9. Settings: the whole list, then the backup card and the lock card.
+        assertNoFailures()
+    }
+
+    // ==================== 4. Settings: envelopes ====================
+
+    @Test
+    fun d_settingsEnvelopes() {
         step("settings-open") {
-            back()
-            back()
             tapDescription("الإعدادات")
             awaitText("النسخة الاحتياطية")
         }
 
         step("settings-envelopes") {
             rule.onAllNodesWithText("الأظرف", substring = true).onFirst().performScrollTo().performClick()
-            rule.waitForIdle()
             awaitText("ظرف")
         }
 
@@ -225,15 +301,23 @@ class LiveWalkthroughTest {
         step("envelope-delete") {
             tapText("ظرف اختبار")
             tapText("حذف الظرف")
-            rule.waitForIdle()
             runCatching { tapText("حذف") }
-            rule.waitForIdle()
+        }
+
+        assertNoFailures()
+    }
+
+    // ==================== 5. Settings: income ====================
+
+    @Test
+    fun e_settingsIncome() {
+        step("settings-open") {
+            tapDescription("الإعدادات")
+            awaitText("النسخة الاحتياطية")
         }
 
         step("settings-income") {
-            back()
             rule.onAllNodesWithText("مصادر الدخل", substring = true).onFirst().performScrollTo().performClick()
-            rule.waitForIdle()
             awaitText("إجمالي الدخل")
         }
 
@@ -247,14 +331,20 @@ class LiveWalkthroughTest {
 
         step("income-delete") {
             tapDescription("حذف")
-            rule.waitForIdle()
         }
 
-        // 11. The lock screen: turn the PIN on, then off again.
+        assertNoFailures()
+    }
+
+    // ==================== 6. Lock, month setup, reports ====================
+    // Last on purpose: the PIN is left on, which would stop every test after it.
+
+    @Test
+    fun f_lockMonthSetupAndReports() {
         step("settings-lock") {
-            back()
+            tapDescription("الإعدادات")
+            awaitText("النسخة الاحتياطية")
             rule.onAllNodesWithText("قفل التطبيق", substring = true).onFirst().performScrollTo().performClick()
-            rule.waitForIdle()
             awaitText("الرقم السري")
         }
 
@@ -263,32 +353,22 @@ class LiveWalkthroughTest {
             typeInto(0, "1234")
             typeInto(1, "1234")
             runCatching { tapText("حفظ") }
-            rule.waitForIdle()
         }
 
         // 11b. Month setup opens as a usable form, not a screen that bounces straight
         // back: a stale "saved month" id used to do exactly that on the second visit.
         step("month-setup-reopens") {
-            back()
-            back()
-            tapText("الرئيسية")
+            home()
             runCatching { tapText("إضافة شهر") }
-            rule.waitForIdle()
             awaitText("شهر جديد")
         }
 
         // 12. Reports, reached from the dashboard.
         step("reports-open") {
-            back()
-            back()
-            tapText("الرئيسية")
+            home()
             runCatching { tapText("التقارير") }
-            rule.waitForIdle()
         }
 
-        assertTrue(
-            "خطوات فشلت: " + failures.joinToString(separator = " | "),
-            failures.isEmpty()
-        )
+        assertNoFailures()
     }
 }

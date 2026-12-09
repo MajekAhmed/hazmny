@@ -1,0 +1,201 @@
+package com.majek.hazmny
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.legacy.LegacyBackupReader
+import com.majek.hazmny.data.legacy.LegacyPlanner
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.theme.HazmnyActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * The import files Ahmed was given, put through the app's own code on a real device.
+ *
+ * Two separate questions, answered separately:
+ *  1. Do the bytes of the files survive our reader and planner? (a_reader...)
+ *  2. Does a file picked from the phone's Downloads folder reach that same code through
+ *     the real picker and show a preview? (b_picker...)
+ *
+ * Nothing is ever written to the database: the preview is the proof, and the confirm
+ * button is left alone so the test cannot change his data.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class ImportFilesTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<HazmnyActivity>()
+
+    private val firstFile = "hazmny-import-2026-12.json"
+    private val secondFile = "hazmny-import-replies.json"
+
+    private lateinit var shots: File
+    private lateinit var mirror: File
+    private lateinit var imports: File
+
+    @Before
+    fun setUp() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        mirror = File(ctx.filesDir, "shots").apply { mkdirs() }
+        imports = File(ctx.getExternalFilesDir(null), "imports")
+        rule.waitForIdle()
+    }
+
+    /**
+     * The fixtures come from the private notes repo, so a run without them skips these
+     * tests instead of failing: no answer is not the same as a broken import.
+     */
+    private fun fixture(name: String): File {
+        val file = File(imports, name)
+        Assume.assumeTrue("ملف الاختبار مش على الجهاز: ${file.absolutePath}", file.isFile)
+        return file
+    }
+
+    private fun save(name: String, text: String) {
+        listOf(shots, mirror).forEach { dir ->
+            runCatching { FileOutputStream(File(dir, name)).use { it.write(text.toByteArray()) } }
+        }
+    }
+
+    private fun tree(): String = runCatching {
+        rule.onRoot().printToString(maxDepth = 25)
+    }.getOrElse { "لا توجد شجرة واجهة: ${it.message}" }
+
+    private fun awaitText(text: String, timeoutMs: Long = 10_000) {
+        rule.waitUntil(timeoutMs) {
+            rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun tapText(text: String) {
+        awaitText(text)
+        val exact = rule.onAllNodesWithText(text, substring = false).fetchSemanticsNodes()
+        if (exact.isNotEmpty()) {
+            rule.onAllNodesWithText(text, substring = false).onFirst().performClick()
+        } else {
+            rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+        }
+        rule.waitForIdle()
+    }
+
+    private fun tapDescription(description: String) {
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+        rule.waitForIdle()
+    }
+
+    /** Settings → استيراد بيانات النسخة القديمة, the screen he used. */
+    private fun openImportScreen() {
+        tapDescription("الإعدادات")
+        awaitText("النسخة الاحتياطية")
+        rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
+            .onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
+        awaitText("هات ملف النسخة القديمة")
+    }
+
+    // ==================== 1. The bytes through our own code ====================
+
+    @Test
+    fun a_readerAndPlannerAcceptBothFiles() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(ctx.applicationContext))
+        val report = StringBuilder()
+
+        listOf(
+            Triple(firstFile, 20, 1_166_500L),
+            Triple(secondFile, 380, 5_846_600L)
+        ).forEach { (name, rows, totalPiastres) ->
+            val text = fixture(name).readText()
+            val backup = LegacyBackupReader.parse(text)
+            val plan = LegacyPlanner.plan(backup)
+            val preview = runBlocking { repository.previewLegacyImport(plan) }
+
+            report.appendLine("$name: ${text.length} حرف")
+            report.appendLine("  txs=${backup.txs.size} dropped=${backup.droppedRows} demo=${backup.demoRows}")
+            report.appendLine("  total=${backup.totalPiastres} planRows=${plan.importedRows} months=${plan.months.size}")
+            report.appendLine("  preview rowsToAdd=${preview.rowsToAdd} newMonths=${preview.newMonths} total=${preview.totalPiastres}")
+
+            assertEquals("عدد الحركات في $name", rows, backup.txs.size)
+            assertEquals("إجمالي $name", totalPiastres, backup.totalPiastres)
+            assertEquals("صفوف مش مقروءة في $name", 0, backup.droppedRows)
+            assertEquals("الصفوف اللي هتتضاف من $name", rows, preview.rowsToAdd)
+            assertEquals("إجمالي المعاينة لـ $name", totalPiastres, preview.totalPiastres)
+        }
+
+        save("import-reader-report.txt", report.toString())
+        save("import-reader-tree.txt", tree())
+    }
+
+    // ==================== 2. The real picker, from Downloads ====================
+
+    @Test
+    fun b_pickerFromDownloadsShowsPreview() {
+        fixture(firstFile)
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        openImportScreen()
+        tapText("اختار الملف")
+
+        // The system picker takes over the screen. Recent will not list a file pushed by
+        // adb (it never went through MediaStore), so the Downloads root is opened first.
+        var picked = device.wait(Until.findObject(By.text(firstFile)), 6_000)
+        if (picked == null) {
+            device.findObject(By.desc("Show roots"))?.click()
+            val downloads = device.wait(Until.findObject(By.text("Downloads")), 6_000)
+                ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
+            downloads?.click()
+            picked = device.wait(Until.findObject(By.text(firstFile)), 8_000)
+        }
+        if (picked == null) {
+            runCatching {
+                device.dumpWindowHierarchy(File(shots, "picker-hierarchy.xml"))
+            }
+            save("picker-tree.txt", tree())
+            assertTrue("مقدرتش أوصل للملف جوه منتقي الملفات", false)
+        }
+        picked!!.click()
+
+        // Back in the app: the dry-run screen with the counts the file really has.
+        awaitText("قبل ما نستورد", 20_000)
+        val dump = tree()
+        save("import-preview-tree.txt", dump)
+        runCatching { rule.onRoot().captureToImage() }.onSuccess { image ->
+            val out = java.io.ByteArrayOutputStream()
+            image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            listOf(shots, mirror).forEach { dir ->
+                runCatching { FileOutputStream(File(dir, "import-preview.png")).use { it.write(out.toByteArray()) } }
+            }
+        }
+
+        assertTrue("عدد الصفوف 20 مش ظاهر في المعاينة", dump.contains("20"))
+        assertTrue("إجمالي 11,665 مش ظاهر في المعاينة", dump.contains("11,665"))
+    }
+}
