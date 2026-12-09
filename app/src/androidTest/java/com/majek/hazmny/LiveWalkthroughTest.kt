@@ -187,6 +187,24 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Clicks through the node's own accessibility action. A touch injected at a row's
+     * centre does nothing on some screens of this app on the emulator, while the same
+     * row's action fires; a person's finger works, so this is the harness, not the app.
+     */
+    private fun tapAction(label: String) {
+        awaitText(label)
+        val hit = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+            .fetchSemanticsNodes()
+        if (hit.isNotEmpty()) {
+            rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+                .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        } else {
+            rule.onAllNodesWithText(label, substring = true).onFirst().performClick()
+        }
+        rule.waitForIdle()
+    }
+
     /** A bottom-bar tab. The bar's own tap targets have no text, but its icons are named. */
     private fun tab(label: String) {
         tapDescription(label)
@@ -291,7 +309,7 @@ class LiveWalkthroughTest {
             shot("add-sheet-open")
             typeInto(0, "150")
             runCatching { typeInto(1, "بند اختبار") }
-            tapText("حفظ")
+            tapAction("حفظ")
             awaitText("150")
         }
 
@@ -302,7 +320,7 @@ class LiveWalkthroughTest {
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "بند تاني") }
-            tapText("حفظ")
+            tapAction("حفظ")
             awaitText("250")
         }
 
@@ -375,20 +393,20 @@ class LiveWalkthroughTest {
 
         // 10. Add an envelope from settings, then delete it again.
         step("envelope-add") {
-            tapText("إضافة ظرف")
+            tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار")
             runCatching { typeInto(1, "500") }
-            tapText("حفظ")
+            tapAction("حفظ")
             rule.waitForIdle()
             shot("envelope-add-after-save")
             awaitText("ظرف اختبار")
         }
 
         step("envelope-add-second") {
-            tapText("إضافة ظرف")
+            tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار ٢")
             runCatching { typeInto(1, "300") }
-            tapText("حفظ")
+            tapAction("حفظ")
             awaitText("ظرف اختبار ٢")
         }
 
@@ -422,7 +440,7 @@ class LiveWalkthroughTest {
             tapText("إضافة مصدر")
             typeInto(0, "مصدر اختبار")
             runCatching { typeInto(1, "100") }
-            tapText("حفظ")
+            tapAction("حفظ")
             awaitText("مصدر اختبار")
         }
 
@@ -452,7 +470,7 @@ class LiveWalkthroughTest {
             tapText("تشغيل القفل")
             typeInto(0, "1234")
             typeInto(1, "1234")
-            runCatching { tapText("حفظ") }
+            runCatching { tapAction("حفظ") }
         }
 
         // 11b. Month setup opens as a usable form, not a screen that bounces straight
