@@ -35,3 +35,19 @@ data class EnvelopeRow(
     /** PROJECT.md §8: a zero allocation is shown as غير مفعّل. */
     val isEnabled: Boolean get() = allocatedPiastres > 0L
 }
+
+/** How close an envelope is to its allocation, for the «running low» pill. */
+enum class EnvelopeWarning { NEAR_LIMIT, CRITICAL }
+
+/**
+ * PROJECT.md §8's warning, moved off the progress bar: 70% spent or more is worth
+ * saying, 90% or more is urgent. Null when nothing is allocated, because such an
+ * envelope is already labelled غير مفعّل.
+ */
+val EnvelopeRow.warning: EnvelopeWarning?
+    get() = when {
+        !isEnabled -> null
+        progress >= 0.9f -> EnvelopeWarning.CRITICAL
+        progress >= 0.7f -> EnvelopeWarning.NEAR_LIMIT
+        else -> null
+    }

@@ -61,12 +61,14 @@ import com.majek.hazmny.ui.format.formatMonthYear
 import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.ui.model.EnvelopeRow
+import com.majek.hazmny.ui.model.warning
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.style.EnvelopeColorChoices
 import com.majek.hazmny.ui.style.EnvelopeIconChoices
 import com.majek.hazmny.ui.style.HazmnyStyle
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.MoneyText
+import com.majek.hazmny.ui.style.EnvelopeWarningPill
 import com.majek.hazmny.ui.style.envelopeVisuals
 import java.util.Locale
 
@@ -620,6 +622,9 @@ fun EnvelopeCard(
     val shape = RoundedCornerShape(14.dp)
     val enabled = envelope.isEnabled
     val statusColor = envelopeStatusColor(envelope)
+    // The bar is the envelope's own colour now, so it is resolved once here and
+    // used both by the tile icon and by the bar underneath.
+    val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
 
     // Pressing really does shrink the card and pull its shadow in
     // (DESIGN-MOTION.md §3); both are animated, so the pressed screenshot shows
@@ -654,7 +659,6 @@ fun EnvelopeCard(
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
             IconTile(
                 icon = visuals.first,
                 color = if (enabled) visuals.second else HazmnyColors.TextSecondary,
@@ -681,6 +685,12 @@ fun EnvelopeCard(
                     if (!enabled) {
                         Spacer(Modifier.width(6.dp))
                         StatePill(stringResource(R.string.envelope_not_enabled))
+                    }
+                    // The «running low» warning used to live in the bar's colour; the bar
+                    // now keeps the envelope's colour, so the warning is these two words.
+                    envelope.warning?.let { warning ->
+                        Spacer(Modifier.width(6.dp))
+                        EnvelopeWarningPill(warning)
                     }
                 }
             }
@@ -750,7 +760,7 @@ fun EnvelopeCard(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            EnvelopeBar(progress = envelope.progress, color = statusColor)
+            EnvelopeBar(progress = envelope.progress, color = visuals.second)
         } else if (enabled) {
             Spacer(modifier = Modifier.height(6.dp))
             MoneyText(
@@ -814,7 +824,11 @@ private fun EnvelopeBar(progress: Float, color: Color) {
     }
 }
 
-/** PROJECT.md §8: under 70% emerald, 70–90% amber, above 90% red. */
+/**
+ * PROJECT.md §8's colour for the money figure: under 70% emerald, 70–90% amber, 90% and
+ * over red. It no longer colours the bar, which keeps the envelope's own colour; the
+ * «running low» pill says the same thing in words.
+ */
 internal fun envelopeStatusColor(envelope: EnvelopeRow): Color = when {
     envelope.progress >= 0.9f -> HazmnyColors.RedAlert
     envelope.progress >= 0.7f -> HazmnyColors.Amber

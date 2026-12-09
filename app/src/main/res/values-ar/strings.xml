@@ -381,4 +381,6 @@
     <string name="transactions_search_hint">دوّر في المعاملات</string>
     <string name="transactions_search_clear">مسح البحث</string>
     <string name="transactions_search_empty">مفيش حاجة بالاسم ده في الشهر</string>
+    <string name="envelope_warning_near">قارب على النفاد</string>
+    <string name="envelope_warning_critical">أوشك على النفاد</string>
 </resources>

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,6 +76,7 @@ import com.majek.hazmny.ui.style.MoneyText
 import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.ui.preview.PreviewMonth
 import com.majek.hazmny.ui.style.IconTile
+import com.majek.hazmny.ui.style.EnvelopeWarningPill
 import com.majek.hazmny.ui.style.envelopeVisuals
 import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
@@ -626,7 +629,6 @@ private fun EnvelopeTiles(
         contentPadding = PaddingValues(vertical = 2.dp)
     ) {
         items(envelopes, key = { it.monthEnvelopeId }) { envelope ->
-            val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
             Column(
                 modifier = Modifier
                     .width(140.dp)
@@ -636,6 +638,9 @@ private fun EnvelopeTiles(
                     .pressable(onClick = { onEnvelopeClick(envelope.monthEnvelopeId) })
                     .padding(HazmnySpacing.sm)
             ) {
+                // The tile's own colour: the bar underneath uses the same hue, so the
+                // card is one colour rather than a neutral card with a status bar.
+                val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconTile(
                         icon = visuals.first,
@@ -681,8 +686,28 @@ private fun EnvelopeTiles(
                             .fillMaxWidth(envelope.progress)
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(progressColor(envelope.progress, envelope.isEnabled))
+                            .background(if (envelope.isEnabled) visuals.second else HazmnyColors.TextSecondary)
                     )
+                }
+                // Month over month, compact: the arrow and the amount, so a 140dp tile
+                // keeps one line. The full sentence lives on الأظرف.
+                envelope.spendDeltaPiastres?.takeIf { it != 0L }?.let { delta ->
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (delta > 0L) Icons.Rounded.ArrowUpward
+                            else Icons.Rounded.ArrowDownward,
+                            contentDescription = null,
+                            tint = HazmnyColors.TextSecondary,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        MoneyText(
+                            text = formatPiastres(if (delta < 0L) -delta else delta),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
                 }
             }
         }
@@ -751,7 +776,10 @@ private fun EnvelopeRow(
         envelope.remainingPiastres < 0L -> RedAlert
         else -> progressColor(envelope.progress, true)
     }
-    val barColor = progressColor(envelope.progress, envelope.isEnabled)
+    // The bar keeps the envelope's own colour (his answer: the warning moves off the
+    // bar). Same hue the tile's icon uses, so the card is one colour, not two.
+    val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
+    val barColor = if (envelope.isEnabled) visuals.second else MaterialTheme.colorScheme.surfaceVariant
 
     Column(
         modifier = Modifier
@@ -775,8 +803,14 @@ private fun EnvelopeRow(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = HazmnyColors.TextPrimary,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f, fill = false)
             )
+            // The «running low» warning, in words, where the bar used to say it in colour.
+            envelope.warning?.let { warning ->
+                Spacer(Modifier.width(6.dp))
+                EnvelopeWarningPill(warning)
+            }
+            Spacer(Modifier.weight(1f))
             if (envelope.isEnabled) {
                 // Compact, but named: a bare number here does not say whether it is
                 // what is left or what was allocated.
@@ -829,22 +863,42 @@ private fun EnvelopeRow(
         }
         if (envelope.isEnabled) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(
-                    R.string.dashboard_spent,
-                    formatPiastres(envelope.spentPiastres)
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = HazmnyColors.TextSecondary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        R.string.dashboard_spent,
+                        formatPiastres(envelope.spentPiastres)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.TextSecondary
+                )
+                // The month-over-month comparison, compact: an arrow and the amount, so a
+                // half-width tile stays one line. The full sentence is on الأظرف.
+                envelope.spendDeltaPiastres?.takeIf { it != 0L }?.let { delta ->
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = if (delta > 0L) Icons.Rounded.ArrowUpward
+                        else Icons.Rounded.ArrowDownward,
+                        contentDescription = null,
+                        tint = HazmnyColors.TextSecondary,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    MoneyText(
+                        text = formatPiastres(if (delta < 0L) -delta else delta),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+            }
         }
     }
 }
 
-/** PROJECT.md §8: under 70% green, 70-90% amber, over 90% red. */
+/** PROJECT.md §8: under 70% green, 70-90% amber, 90% and over red. Figures only, not the bar. */
 private fun progressColor(progress: Float, isEnabled: Boolean) = when {
     !isEnabled -> HazmnyColors.TextSecondary
-    progress > 0.9f -> RedAlert
+    progress >= 0.9f -> RedAlert
     progress >= 0.7f -> Amber
     else -> EmeraldGreen
 }

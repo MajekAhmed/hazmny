@@ -370,4 +370,6 @@
     <string name="transactions_search_hint">Search transactions</string>
     <string name="transactions_search_clear">Clear search</string>
     <string name="transactions_search_empty">Nothing by that name this month</string>
+    <string name="envelope_warning_near">Running low</string>
+    <string name="envelope_warning_critical">Almost used up</string>
 </resources>

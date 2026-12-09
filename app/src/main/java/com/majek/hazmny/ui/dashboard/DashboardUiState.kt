@@ -1,5 +1,7 @@
 package com.majek.hazmny.ui.dashboard
 
+import com.majek.hazmny.ui.model.EnvelopeWarning
+
 /**
  * Everything the dashboard draws, already reduced to display values.
  * The screen stays stateless so it can be rendered off-device (see
@@ -55,9 +57,24 @@ data class EnvelopeBalanceUi(
     val spentPiastres: Long,
     /** His chosen icon and colour, if he set any; null means the initial and a stable tint. */
     val iconKey: String? = null,
-    val colorKey: String? = null
+    val colorKey: String? = null,
+    /** What the same envelope spent last month; null when there is no month to compare. */
+    val previousSpentPiastres: Long? = null
 ) {
     val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+
+    /** More (+) or less (-) than last month, in piastres; null when nothing to compare. */
+    val spendDeltaPiastres: Long?
+        get() = previousSpentPiastres?.let { spentPiastres - it }
+
+    /** PROJECT.md §8's warning, now carried by the pill instead of the bar. */
+    val warning: EnvelopeWarning?
+        get() = when {
+            !isEnabled -> null
+            progress >= 0.9f -> EnvelopeWarning.CRITICAL
+            progress >= 0.7f -> EnvelopeWarning.NEAR_LIMIT
+            else -> null
+        }
 
     /** 0f..1f, clamped, for the progress bar. */
     val progress: Float

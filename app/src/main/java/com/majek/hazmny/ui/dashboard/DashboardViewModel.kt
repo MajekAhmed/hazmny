@@ -55,6 +55,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
 
         val summary = repository.getMonthSummary(month.id)
         val balances = repository.getEnvelopeBalances(month.id)
+        // The same comparison الأظرف shows, so a tile and the envelope's own card can
+        // never disagree about last month.
+        val previousSpend = repository.getPreviousEnvelopeSpend(month.id)?.spentByEnvelope
         val recent = repository.getRecentActivity(month.id)
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
@@ -93,7 +96,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                     allocatedPiastres = it.allocatedPiastres,
                     spentPiastres = it.spentPiastres,
                     iconKey = it.iconKey,
-                    colorKey = it.colorKey
+                    colorKey = it.colorKey,
+                    previousSpentPiastres = previousSpend?.get(it.templateId)
                 )
             }
         )
