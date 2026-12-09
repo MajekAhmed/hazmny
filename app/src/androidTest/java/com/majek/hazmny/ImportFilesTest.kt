@@ -120,9 +120,12 @@ class ImportFilesTest {
         tapDescription("الإعدادات")
         awaitText("النسخة الاحتياطية")
         rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
-            .onFirst().performScrollTo().performClick()
+            .onFirst().performScrollTo()
         rule.waitForIdle()
-        awaitText("هات ملف النسخة القديمة")
+        rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
+            .onFirst().performClick()
+        rule.waitForIdle()
+        awaitText("اختار الملف")
     }
 
     // ==================== 1. The bytes through our own code ====================

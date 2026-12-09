@@ -145,6 +145,12 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /** A bottom-bar tab. The bar's own tap targets have no text, but its icons are named. */
+    private fun tab(label: String) {
+        tapDescription(label)
+        rule.waitForIdle()
+    }
+
     private fun tapDescription(description: String) {
         rule.waitUntil(8_000) {
             rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
@@ -204,7 +210,7 @@ class LiveWalkthroughTest {
 
         // 2. Envelopes tab and the list of seeded envelopes.
         step("envelopes-tab") {
-            tapText("الأظرف")
+            tab("الأظرف")
             awaitText("ظرف مصروف البيت")
         }
 
@@ -254,7 +260,7 @@ class LiveWalkthroughTest {
     @Test
     fun b_onlineTab() {
         step("online-tab") {
-            tapText("الأون لاين")
+            tab("الأون لاين")
             awaitText("إجمالي أون لاين")
         }
 
@@ -270,8 +276,8 @@ class LiveWalkthroughTest {
     @Test
     fun c_historyTab() {
         step("history-tab") {
-            tapText("التاريخ")
-            awaitText("الراتب")
+            tab("التاريخ")
+            awaitText("السجل الكامل")
         }
 
         step("history-open-month") {
@@ -296,6 +302,7 @@ class LiveWalkthroughTest {
             // not in the tree at all: the list itself has to scroll to it.
             rule.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("الأظرف", substring = true))
+            rule.waitForIdle()
             rule.onAllNodesWithText("الأظرف", substring = true).onFirst().performClick()
             awaitText("ظرف")
         }
@@ -338,6 +345,7 @@ class LiveWalkthroughTest {
         step("settings-income") {
             rule.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("مصادر الدخل", substring = true))
+            rule.waitForIdle()
             rule.onAllNodesWithText("مصادر الدخل", substring = true).onFirst().performClick()
             awaitText("إجمالي الدخل")
         }
@@ -367,6 +375,7 @@ class LiveWalkthroughTest {
             awaitText("الإعدادات")
             rule.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("قفل التطبيق", substring = true))
+            rule.waitForIdle()
             rule.onAllNodesWithText("قفل التطبيق", substring = true).onFirst().performClick()
             awaitText("الرقم السري")
         }
