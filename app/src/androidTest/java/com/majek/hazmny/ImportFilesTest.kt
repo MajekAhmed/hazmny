@@ -244,10 +244,16 @@ class ImportFilesTest {
         repeat(3) { attempt ->
             var row = device.wait(Until.findObject(By.text(file)), 6_000)
             if (row == null) {
-                device.findObject(By.desc("Show roots"))?.click()
-                val downloads = device.wait(Until.findObject(By.text("Downloads")), 6_000)
-                    ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
-                downloads?.click()
+                // Every handle from the picker can go stale between finding and tapping,
+                // so each tap is guarded and the next attempt simply looks again.
+                runCatching { device.findObject(By.desc("Show roots"))?.click() }
+                device.waitForIdle()
+                val downloads = runCatching {
+                    device.wait(Until.findObject(By.text("Downloads")), 6_000)
+                        ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
+                }.getOrNull()
+                runCatching { downloads?.click() }
+                device.waitForIdle()
                 row = device.wait(Until.findObject(By.text(file)), 8_000)
             }
             if (row != null) {

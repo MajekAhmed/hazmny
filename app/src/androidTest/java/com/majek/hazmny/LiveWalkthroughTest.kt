@@ -499,6 +499,9 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             openRow("إعداد الشهر", "شهر جديد")
             awaitText("شهر جديد")
+            // Back to the dashboard before the next step: the month form is a full screen
+            // and the settings tab is not reachable from it.
+            home()
         }
 
         // 12. Reports, reached from the dashboard.
