@@ -193,7 +193,7 @@
 <string name="settings_obligations">Online bills</string>
 <string name="settings_manage_obligations">Manage the online bills</string>
 <string name="settings_manage_obligations_hint">On the bills screen</string>
-<string name="settings_month_setup_hint">Open a new month, and copy the last one's split</string>
+<string name="settings_month_setup_hint">Open a new month, and copy the last one\'s split</string>
 <string name="settings_month">The month</string>
 <string name="settings_close_month">Close the month</string>
 <string name="settings_month_open_hint">Open, you can still change it</string>
