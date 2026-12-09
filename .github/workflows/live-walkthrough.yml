@@ -1,0 +1,95 @@
+name: تجربة حيّة على محاكي أندرويد
+
+# Drives the real app on an Android emulator and keeps the evidence: a PNG for
+# every step plus a video of the whole run. Separate from ci.yml because an
+# emulator job is slow and only this one needs it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/src/androidTest/**'
+      - '.github/workflows/live-walkthrough.yml'
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walkthrough:
+    runs-on: ubuntu-latest
+    steps:
+      - name: نسخ الكود من المستودع
+        uses: actions/checkout@v4
+
+      - name: تثبيت Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: تثبيت المنصة والأدوات المطلوبة
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager || true)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "system-images;android-30;default;x86_64"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+
+      - name: تهيئة Gradle (كاش + wrapper)
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: منح صلاحية تنفيذ gradlew
+        run: chmod +x gradlew
+
+      - name: بناء التطبيق وملف الاختبارات
+        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+
+      - name: تشغيل المحاكي والجولة
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set +e
+            adb shell screenrecord --size 720x1280 --bit-rate 4000000 --time-limit 900 /sdcard/walkthrough.mp4 &
+            RECORD_PID=$!
+            ./gradlew connectedDebugAndroidTest --no-daemon
+            TEST_STATUS=$?
+            adb shell pkill -INT screenrecord || true
+            sleep 3
+            adb pull /sdcard/Android/data/com.majek.hazmny.debug/files/shots ./shots || true
+            adb pull /sdcard/walkthrough.mp4 ./walkthrough.mp4 || true
+            exit $TEST_STATUS
+
+      - name: رفع صور الخطوات
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough-shots
+          path: shots/
+          if-no-files-found: warn
+
+      - name: رفع فيديو الجولة
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough-video
+          path: walkthrough.mp4
+          if-no-files-found: warn
+
+      - name: رفع تقارير الاختبارات
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: warn
