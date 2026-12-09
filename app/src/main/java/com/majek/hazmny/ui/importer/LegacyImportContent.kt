@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.importer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +35,7 @@ import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyElevation
 import com.majek.hazmny.theme.HazmnyRadii
 import com.majek.hazmny.theme.HazmnySpacing
+import com.majek.hazmny.theme.SurfaceWhite
 import com.majek.hazmny.ui.format.formatMonthYear
 import com.majek.hazmny.ui.format.formatPiastres
 import java.util.Locale
@@ -251,12 +254,16 @@ private fun Card(content: @Composable () -> Unit) {
 @Composable
 private fun Warning(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(HazmnyRadii.card)
+    // An opaque cream, not a translucent tint over a shadow: on Android builds that draw
+    // the elevation shadow as a filled shape, the 10% amber sat on top of that grey and
+    // the card came out as a grey ring around a cream centre instead of a cream card.
+    val cream = lerp(SurfaceWhite, HazmnyColors.Amber, 0.10f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(HazmnyElevation.card, shape)
             .clip(shape)
-            .background(HazmnyColors.Amber.copy(alpha = 0.10f))
+            .background(cream)
+            .border(1.dp, HazmnyColors.Amber.copy(alpha = 0.30f), shape)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Column { content() }

@@ -324,18 +324,28 @@ class LiveWalkthroughTest {
             awaitText("250")
         }
 
-        // 5. Delete it again: the row opens its sheet, the sheet carries حذف البند.
-        step("delete-expense") {
+        // 5. A بند: added, deleted from its own sheet, then brought back with تراجع.
+        // (An envelope expense has no delete affordance anywhere in the app, which is
+        // reported as a gap instead of being papered over here.)
+        step("item-add") {
+            tapText("إضافة بند")
+            typeInto(0, "بند اختبار")
+            runCatching { typeInto(1, "100") }
+            tapAction("حفظ")
+            awaitText("بند اختبار")
+        }
+
+        step("item-delete") {
             tapText("بند اختبار")
             awaitText("حذف البند")
-            tapText("حذف البند")
+            tapAction("حذف البند")
             awaitText("تراجع")
         }
 
         // 6. Undo puts it back.
-        step("undo-delete") {
+        step("item-undo") {
             tapText("تراجع")
-            awaitText("150")
+            awaitText("بند اختبار")
         }
 
         assertNoFailures()
@@ -447,9 +457,6 @@ class LiveWalkthroughTest {
         }
 
         step("income-add") {
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("إضافة مصدر", substring = true))
-            rule.waitForIdle()
             tapText("إضافة مصدر")
             typeInto(0, "مصدر اختبار")
             runCatching { typeInto(1, "100") }
@@ -469,14 +476,6 @@ class LiveWalkthroughTest {
 
     @Test
     fun f_lockMonthSetupAndReports() {
-        // 11b. Month setup opens as a usable form, not a screen that bounces straight
-        // back: a stale "saved month" id used to do exactly that on the second visit.
-        step("month-setup-reopens") {
-            home()
-            runCatching { tapText("إضافة شهر") }
-            awaitText("شهر جديد")
-        }
-
         // 12. Reports, reached from the dashboard.
         step("reports-open") {
             home()

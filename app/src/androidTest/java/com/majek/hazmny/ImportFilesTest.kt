@@ -238,22 +238,41 @@ class ImportFilesTest {
 
         // The system picker takes over the screen. Recent will not list a file pushed by
         // adb (it never went through MediaStore), so the Downloads root is opened first.
-        var picked = device.wait(Until.findObject(By.text(file)), 6_000)
-        if (picked == null) {
-            device.findObject(By.desc("Show roots"))?.click()
-            val downloads = device.wait(Until.findObject(By.text("Downloads")), 6_000)
-                ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
-            downloads?.click()
-            picked = device.wait(Until.findObject(By.text(file)), 8_000)
-        }
-        if (picked == null) {
-            runCatching {
-                device.dumpWindowHierarchy(File(shots, "picker-hierarchy-$tag.xml"))
+        // The picker's list re-renders between finding the row and tapping it, which leaves
+        // a stale handle, so the find and the tap are retried together.
+        var arrived = false
+        repeat(3) { attempt ->
+            var row = device.wait(Until.findObject(By.text(file)), 6_000)
+            if (row == null) {
+                device.findObject(By.desc("Show roots"))?.click()
+                val downloads = device.wait(Until.findObject(By.text("Downloads")), 6_000)
+                    ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
+                downloads?.click()
+                row = device.wait(Until.findObject(By.text(file)), 8_000)
             }
-            save("picker-tree-$tag.txt", tree())
-            assertTrue("مقدرتش أوصل للملف $file جوه منتقي الملفات", false)
+            if (row != null) {
+                runCatching { row.click() }
+                arrived = runCatching {
+                    rule.waitUntil(15_000) {
+                        rule.onAllNodesWithText("قبل ما نستورد", substring = true)
+                            .fetchSemanticsNodes().isNotEmpty()
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            if (!arrived) {
+                runCatching {
+                    device.dumpWindowHierarchy(File(shots, "picker-hierarchy-$tag-$attempt.xml"))
+                }
+                runCatching { device.pressBack() }
+                rule.waitForIdle()
+                runCatching { tapText("اختار الملف") }
+            }
         }
-        picked!!.click()
+        if (!arrived) {
+            save("picker-tree-$tag.txt", tree())
+            assertTrue("الملف $file مش راضي يوصل لشاشة الاستيراد", false)
+        }
 
         // Back in the app: the dry-run screen with the counts the file really has.
         awaitText("قبل ما نستورد", 20_000)
