@@ -57,6 +57,16 @@ jobs:
       - name: اختبارات الوحدة
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
+      # الصور اللي الاختبارات بترسمها هي الدليل البصري الوحيد المتاح من غير تليفونه،
+      # فبتطلع مع الـrun نفسه وبتنزل كـartifact.
+      - name: رفع صور الشاشات المرسومة
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hazmny-screenshots
+          path: app/build/screenshots
+          if-no-files-found: warn
+
       - name: بناء APK للتصحيح
         run: ./gradlew assembleDebug --no-daemon
 
