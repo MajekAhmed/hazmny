@@ -8,10 +8,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -143,9 +145,11 @@ class ImportFilesTest {
     /** Settings → استيراد بيانات النسخة القديمة, the screen he used. */
     private fun openImportScreen() {
         tapDescription("الإعدادات")
-        awaitText("النسخة الاحتياطية")
-        rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
-            .onFirst().performScrollTo()
+        awaitText("حجم الخط")
+        // A LazyColumn only composes what is on screen, so the import row does not exist in
+        // the tree until the list is scrolled to it.
+        rule.onNodeWithTag("settings-list")
+            .performScrollToNode(hasText("استيراد بيانات النسخة القديمة", substring = true))
         rule.waitForIdle()
         val row = rule.onAllNodes(
             hasText("استيراد بيانات النسخة القديمة", substring = true) and hasClickAction()

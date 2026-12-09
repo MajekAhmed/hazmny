@@ -113,16 +113,30 @@ class LiveWalkthroughTest {
         return if (texts.isEmpty()) "مفيش أي نص على الشاشة" else texts.joinToString(" · ")
     }
 
-    /** The tree as text: what a failed step actually had on screen. */
-    private fun tree(): String = runCatching {
-        rule.onRoot().printToString(maxDepth = 25)
-    }.getOrElse { "لا توجد شجرة واجهة: ${it.message}" }
+    /**
+     * The tree as text: what a failed step actually had on screen. A sheet is its own
+     * window with its own root, so there can be two roots at once; onRoot() refuses then,
+     * which used to turn every dump taken while a sheet was open into an error line.
+     */
+    private fun tree(): String {
+        val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+        if (roots == 0) return "لا توجد شجرة واجهة: مفيش جذر واحد"
+        return (0 until roots).joinToString(separator = "\n=== نافذة ===\n") { i ->
+            runCatching {
+                rule.onAllNodes(androidx.compose.ui.test.isRoot())[i].printToString(maxDepth = 25)
+            }.getOrElse { "نافذة " + (i + 1) + ": " + it.message }
+        }
+    }
 
     private fun shot(name: String) {
         index += 1
         val base = "%02d-%s".format(index, name)
         runCatching {
-            val bitmap: Bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+            // The topmost window is what the person is looking at, so a sheet gets its own
+            // picture instead of the screen behind it.
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+            val node = rule.onAllNodes(androidx.compose.ui.test.isRoot())[(roots - 1).coerceAtLeast(0)]
+            val bitmap: Bitmap = node.captureToImage().asAndroidBitmap()
             val out = java.io.ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             save("$base.png", out.toByteArray())
@@ -365,6 +379,8 @@ class LiveWalkthroughTest {
             typeInto(0, "ظرف اختبار")
             runCatching { typeInto(1, "500") }
             tapText("حفظ")
+            rule.waitForIdle()
+            shot("envelope-add-after-save")
             awaitText("ظرف اختبار")
         }
 

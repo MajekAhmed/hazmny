@@ -400,6 +400,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
             ) { entry ->
                 EnvelopeDetailRoute(
                     monthEnvelopeId = entry.arguments?.getLong("monthEnvelopeId") ?: 0L,
+                    reloadKey = savedCount,
                     // The envelope's own add button opens the one add sheet with this
                     // envelope already chosen, so the entry lands in the envelope he is
                     // looking at instead of in whichever one the sheet last had.
@@ -822,6 +823,7 @@ private fun InstallmentsRoute() {
 @Composable
 private fun EnvelopeDetailRoute(
     monthEnvelopeId: Long,
+    reloadKey: Int,
     onAddExpense: () -> Unit,
     onTitle: (String) -> Unit,
     onDeleted: () -> Unit = {}
@@ -835,6 +837,12 @@ private fun EnvelopeDetailRoute(
         factory = EnvelopeDetailViewModel.Factory(repository, monthEnvelopeId)
     )
     val state by viewModel.state.collectAsState()
+
+    // An entry saved from this screen's own button has to show up here, or the screen keeps
+    // saying "مفيش عمليات" while the money has already been counted.
+    LaunchedEffect(reloadKey) {
+        if (reloadKey > 0) viewModel.refresh()
+    }
 
     // The envelope's own name is the screen's title: the bar says ظرف مصروف البيت, not حزمني.
     LaunchedEffect(state.name) {
