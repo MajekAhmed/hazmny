@@ -9,7 +9,7 @@
 set -uo pipefail
 
 PKG=com.majek.hazmny
-ACT=$PKG.theme.HazmnyActivity
+ACT=$PKG/com.majek.hazmny.theme.HazmnyActivity
 OLD=${OLD_APK:-old/app-release.apk}
 NEW=${NEW_APK:-app/build/outputs/apk/release/app-release.apk}
 SHOTS=shots-upgrade
@@ -81,11 +81,25 @@ version_line() {
   adb shell dumpsys package $PKG | grep -E "versionCode|versionName" | head -2 | tr -d '\r'
 }
 
+# The app has to be in front before anything is read off the screen. am start can be
+# refused quietly, so the launcher intent is the fallback.
+launch() {
+  adb shell am start -n "$ACT" >/dev/null 2>&1
+  sleep 6
+  dump /tmp/ui.xml || true
+  if ! grep -q "$PKG" /tmp/ui.xml 2>/dev/null; then
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep 6
+  fi
+}
+
 say "تثبيت النسخة القديمة"
 adb install -r "$OLD" || fail "النسخة القديمة مش بتركب على المحاكي"
-adb shell am start -n $ACT >/dev/null 2>&1
-sleep 7
+launch
 shot 01-old-launch
+if ! grep -q "$PKG" "$SHOTS/01-old-launch.xml"; then
+  fail "التطبيق مش فتح بعد التثبيت"
+fi
 version_line | tee "$SHOTS/old-version.txt"
 
 say "شهر براتب 12,000 في النسخة القديمة"
@@ -105,8 +119,7 @@ shot 03-old-dashboard
 say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
 adb install -r "$NEW" 2>&1 | tee "$SHOTS/install.txt"
 grep -q "Success" "$SHOTS/install.txt" || fail "التثبيت فوق القديمة فشل: $(cat "$SHOTS/install.txt")"
-adb shell am start -n $ACT >/dev/null 2>&1
-sleep 7
+launch
 shot 04-new-dashboard
 version_line | tee "$SHOTS/new-version.txt"
 

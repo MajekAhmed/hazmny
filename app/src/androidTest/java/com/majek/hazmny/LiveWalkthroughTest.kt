@@ -499,9 +499,11 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             openRow("إعداد الشهر", "شهر جديد")
             awaitText("شهر جديد")
-            // Back to the dashboard before the next step: the month form is a full screen
-            // and the settings tab is not reachable from it.
-            home()
+            // Back to the dashboard before the next step. home() looks for the word
+            // الرئيسية, which the bar shows on every screen, so it stops here; the home
+            // tab is what actually leaves the month form.
+            tab("الرئيسية")
+            awaitText("متبقي الشهر")
         }
 
         // 12. Reports, reached from the dashboard.
