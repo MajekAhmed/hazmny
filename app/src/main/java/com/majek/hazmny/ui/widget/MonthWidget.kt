@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.majek.hazmny.R
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.lock.AppLock
 import com.majek.hazmny.data.prefs.LanguagePrefs
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyActivity
@@ -39,8 +40,33 @@ object MonthWidget {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Builds the widget's tree. Kept separate from loading so a still can render it. */
+    /**
+     * Builds the widget's tree. Kept separate from loading so a still can render it.
+     *
+     * While the app has a lock, the home screen shows no figure at all: the locked face is
+     * the logo, the name and one line. The numbers are only ever inside the app, behind
+     * the PIN, which is what he chose.
+     */
     fun render(context: Context, figures: WidgetFigures): RemoteViews =
+        if (AppLock.isEnabled(context)) lockedViews(context)
+        else figuresViews(context, figures)
+
+    /** The face shown while the app is locked: nothing to read over his shoulder. */
+    fun lockedViews(context: Context): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_month_locked).apply {
+            setInt(
+                R.id.widget_root,
+                "setLayoutDirection",
+                if (LanguagePrefs.read(context) == LanguagePrefs.ARABIC) {
+                    View.LAYOUT_DIRECTION_RTL
+                } else {
+                    View.LAYOUT_DIRECTION_LTR
+                }
+            )
+            setOnClickPendingIntent(R.id.widget_root, openApp(context))
+        }
+
+    private fun figuresViews(context: Context, figures: WidgetFigures): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_month).apply {
             // The launcher inflates this with its own direction, which would put the
             // Arabic lines on one side and the figure on the other. The app's own language

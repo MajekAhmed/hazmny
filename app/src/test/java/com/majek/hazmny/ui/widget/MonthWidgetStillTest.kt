@@ -9,8 +9,10 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.R
+import com.majek.hazmny.data.lock.AppLock
 import com.majek.hazmny.ui.format.formatPiastres
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +94,33 @@ class MonthWidgetStillTest {
 
         assertTrue(label, label.contains("ديسمبر"))
         assertTrue(label, label.contains("2026"))
+    }
+
+    @Test
+    fun whileTheAppIsLockedTheWidgetShowsNoFigureAtAll() {
+        AppLock.setPin(rtlContext, "4821")
+
+        val view = inflate(figures)
+        val texts = (0 until (view as android.view.ViewGroup).childCount)
+            .map { view.getChildAt(it) }
+            .filterIsInstance<TextView>()
+            .map { it.text.toString() }
+
+        assertTrue("the locked widget must draw something", texts.isNotEmpty())
+        texts.forEach { line ->
+            assertFalse("no figure may be readable on the home screen: $line", line.any { it.isDigit() })
+        }
+    }
+
+    @Test
+    fun theLockedWidgetAsItLooks() {
+        AppLock.setPin(rtlContext, "4821")
+        val view = inflate(figures)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val file = File("build/screenshots/widget-month-locked-ar.png")
+        file.parentFile?.mkdirs()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test

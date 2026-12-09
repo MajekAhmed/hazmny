@@ -9,14 +9,12 @@ import androidx.core.app.NotificationManagerCompat
 import com.majek.hazmny.R
 import com.majek.hazmny.data.prefs.NotificationPrefs
 import com.majek.hazmny.theme.HazmnyActivity
-import com.majek.hazmny.ui.format.formatPiastres
 
 /** The moment he picked has come: put the reminder on the lock screen. */
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val name = intent.getStringExtra(OnlineReminders.EXTRA_NAME) ?: return
-        val amount = intent.getLongExtra(OnlineReminders.EXTRA_AMOUNT, 0L)
         val id = intent.getLongExtra(OnlineReminders.EXTRA_ID, 0L)
 
         // Muted in الإعدادات: the alarm should not even have been booked, and if one
@@ -37,7 +35,9 @@ class ReminderReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, OnlineReminders.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder_bell)
             .setContentTitle(context.getString(R.string.reminder_title, name))
-            .setContentText(context.getString(R.string.reminder_body, formatPiastres(amount)))
+            // His choice: the obligation's name is there, the amount is not. It waits
+            // inside the app, behind the lock.
+            .setContentText(context.getString(R.string.reminder_body_no_amount))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

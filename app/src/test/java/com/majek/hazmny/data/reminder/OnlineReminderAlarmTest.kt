@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -79,7 +80,8 @@ class OnlineReminderAlarmTest {
         val title = notification.extras.getCharSequence("android.title").toString()
         val text = notification.extras.getCharSequence("android.text").toString()
         assertTrue(title, title.contains("الإنترنت"))
-        assertTrue(text, text.contains("190"))
+        // His choice: the name is there, the amount is not.
+        assertFalse("the amount must not sit in the notification", text.contains("190"))
     }
 
     @Test
