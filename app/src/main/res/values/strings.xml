@@ -84,6 +84,8 @@
     <string name="item_paid_switch">Paid</string>
     <string name="item_unpaid_switch">Unpaid</string>
     <string name="item_delete">Delete item</string>
+    <string name="expense_sheet_title">Expense</string>
+    <string name="expense_delete">Delete expense</string>
     <string name="item_new_title">New item</string>
     <string name="item_edit_title">Edit item</string>
     <string name="items_empty">No items in this envelope yet</string>
@@ -191,6 +193,7 @@
 <string name="settings_obligations">Online bills</string>
 <string name="settings_manage_obligations">Manage the online bills</string>
 <string name="settings_manage_obligations_hint">On the bills screen</string>
+<string name="settings_month_setup_hint">Open a new month, and copy the last one's split</string>
 <string name="settings_month">The month</string>
 <string name="settings_close_month">Close the month</string>
 <string name="settings_month_open_hint">Open, you can still change it</string>

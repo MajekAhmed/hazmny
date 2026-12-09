@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -83,6 +84,10 @@ fun EnvelopeDetailScreen(
     onSaveItem: () -> Unit = {},
     onDeleteItem: (Long) -> Unit = {},
     onUndoDelete: () -> Unit = {},
+    // One expense: its own sheet, where it can be removed from the app at all.
+    onExpenseClick: (Long) -> Unit = {},
+    onDismissExpenseSheet: () -> Unit = {},
+    onDeleteExpense: (Long) -> Unit = {},
     // The envelope's own settings, edited here through the same sheet الأظرف uses.
     onEditEnvelope: () -> Unit = {},
     onDismissEditSheet: () -> Unit = {},
@@ -234,7 +239,11 @@ fun EnvelopeDetailScreen(
                         }
                     } else {
                         items(state.sortedEntries, key = { it.id }) { expense ->
-                            ExpenseCard(expense = expense, locale = locale)
+                            ExpenseCard(
+                                expense = expense,
+                                locale = locale,
+                                onClick = { onExpenseClick(expense.id) }
+                            )
                         }
                     }
                 }
@@ -281,6 +290,13 @@ fun EnvelopeDetailScreen(
                 onAmountChange = onItemAmountChange,
                 onSave = onSaveItem,
                 onDelete = onDeleteItem
+            )
+        }
+        if (state.isExpenseSheetOpen) {
+            ExpenseSheet(
+                state = state,
+                onDismiss = onDismissExpenseSheet,
+                onDelete = onDeleteExpense
             )
         }
         UndoBar(
@@ -412,7 +428,7 @@ private fun BalanceCard(state: EnvelopeDetailUiState) {
 }
 
 @Composable
-private fun ExpenseCard(expense: ExpenseRow, locale: Locale) {
+private fun ExpenseCard(expense: ExpenseRow, locale: Locale, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -420,6 +436,7 @@ private fun ExpenseCard(expense: ExpenseRow, locale: Locale) {
             .shadow(elevation = 1.dp, shape = shape, clip = false)
             .clip(shape)
             .background(HazmnyColors.SurfaceWhite)
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -672,6 +689,111 @@ internal fun ItemSheetSurface(
                     color = HazmnyColors.RedAlert
                 )
             }
+        }
+    }
+}
+
+/**
+ * One expense on its own sheet: what it was for, how much, and when. The delete lives here
+ * because an expense has no other way out of the app, and a wrong entry he cannot remove
+ * would sit in his envelope for good.
+ */
+@Composable
+private fun ExpenseSheet(
+    state: EnvelopeDetailUiState,
+    onDismiss: () -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    val expense = state.editingExpense ?: return
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(
+            topStart = HazmnyStyle.HeroRadius,
+            topEnd = HazmnyStyle.HeroRadius
+        )
+    ) {
+        ExpenseSheetSurface(expense = expense, onDismiss = onDismiss, onDelete = onDelete)
+    }
+}
+
+/** The expense sheet's surface, split out so a still can render it without a dialog. */
+@Composable
+internal fun ExpenseSheetSurface(
+    expense: ExpenseRow,
+    onDismiss: () -> Unit,
+    onDelete: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 10.dp, bottom = 12.dp)
+                .align(Alignment.CenterHorizontally)
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(HazmnyColors.Disabled)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.expense_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.cancel),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = expense.description,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = HazmnyColors.TextPrimary
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MoneyText(
+                text = formatPiastres(expense.amountPiastres),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = HazmnyColors.RedAlert
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = formatDayMonth(expense.date, locale),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .clickable { onDelete(expense.id) }
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.expense_delete),
+                style = MaterialTheme.typography.labelLarge,
+                color = HazmnyColors.RedAlert
+            )
         }
     }
 }

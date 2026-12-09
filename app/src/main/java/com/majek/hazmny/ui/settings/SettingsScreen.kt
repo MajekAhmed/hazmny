@@ -97,6 +97,9 @@ fun SettingsScreen(
     onShareBackup: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {},
     onAskCloseMonth: () -> Unit = {},
+    // Opening a month is something he starts: the dashboard only offers it when there is
+    // no month at all, which left a month already open with no way to open the next one.
+    onOpenMonthSetup: () -> Unit = {},
     onDismissCloseConfirm: () -> Unit = {},
     onCloseMonth: () -> Unit = {},
     onExportBackup: () -> Unit = {},
@@ -560,6 +563,32 @@ fun SettingsScreen(
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenMonthSetup)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.month_setup),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = HazmnyColors.TextPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_month_setup_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HazmnyColors.TextSecondary
+                            )
                         }
                     }
                 }
@@ -1054,6 +1083,7 @@ fun SettingsRouteContent(
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
+    onOpenMonthSetup: () -> Unit = {},
     onShareBackup: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {}
 ) {
@@ -1118,6 +1148,7 @@ fun SettingsRouteContent(
         onMoveEnvelope = viewModel::moveEnvelope,
         onOpenOnline = onOpenOnline,
         onOpenIncome = onOpenIncome,
+        onOpenMonthSetup = onOpenMonthSetup,
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,

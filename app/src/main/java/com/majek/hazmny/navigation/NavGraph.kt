@@ -487,6 +487,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     onOpenAbout = { navController.navigate(Routes.About) },
                     onOpenIncome = { navController.navigate(Routes.Income) },
                     onOpenLegacyImport = { navController.navigate(Routes.LegacyImport) },
+                    onOpenMonthSetup = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenAppLock = { navController.navigate(Routes.AppLock) }
                 )
             }
@@ -551,7 +552,8 @@ private fun SettingsRoute(
     onOpenIncome: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
-    onOpenAppLock: () -> Unit = {}
+    onOpenAppLock: () -> Unit = {},
+    onOpenMonthSetup: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember {
@@ -565,6 +567,7 @@ private fun SettingsRoute(
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
+        onOpenMonthSetup = onOpenMonthSetup,
         viewModel = viewModel,
         state = state,
         onOpenOnline = onOpenOnline
@@ -863,6 +866,9 @@ private fun EnvelopeDetailRoute(
         onSaveItem = viewModel::saveItem,
         onDeleteItem = viewModel::deleteItem,
         onUndoDelete = viewModel::undoDelete,
+        onExpenseClick = viewModel::openExpense,
+        onDismissExpenseSheet = viewModel::dismissExpenseSheet,
+        onDeleteExpense = viewModel::deleteExpense,
         onEditEnvelope = viewModel::openEditSheet,
         onDismissEditSheet = viewModel::dismissEditSheet,
         onEditNameChange = viewModel::onEditNameChange,

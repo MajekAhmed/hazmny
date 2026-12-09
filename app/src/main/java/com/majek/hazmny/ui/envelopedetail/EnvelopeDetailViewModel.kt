@@ -166,17 +166,56 @@ class EnvelopeDetailViewModel(
         }
     }
 
-    /** Puts the deleted بند back. A closed month refuses it, as it refuses the delete. */
+    /**
+     * Puts back whatever was deleted last: a بند or a مصروف. The undo carries the message
+     * it was created with, and that is what says which of the two it is.
+     */
     fun undoDelete() {
         val undo = _state.value.undo ?: return
         undoJob?.cancel()
         viewModelScope.launch {
             try {
-                repository.restoreEnvelopeItem(undo.id)
+                if (undo.messageRes == R.string.undo_deleted_extra) {
+                    repository.restoreEnvelopeEntry(undo.id)
+                } else {
+                    repository.restoreEnvelopeItem(undo.id)
+                }
                 _state.value = _state.value.copy(undo = null)
                 refresh()
             } catch (error: Exception) {
                 _state.value = _state.value.copy(undo = null)
+            }
+        }
+    }
+
+    // ==================== المصروفات ====================
+
+    /** Opens one expense: its amount, its date, and the only place it can be removed from. */
+    fun openExpense(id: Long) {
+        val current = _state.value
+        if (current.isMonthClosed) return
+        if (current.entries.none { it.id == id }) return
+        _state.value = current.copy(isExpenseSheetOpen = true, editingExpenseId = id)
+    }
+
+    fun dismissExpenseSheet() {
+        _state.value = _state.value.copy(isExpenseSheetOpen = false, editingExpenseId = null)
+    }
+
+    /** Soft-deletes the expense the sheet is showing, and offers to put it back. */
+    fun deleteExpense(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.softDeleteEnvelopeEntry(id)
+                _state.value = _state.value.copy(
+                    isExpenseSheetOpen = false,
+                    editingExpenseId = null,
+                    undo = PendingUndo(id, R.string.undo_deleted_extra)
+                )
+                refresh()
+                holdUndo()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(isExpenseSheetOpen = false, editingExpenseId = null)
             }
         }
     }

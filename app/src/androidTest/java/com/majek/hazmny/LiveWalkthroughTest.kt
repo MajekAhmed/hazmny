@@ -348,6 +348,20 @@ class LiveWalkthroughTest {
             awaitText("بند اختبار")
         }
 
+        // 7. A مصروف can be removed too: its row opens its own sheet with the delete in it.
+        step("expense-delete") {
+            tapText("بند تاني")
+            awaitText("حذف المصروف")
+            tapAction("حذف المصروف")
+            awaitText("تراجع")
+            awaitText("بند اختبار")
+        }
+
+        step("expense-undo") {
+            tapText("تراجع")
+            awaitText("بند تاني")
+        }
+
         assertNoFailures()
     }
 
@@ -476,6 +490,17 @@ class LiveWalkthroughTest {
 
     @Test
     fun f_lockMonthSetupAndReports() {
+        // 11. إعداد الشهر is reachable while a month is open, from the settings month card.
+        step("month-setup-from-settings") {
+            tapDescription("الإعدادات")
+            awaitText("الإعدادات")
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("إعداد الشهر", substring = true))
+            rule.waitForIdle()
+            openRow("إعداد الشهر", "شهر جديد")
+            awaitText("شهر جديد")
+        }
+
         // 12. Reports, reached from the dashboard.
         step("reports-open") {
             home()

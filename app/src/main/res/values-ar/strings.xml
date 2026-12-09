@@ -83,6 +83,8 @@
     <string name="item_paid_switch">مسدد</string>
     <string name="item_unpaid_switch">غير مسدد</string>
     <string name="item_delete">حذف البند</string>
+    <string name="expense_sheet_title">المصروف</string>
+    <string name="expense_delete">حذف المصروف</string>
     <string name="item_new_title">بند جديد</string>
     <string name="item_edit_title">تعديل البند</string>
     <string name="items_empty">مفيش بنود في الظرف ده لسه</string>
@@ -202,6 +204,7 @@
 <string name="settings_obligations">الالتزامات أون لاين</string>
 <string name="settings_manage_obligations">إدارة الالتزامات</string>
 <string name="settings_manage_obligations_hint">من شاشة الأون لاين</string>
+<string name="settings_month_setup_hint">افتح شهر جديد، وتقدر تنسخ توزيع الشهر اللي فات</string>
 <string name="settings_month">الشهر</string>
 <string name="settings_close_month">إغلاق الشهر</string>
 <string name="settings_month_open_hint">مفتوح، تقدر تعدل فيه</string>

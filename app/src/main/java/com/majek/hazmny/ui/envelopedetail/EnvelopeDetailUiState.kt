@@ -45,7 +45,10 @@ data class EnvelopeDetailUiState(
     val itemNameText: String = "",
     val itemAmountText: String = "",
     val itemError: Boolean = false,
-    /** A just-deleted بند that can still be put back. */
+    // The expense sheet: closed, or showing one expense with its delete action.
+    val isExpenseSheetOpen: Boolean = false,
+    val editingExpenseId: Long? = null,
+    /** A just-deleted بند or مصروف that can still be put back. */
     val undo: PendingUndo? = null,
     // ==================== تعديل الظرف ====================
     /** The envelope template behind this month's row: what the edit sheet writes to. */
@@ -70,6 +73,10 @@ data class EnvelopeDetailUiState(
         )
 
     val isCreatingItem: Boolean get() = isItemSheetOpen && editingItemId == null
+
+    /** The expense the sheet is showing, if it is open on one. */
+    val editingExpense: ExpenseRow?
+        get() = editingExpenseId?.let { id -> entries.firstOrNull { it.id == id } }
 
     /** Whether this envelope works with بنود at all. */
     val showsItems: Boolean get() = kind != "variable"
