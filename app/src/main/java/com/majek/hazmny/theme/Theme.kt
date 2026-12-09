@@ -53,9 +53,13 @@ fun HazmnyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    // حجم الخط is his choice in الإعدادات; the type scale follows it everywhere.
+    val scale = com.majek.hazmny.data.prefs.FontScalePrefs.read(
+        androidx.compose.ui.platform.LocalContext.current
+    )
     MaterialTheme(
         colorScheme = if (darkTheme) HazmnyDarkColors else HazmnyLightColors,
-        typography = HazmnyTypography,
+        typography = scaledTypography(scale),
         content = content
     )
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.majek.hazmny.R
 import com.majek.hazmny.data.prefs.LanguagePrefs
+import com.majek.hazmny.data.prefs.FontScalePrefs
 import com.majek.hazmny.data.prefs.NotificationPrefs
 import com.majek.hazmny.data.reminder.ReminderBook
 import com.majek.hazmny.theme.HazmnyColors
@@ -89,6 +90,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
+    fontScale: Float = 1f,
+    onFontScaleChange: (Float) -> Unit = {},
     notificationsEnabled: Boolean = true,
     onNotificationsChange: (Boolean) -> Unit = {},
     onShareBackup: () -> Unit = {},
@@ -145,6 +148,39 @@ fun SettingsScreen(
                         label = stringResource(R.string.language_english),
                         selected = language == LanguagePrefs.ENGLISH,
                         onClick = { onLanguageChange(LanguagePrefs.ENGLISH) }
+                    )
+                }
+            }
+
+            // ==================== حجم الخط ====================
+            item {
+                SectionTitle(stringResource(R.string.font_size_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_small),
+                        scale = FontScalePrefs.SMALL,
+                        selected = fontScale == FontScalePrefs.SMALL,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_normal),
+                        scale = FontScalePrefs.NORMAL,
+                        selected = fontScale == FontScalePrefs.NORMAL,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_large),
+                        scale = FontScalePrefs.LARGE,
+                        selected = fontScale == FontScalePrefs.LARGE,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_largest),
+                        scale = FontScalePrefs.LARGEST,
+                        selected = fontScale == FontScalePrefs.LARGEST,
+                        onClick = onFontScaleChange
                     )
                 }
             }
@@ -974,6 +1010,41 @@ fun EnvelopeSheetSurface(
  * activity so both the strings and the layout direction are rebuilt from the same
  * choice. The envelopes and the month come from the ViewModel.
  */
+/** One text size, with a sample of itself so the choice is visible before he picks it. */
+@Composable
+private fun FontScaleRow(
+    label: String,
+    scale: Float,
+    selected: Boolean,
+    onClick: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick(scale) }
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("font-scale-$scale"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = MaterialTheme.typography.bodyLarge.fontSize * scale
+            ),
+            color = HazmnyColors.TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = HazmnyColors.NavyPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
 @Composable
 fun SettingsRouteContent(
     viewModel: SettingsViewModel,
@@ -1023,6 +1094,7 @@ fun SettingsRouteContent(
     var notificationsEnabled by remember {
         mutableStateOf(com.majek.hazmny.data.prefs.NotificationPrefs.isEnabled(context))
     }
+    var fontScale by remember { mutableStateOf(FontScalePrefs.read(context)) }
 
     SettingsScreen(
         language = language.value,
@@ -1049,6 +1121,13 @@ fun SettingsRouteContent(
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
+        fontScale = fontScale,
+        onFontScaleChange = { scale ->
+            FontScalePrefs.write(context, scale)
+            fontScale = scale
+            // Rebuilt so every screen picks the new type scale up at once.
+            (context as? Activity)?.recreate()
+        },
         notificationsEnabled = notificationsEnabled,
         onNotificationsChange = { enabled ->
             NotificationPrefs.setEnabled(context, enabled)
