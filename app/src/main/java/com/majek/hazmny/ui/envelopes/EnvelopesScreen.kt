@@ -300,7 +300,7 @@ private fun ReorderStepper(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EnvelopeEditSheet(
+internal fun EnvelopeEditSheet(
     state: EnvelopesUiState,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,

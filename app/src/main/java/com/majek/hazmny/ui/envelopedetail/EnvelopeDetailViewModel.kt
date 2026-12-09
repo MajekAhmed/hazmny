@@ -42,6 +42,9 @@ class EnvelopeDetailViewModel(
                         hasError = false,
                         hasEnvelope = true,
                         name = detail.name,
+                        templateId = detail.templateId,
+                        iconKey = detail.icon,
+                        colorKey = detail.color,
                         month = detail.month,
                         year = detail.year,
                         manualAllocatedPiastres = detail.manualAllocatedPiastres,
@@ -175,6 +178,81 @@ class EnvelopeDetailViewModel(
             } catch (error: Exception) {
                 _state.value = _state.value.copy(undo = null)
             }
+        }
+    }
+
+    // ==================== تعديل الظرف ====================
+
+    /**
+     * Opens the sheet الأظرف edits an envelope with. Renaming used to exist only on the
+     * envelopes list, so tapping into one envelope left no way to change its name.
+     */
+    fun openEditSheet() {
+        val current = _state.value
+        if (current.isMonthClosed || current.templateId == 0L) return
+        _state.value = current.copy(
+            isEditSheetOpen = true,
+            editNameText = current.name,
+            editIconKey = current.iconKey,
+            editColorKey = current.colorKey,
+            editKind = current.kind,
+            editError = null
+        )
+    }
+
+    fun dismissEditSheet() {
+        _state.value = _state.value.copy(isEditSheetOpen = false, editError = null)
+    }
+
+    fun onEditNameChange(text: String) {
+        _state.value = _state.value.copy(editNameText = text.take(30), editError = null)
+    }
+
+    fun onEditIconSelect(key: String?) {
+        _state.value = _state.value.copy(editIconKey = key)
+    }
+
+    fun onEditColorSelect(key: String?) {
+        _state.value = _state.value.copy(editColorKey = key)
+    }
+
+    /** ببنود or متغير. The repository refuses the direction that would hide بنود he entered. */
+    fun onEditKindSelect(kind: String) {
+        _state.value = _state.value.copy(editKind = kind, editError = null)
+    }
+
+    fun saveEdit() {
+        val current = _state.value
+        if (!current.canSaveEdit || current.templateId == 0L) return
+        viewModelScope.launch {
+            try {
+                repository.updateEnvelope(
+                    id = current.templateId,
+                    name = current.editNameText,
+                    icon = current.editIconKey,
+                    color = current.editColorKey
+                )
+                // The kind is its own setting; the repository's refusal reason lands in the
+                // sheet instead of closing it on a change that did not happen.
+                if (current.editKind != current.kind) {
+                    repository.setEnvelopeKind(current.templateId, current.editKind)
+                }
+                _state.value = _state.value.copy(isEditSheetOpen = false, editError = null)
+                refresh()
+            } catch (invalid: IllegalArgumentException) {
+                _state.value = _state.value.copy(editError = invalid.message)
+            }
+        }
+    }
+
+    /** Soft-deletes the envelope and leaves the screen: there is nothing left to show here. */
+    fun deleteEnvelope(onDeleted: () -> Unit) {
+        val current = _state.value
+        if (current.templateId == 0L) return
+        viewModelScope.launch {
+            repository.deleteEnvelope(current.templateId)
+            _state.value = _state.value.copy(isEditSheetOpen = false)
+            onDeleted()
         }
     }
 

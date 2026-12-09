@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.envelopedetail
 
 import com.majek.hazmny.ui.components.PendingUndo
+import com.majek.hazmny.ui.envelopes.EnvelopesUiState
 
 import java.time.LocalDate
 
@@ -45,7 +46,18 @@ data class EnvelopeDetailUiState(
     val itemAmountText: String = "",
     val itemError: Boolean = false,
     /** A just-deleted بند that can still be put back. */
-    val undo: PendingUndo? = null
+    val undo: PendingUndo? = null,
+    // ==================== تعديل الظرف ====================
+    /** The envelope template behind this month's row: what the edit sheet writes to. */
+    val templateId: Long = 0L,
+    val iconKey: String? = null,
+    val colorKey: String? = null,
+    val isEditSheetOpen: Boolean = false,
+    val editNameText: String = "",
+    val editIconKey: String? = null,
+    val editColorKey: String? = null,
+    val editKind: String = "items",
+    val editError: String? = null
 ) {
     /**
      * Newest entered date first, creation order as the tie-break. The screen
@@ -81,4 +93,23 @@ data class EnvelopeDetailUiState(
     val progress: Float
         get() = if (allocatedPiastres <= 0L) 0f
         else (spentPiastres.toFloat() / allocatedPiastres.toFloat()).coerceIn(0f, 1f)
+
+    /**
+     * The list's own sheet state, so الأظرف and تفاصيل الظرف change an envelope through one
+     * sheet: whatever can be changed on the list can be changed inside the envelope, and the
+     * two can never drift apart.
+     */
+    val editSheetState: EnvelopesUiState
+        get() = EnvelopesUiState(
+            isLoading = false,
+            isSheetOpen = isEditSheetOpen,
+            editingTemplateId = templateId,
+            nameText = editNameText,
+            iconKey = editIconKey,
+            colorKey = editColorKey,
+            kind = editKind,
+            sheetError = editError
+        )
+
+    val canSaveEdit: Boolean get() = editNameText.isNotBlank()
 }

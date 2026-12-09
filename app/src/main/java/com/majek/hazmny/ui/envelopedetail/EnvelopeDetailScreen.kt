@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.R
 import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.ui.envelopes.EnvelopeEditSheet
 import com.majek.hazmny.ui.components.FabInsets
 import com.majek.hazmny.ui.components.UndoBar
 import com.majek.hazmny.ui.format.formatDayMonth
@@ -80,7 +82,16 @@ fun EnvelopeDetailScreen(
     onItemAmountChange: (String) -> Unit = {},
     onSaveItem: () -> Unit = {},
     onDeleteItem: (Long) -> Unit = {},
-    onUndoDelete: () -> Unit = {}
+    onUndoDelete: () -> Unit = {},
+    // The envelope's own settings, edited here through the same sheet الأظرف uses.
+    onEditEnvelope: () -> Unit = {},
+    onDismissEditSheet: () -> Unit = {},
+    onEditNameChange: (String) -> Unit = {},
+    onEditIconSelect: (String?) -> Unit = {},
+    onEditColorSelect: (String?) -> Unit = {},
+    onEditKindSelect: (String) -> Unit = {},
+    onSaveEdit: () -> Unit = {},
+    onDeleteEnvelope: () -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -123,7 +134,7 @@ fun EnvelopeDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
-                        DetailHeader(state = state, locale = locale)
+                        DetailHeader(state = state, locale = locale, onEdit = onEditEnvelope)
                     }
                     item {
                         BalanceCard(state = state)
@@ -243,6 +254,18 @@ fun EnvelopeDetailScreen(
             )
         }
 
+        if (state.isEditSheetOpen) {
+            EnvelopeEditSheet(
+                state = state.editSheetState,
+                onDismiss = onDismissEditSheet,
+                onNameChange = onEditNameChange,
+                onIconSelect = onEditIconSelect,
+                onColorSelect = onEditColorSelect,
+                onKindSelect = onEditKindSelect,
+                onSave = onSaveEdit,
+                onDelete = { onDeleteEnvelope() }
+            )
+        }
         if (state.isItemSheetOpen) {
             ItemSheet(
                 state = state,
@@ -268,20 +291,52 @@ fun EnvelopeDetailScreen(
 }
 
 @Composable
-private fun DetailHeader(state: EnvelopeDetailUiState, locale: Locale) {
-    Column(
+private fun DetailHeader(
+    state: EnvelopeDetailUiState,
+    locale: Locale,
+    onEdit: () -> Unit = {}
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 14.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.Start
+        verticalAlignment = Alignment.CenterVertically
     ) {
         // The envelope's name is the bar's title now, so this line carries only the month.
         Text(
             text = formatMonthYear(state.month, state.year, locale),
             style = MaterialTheme.typography.bodySmall,
             color = HazmnyColors.TextSecondary,
-            modifier = Modifier.padding(top = 2.dp)
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 2.dp)
         )
+        // Its name, icon, colour and kind live on الأظرف; they belong here too, so the
+        // envelope can be changed from inside itself.
+        if (!state.isMonthClosed) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onEdit)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("envelope-edit"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = HazmnyColors.NavyPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.edit_envelope),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HazmnyColors.NavyPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 

@@ -352,7 +352,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val itemTotal = items.sumOf { it.amount }
         return EnvelopeDetail(
             monthEnvelopeId = monthEnvelope.id,
+            templateId = monthEnvelope.envelopeId,
             name = envelope?.name.orEmpty(),
+            icon = envelope?.icon,
+            color = envelope?.color,
             allocatedPiastres = if (itemTotal > 0L) itemTotal else monthEnvelope.allocatedAmount,
             manualAllocatedPiastres = monthEnvelope.allocatedAmount,
             month = month?.month ?: 1,
@@ -1148,7 +1151,11 @@ data class EnvelopeBalance(
 /** One envelope of a month with its expenses, for the detail screen. */
 data class EnvelopeDetail(
     val monthEnvelopeId: Long,
+    /** The envelope template behind this month's row: what a rename writes to. */
+    val templateId: Long = 0L,
     val name: String,
+    val icon: String? = null,
+    val color: String? = null,
     val allocatedPiastres: Long,
     val manualAllocatedPiastres: Long = 0L,
     val month: Int,
