@@ -128,6 +128,8 @@
     <string name="lock_wrong">Wrong PIN</string>
     <string name="lock_delete">Delete</string>
     <string name="lock_use_device">Use the phone lock</string>
+    <string name="shortcut_quick_add">Add a movement</string>
+    <string name="shortcut_quick_add_long">Add a movement to حزمني</string>
     <string name="year_report_title">Year report</string>
     <string name="year_report_open">Year report for every envelope</string>
     <string name="year_report_hero">Envelope spending in %1$s</string>

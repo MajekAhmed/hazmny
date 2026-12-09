@@ -139,6 +139,8 @@
     <string name="lock_wrong">الرقم السري غلط</string>
     <string name="lock_delete">حذف</string>
     <string name="lock_use_device">افتح بقفل الموبايل</string>
+    <string name="shortcut_quick_add">إضافة حركة</string>
+    <string name="shortcut_quick_add_long">إضافة حركة في حزمني</string>
     <string name="year_report_title">تقرير السنة</string>
     <string name="year_report_open">تقرير السنة لكل ظرف</string>
     <string name="year_report_hero">مصروف الأظرف في %1$s</string>

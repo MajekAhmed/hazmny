@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,9 @@ import com.majek.hazmny.ui.splash.HazmnySplashScreen
 import com.majek.hazmny.ui.splash.rememberAnimationsEnabled
 import java.util.Locale
 
+/** The launcher shortcut's action: open the app on إضافة حركة. */
+private const val ACTION_QUICK_ADD = "com.majek.hazmny.action.QUICK_ADD"
+
 /**
  * Single activity that hosts the whole Compose tree.
  * Navigation lives in [HazmnyNavHost]; this class only wires the theme.
@@ -41,6 +45,9 @@ class HazmnyActivity : ComponentActivity() {
      * moment it takes to check it.
      */
     private val locked = mutableStateOf(false)
+
+    /** Bumped when the app is opened from the launcher's quick-add shortcut. */
+    private val quickAddSignal = mutableIntStateOf(0)
 
     override fun onStop() {
         super.onStop()
@@ -66,8 +73,14 @@ class HazmnyActivity : ComponentActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_QUICK_ADD) quickAddSignal.intValue += 1
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == ACTION_QUICK_ADD) quickAddSignal.intValue += 1
 
         // The last run ended in a crash: show its note before any Compose is built.
         if (CrashLog.read(this) != null) {
@@ -159,7 +172,7 @@ class HazmnyActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        HazmnyNavHost()
+                        HazmnyNavHost(quickAddSignal = quickAddSignal.intValue)
                     }
                 }
             }

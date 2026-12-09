@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  الضغط المطوّل على أيقونة التطبيق: إضافة حركة على طول.
+  It goes through the app's own lock like every other way in, so a shortcut is not a way
+  around the PIN.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutId="quick_add"
+        android:shortcutLongLabel="@string/shortcut_quick_add_long"
+        android:shortcutShortLabel="@string/shortcut_quick_add">
+        <intent
+            android:action="com.majek.hazmny.action.QUICK_ADD"
+            android:targetClass="com.majek.hazmny.theme.HazmnyActivity"
+            android:targetPackage="com.majek.hazmny" />
+    </shortcut>
+</shortcuts>

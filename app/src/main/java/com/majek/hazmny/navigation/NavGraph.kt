@@ -297,7 +297,7 @@ fun HazmnyScaffold(
 }
 
 @Composable
-fun HazmnyNavHost() {
+fun HazmnyNavHost(quickAddSignal: Int = 0) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -305,6 +305,11 @@ fun HazmnyNavHost() {
 
     // The add sheet and the counter that tells the dashboard to re-read after a save.
     var showAddSheet by remember { mutableStateOf(false) }
+    // The launcher's long-press shortcut asks for the sheet directly; the app still came
+    // through its own lock before this composable was built.
+    LaunchedEffect(quickAddSignal) {
+        if (quickAddSignal > 0) showAddSheet = true
+    }
     var savedCount by remember { mutableIntStateOf(0) }
 
     // A screen can name the bar from its own data; leaving it clears the name again, so a
