@@ -324,9 +324,11 @@ class LiveWalkthroughTest {
             awaitText("250")
         }
 
-        // 5. Delete it again from the row's menu.
+        // 5. Delete it again: the row opens its sheet, the sheet carries حذف البند.
         step("delete-expense") {
-            tapDescription("حذف")
+            tapText("بند اختبار")
+            awaitText("حذف البند")
+            tapText("حذف البند")
             awaitText("تراجع")
         }
 
@@ -393,6 +395,11 @@ class LiveWalkthroughTest {
 
         // 10. Add an envelope from settings, then delete it again.
         step("envelope-add") {
+            // The pill is the last item of the envelopes section, below the fold: a click
+            // without scrolling lands on the bar instead.
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("إضافة ظرف", substring = true))
+            rule.waitForIdle()
             tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار")
             runCatching { typeInto(1, "500") }
@@ -403,6 +410,9 @@ class LiveWalkthroughTest {
         }
 
         step("envelope-add-second") {
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("إضافة ظرف", substring = true))
+            rule.waitForIdle()
             tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار ٢")
             runCatching { typeInto(1, "300") }
@@ -437,6 +447,9 @@ class LiveWalkthroughTest {
         }
 
         step("income-add") {
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("إضافة مصدر", substring = true))
+            rule.waitForIdle()
             tapText("إضافة مصدر")
             typeInto(0, "مصدر اختبار")
             runCatching { typeInto(1, "100") }
@@ -456,6 +469,22 @@ class LiveWalkthroughTest {
 
     @Test
     fun f_lockMonthSetupAndReports() {
+        // 11b. Month setup opens as a usable form, not a screen that bounces straight
+        // back: a stale "saved month" id used to do exactly that on the second visit.
+        step("month-setup-reopens") {
+            home()
+            runCatching { tapText("إضافة شهر") }
+            awaitText("شهر جديد")
+        }
+
+        // 12. Reports, reached from the dashboard.
+        step("reports-open") {
+            home()
+            runCatching { tapText("التقارير") }
+        }
+
+        // The PIN goes on last: with it on, every step after this one would sit on the
+        // lock screen.
         step("settings-lock") {
             tapDescription("الإعدادات")
             awaitText("الإعدادات")
@@ -471,20 +500,6 @@ class LiveWalkthroughTest {
             typeInto(0, "1234")
             typeInto(1, "1234")
             runCatching { tapAction("حفظ") }
-        }
-
-        // 11b. Month setup opens as a usable form, not a screen that bounces straight
-        // back: a stale "saved month" id used to do exactly that on the second visit.
-        step("month-setup-reopens") {
-            home()
-            runCatching { tapText("إضافة شهر") }
-            awaitText("شهر جديد")
-        }
-
-        // 12. Reports, reached from the dashboard.
-        step("reports-open") {
-            home()
-            runCatching { tapText("التقارير") }
         }
 
         assertNoFailures()

@@ -36,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 
 /**
@@ -216,44 +217,63 @@ class ImportFilesTest {
 
     @Test
     fun b_pickerFromDownloadsShowsPreview() {
-        fixture(firstFile)
+        pickerShowsPreview(firstFile, "20", "11,665", "1")
+    }
+
+    /** The second file goes through the same picker and the same screen. */
+    @Test
+    fun c_pickerSecondFileShowsPreview() {
+        pickerShowsPreview(secondFile, "380", "58,466", "2")
+    }
+
+    /**
+     * Picks [file] from the phone's Downloads folder through the real system picker, then
+     * checks the app's own dry-run screen shows the counts that file really has.
+     */
+    private fun pickerShowsPreview(file: String, expectRows: String, expectTotal: String, tag: String) {
+        fixture(file)
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         openImportScreen()
         tapText("اختار الملف")
 
         // The system picker takes over the screen. Recent will not list a file pushed by
         // adb (it never went through MediaStore), so the Downloads root is opened first.
-        var picked = device.wait(Until.findObject(By.text(firstFile)), 6_000)
+        var picked = device.wait(Until.findObject(By.text(file)), 6_000)
         if (picked == null) {
             device.findObject(By.desc("Show roots"))?.click()
             val downloads = device.wait(Until.findObject(By.text("Downloads")), 6_000)
                 ?: device.wait(Until.findObject(By.text("التنزيلات")), 3_000)
             downloads?.click()
-            picked = device.wait(Until.findObject(By.text(firstFile)), 8_000)
+            picked = device.wait(Until.findObject(By.text(file)), 8_000)
         }
         if (picked == null) {
             runCatching {
-                device.dumpWindowHierarchy(File(shots, "picker-hierarchy.xml"))
+                device.dumpWindowHierarchy(File(shots, "picker-hierarchy-$tag.xml"))
             }
-            save("picker-tree.txt", tree())
-            assertTrue("مقدرتش أوصل للملف جوه منتقي الملفات", false)
+            save("picker-tree-$tag.txt", tree())
+            assertTrue("مقدرتش أوصل للملف $file جوه منتقي الملفات", false)
         }
         picked!!.click()
 
         // Back in the app: the dry-run screen with the counts the file really has.
         awaitText("قبل ما نستورد", 20_000)
         val dump = tree()
-        save("import-preview-tree.txt", dump)
-        runCatching { rule.onRoot().captureToImage() }.onSuccess { image ->
+        save("import-preview-$tag.txt", dump)
+        runCatching {
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+            rule.onAllNodes(androidx.compose.ui.test.isRoot())[(roots - 1).coerceAtLeast(0)]
+                .captureToImage()
+        }.onSuccess { image ->
             val out = java.io.ByteArrayOutputStream()
             image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
             listOf(shots, mirror).forEach { dir ->
-                runCatching { FileOutputStream(File(dir, "import-preview.png")).use { it.write(out.toByteArray()) } }
+                runCatching { FileOutputStream(File(dir, "import-preview-$tag.png")).use { it.write(out.toByteArray()) } }
             }
-            publish("import-preview.png", out.toByteArray(), "image/png")
+            publish("import-preview-$tag.png", out.toByteArray(), "image/png")
         }
 
-        assertTrue("عدد الصفوف 20 مش ظاهر في المعاينة", dump.contains("20"))
-        assertTrue("إجمالي 11,665 مش ظاهر في المعاينة", dump.contains("11,665"))
+        assertTrue("عدد الصفوف $expectRows مش ظاهر في معاينة $file", dump.contains(expectRows))
+        assertTrue("إجمالي $expectTotal مش ظاهر في معاينة $file", dump.contains(expectTotal))
     }
+
 }
