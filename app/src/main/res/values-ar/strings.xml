@@ -139,6 +139,12 @@
     <string name="lock_wrong">الرقم السري غلط</string>
     <string name="lock_delete">حذف</string>
     <string name="lock_use_device">افتح بقفل الموبايل</string>
+    <string name="font_size_title">حجم الخط</string>
+    <string name="font_size_hint">بيتطبق على التطبيق كله</string>
+    <string name="font_size_small">صغير</string>
+    <string name="font_size_normal">عادي</string>
+    <string name="font_size_large">كبير</string>
+    <string name="font_size_largest">أكبر</string>
     <string name="shortcut_quick_add">إضافة حركة</string>
     <string name="shortcut_quick_add_long">إضافة حركة في حزمني</string>
     <string name="year_report_title">تقرير السنة</string>

@@ -41,5 +41,30 @@ val HazmnyTypography = Typography(
     labelSmall = TextStyle(fontFamily = HazmnyFontFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 )
 
+/**
+ * The same roles with every size multiplied by [scale], for حجم الخط in الإعدادات.
+ * Weights, families and colours are untouched: only the text grows.
+ */
+fun scaledTypography(scale: Float): Typography {
+    if (scale == 1f) return HazmnyTypography
+    fun TextStyle.grown(): TextStyle = copy(fontSize = fontSize * scale)
+    return Typography(
+        displayLarge = HazmnyTypography.displayLarge.grown(),
+        displayMedium = HazmnyTypography.displayMedium.grown(),
+        headlineLarge = HazmnyTypography.headlineLarge.grown(),
+        headlineMedium = HazmnyTypography.headlineMedium.grown(),
+        headlineSmall = HazmnyTypography.headlineSmall.grown(),
+        titleLarge = HazmnyTypography.titleLarge.grown(),
+        titleMedium = HazmnyTypography.titleMedium.grown(),
+        titleSmall = HazmnyTypography.titleSmall.grown(),
+        bodyLarge = HazmnyTypography.bodyLarge.grown(),
+        bodyMedium = HazmnyTypography.bodyMedium.grown(),
+        bodySmall = HazmnyTypography.bodySmall.grown(),
+        labelLarge = HazmnyTypography.labelLarge.grown(),
+        labelMedium = HazmnyTypography.labelMedium.grown(),
+        labelSmall = HazmnyTypography.labelSmall.grown()
+    )
+}
+
 /** The figures the eye lands on first: every headline figure uses this. */
 val FigureWeight = FontWeight.ExtraBold
