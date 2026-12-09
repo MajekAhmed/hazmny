@@ -65,30 +65,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            set +e
-            PKG=com.majek.hazmny.debug
-            mkdir -p perf
-            # Cold start, measured three times: the number a person feels when they tap the icon.
-            for i in 1 2 3; do
-              adb shell am force-stop $PKG
-              sleep 1
-              adb shell am start -W -n $PKG/com.majek.hazmny.theme.HazmnyActivity | tr -d '\r' >> perf/cold-start.txt
-              sleep 1
-            done
-            adb shell dumpsys gfxinfo $PKG reset > /dev/null
-            adb logcat -c || true
-            adb shell screenrecord --size 720x1280 --bit-rate 4000000 --time-limit 900 /sdcard/walkthrough.mp4 &
-            ./gradlew connectedDebugAndroidTest --no-daemon
-            TEST_STATUS=$?
-            adb shell pkill -INT screenrecord || true
-            sleep 3
-            # Frame timing for everything the walkthrough drew, and every "Skipped N frames" line.
-            adb shell dumpsys gfxinfo $PKG > perf/gfxinfo.txt
-            adb logcat -d -v time > perf/logcat.txt
-            adb pull /sdcard/Android/data/$PKG/files/shots ./shots || true
-            adb pull /sdcard/walkthrough.mp4 ./walkthrough.mp4 || true
-            exit $TEST_STATUS
+          script: bash scripts/emulator-walkthrough.sh
 
       - name: رفع صور الخطوات
         uses: actions/upload-artifact@v4
