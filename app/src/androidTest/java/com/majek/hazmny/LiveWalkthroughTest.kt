@@ -135,6 +135,17 @@ class LiveWalkthroughTest {
             awaitText("150")
         }
 
+        // 4b. A second expense straight after the first. This is the case he reported:
+        // the sheet used to close itself on open because the ViewModel kept the previous
+        // "saved" count, so only the first add of a session ever went through.
+        step("add-expense-second") {
+            tapText("إضافة مصروف")
+            typeInto(0, "250")
+            runCatching { typeInto(1, "بند تاني") }
+            tapText("حفظ")
+            awaitText("250")
+        }
+
         // 5. Delete it again from the row's menu.
         step("delete-expense") {
             tapDescription("حذف")
@@ -193,6 +204,14 @@ class LiveWalkthroughTest {
             awaitText("ظرف اختبار")
         }
 
+        step("envelope-add-second") {
+            tapText("إضافة ظرف")
+            typeInto(0, "ظرف اختبار ٢")
+            runCatching { typeInto(1, "300") }
+            tapText("حفظ")
+            awaitText("ظرف اختبار ٢")
+        }
+
         step("envelope-delete") {
             tapText("ظرف اختبار")
             tapText("حذف الظرف")
@@ -235,6 +254,17 @@ class LiveWalkthroughTest {
             typeInto(1, "1234")
             runCatching { tapText("حفظ") }
             rule.waitForIdle()
+        }
+
+        // 11b. Month setup opens as a usable form, not a screen that bounces straight
+        // back: a stale "saved month" id used to do exactly that on the second visit.
+        step("month-setup-reopens") {
+            back()
+            back()
+            tapText("الرئيسية")
+            runCatching { tapText("إضافة شهر") }
+            rule.waitForIdle()
+            awaitText("شهر جديد")
         }
 
         // 12. Reports, reached from the dashboard.

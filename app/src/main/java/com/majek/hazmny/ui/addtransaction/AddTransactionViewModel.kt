@@ -61,6 +61,17 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         }
     }
 
+    /**
+     * Clears the "just saved" signal. The sheet closes itself when savedCount goes up,
+     * and this ViewModel outlives the sheet, so without clearing it the next time the
+     * sheet opens it reads the old count and closes again before a field is typed.
+     */
+    fun consumeSaved() {
+        if (_state.value.savedCount > 0) {
+            _state.value = _state.value.copy(savedCount = 0)
+        }
+    }
+
     fun setTarget(target: AddTarget) {
         _state.value = _state.value.copy(target = target, showError = false)
     }

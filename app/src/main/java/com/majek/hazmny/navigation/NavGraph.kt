@@ -679,7 +679,10 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
     val state by viewModel.state.collectAsState()
 
     LaunchedEffect(state.savedMonthId) {
-        if (state.savedMonthId != null) onMonthStarted()
+        if (state.savedMonthId != null) {
+            viewModel.consumeSavedMonth()
+            onMonthStarted()
+        }
     }
 
     MonthSetupScreen(

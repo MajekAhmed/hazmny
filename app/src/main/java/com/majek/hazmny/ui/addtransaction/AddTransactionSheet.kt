@@ -67,7 +67,10 @@ fun AddTransactionRoute(onDismiss: () -> Unit, onSaved: () -> Unit) {
     val state by viewModel.state.collectAsState()
 
     LaunchedEffect(state.savedCount) {
-        if (state.savedCount > 0) onSaved()
+        if (state.savedCount > 0) {
+            viewModel.consumeSaved()
+            onSaved()
+        }
     }
 
     ModalBottomSheet(

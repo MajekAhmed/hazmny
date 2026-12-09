@@ -28,6 +28,17 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
     }
 
     /** Suggests the month after the latest one, pre-filled from its settings. */
+    /**
+     * Clears the "month saved" signal after it has been acted on. The ViewModel is kept
+     * while the destination sits in the back stack, so a stale id here sends the next
+     * visit straight back to the dashboard without letting a month be created.
+     */
+    fun consumeSavedMonth() {
+        if (_state.value.savedMonthId != null) {
+            _state.value = _state.value.copy(savedMonthId = null)
+        }
+    }
+
     fun load() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, hasError = false)
