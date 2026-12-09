@@ -18,8 +18,8 @@ android {
         // and the code starts at 10 so the intermediate test builds never have to be reused.
         // 1.3.1 هو أول بناء يروح Google Play. الكود اتزوّد عشان النسخة اللي على تليفونه
         // (10) تتحدّث في مكانها من المتجر بدل ما تتحمّل من الأول.
-        versionCode = 11
-        versionName = "1.3.1"
+        versionCode = 12
+        versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

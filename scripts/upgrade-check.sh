@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Installing the new build over the one that is already on the phone.
+#
+# The question this answers is not "does it build": it is whether his phone, which already
+# has 1.3.0 with his money in it, can take the new file and still show the same numbers.
+# So: install the old release, make a month with a real salary in it, read what the
+# dashboard says, then install the new release on top of it without wiping anything, and
+# read the dashboard again. Every number that was there before must still be there.
+set -uo pipefail
+
+PKG=com.majek.hazmny
+ACT=$PKG.theme.HazmnyActivity
+OLD=${OLD_APK:-old/app-release.apk}
+NEW=${NEW_APK:-app/build/outputs/apk/release/app-release.apk}
+SHOTS=shots-upgrade
+mkdir -p "$SHOTS"
+
+say() { echo "== $*"; }
+fail() { echo "FAIL: $*"; exit 1; }
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+shot() { adb exec-out screencap -p > "$SHOTS/$1.png" 2>/dev/null; dump "$SHOTS/$1.xml"; }
+
+# The centre of the first node whose text (or description) contains the wanted words.
+coords() {
+  python3 - "$1" "$2" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+path, want = sys.argv[1], sys.argv[2]
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    sys.exit(1)
+for node in root.iter('node'):
+    text = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
+    if want in text:
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+        if m:
+            l, t, r, b = map(int, m.groups())
+            print((l + r) // 2, (t + b) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+tap() {
+  dump /tmp/ui.xml || true
+  local c
+  if ! c=$(coords /tmp/ui.xml "$1"); then
+    echo "   (مفيش على الشاشة: $1)"
+    return 1
+  fi
+  adb shell input tap $c
+  sleep 1.5
+}
+
+# The first text field on screen, whatever it currently holds.
+tap_field() {
+  dump /tmp/ui.xml || true
+  local c
+  c=$(python3 - /tmp/ui.xml <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+for node in root.iter('node'):
+    if 'EditText' in (node.get('class') or ''):
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+        if m:
+            l, t, r, b = map(int, m.groups())
+            print((l + r) // 2, (t + b) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+) || { echo "   (مفيش خانة كتابة)"; return 1; }
+  adb shell input tap $c
+  sleep 1
+}
+
+version_line() {
+  adb shell dumpsys package $PKG | grep -E "versionCode|versionName" | head -2 | tr -d '\r'
+}
+
+say "تثبيت النسخة القديمة"
+adb install -r "$OLD" || fail "النسخة القديمة مش بتركب على المحاكي"
+adb shell am start -n $ACT >/dev/null 2>&1
+sleep 7
+shot 01-old-launch
+version_line | tee "$SHOTS/old-version.txt"
+
+say "شهر براتب 12,000 في النسخة القديمة"
+tap "إضافة شهر" || fail "مفيش زرار «إضافة شهر» في النسخة القديمة"
+sleep 1
+tap_field || fail "مفيش خانة راتب"
+adb shell input keyevent 123
+for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent 67; done
+adb shell input text "12000"
+adb shell input keyevent 4
+sleep 1
+shot 02-month-form
+tap "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
+sleep 4
+shot 03-old-dashboard
+
+say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
+adb install -r "$NEW" 2>&1 | tee "$SHOTS/install.txt"
+grep -q "Success" "$SHOTS/install.txt" || fail "التثبيت فوق القديمة فشل: $(cat "$SHOTS/install.txt")"
+adb shell am start -n $ACT >/dev/null 2>&1
+sleep 7
+shot 04-new-dashboard
+version_line | tee "$SHOTS/new-version.txt"
+
+say "مقارنة الأرقام قبل وبعد"
+python3 - "$SHOTS/03-old-dashboard.xml" "$SHOTS/04-new-dashboard.xml" <<'PY'
+import re, sys
+
+def texts(path):
+    try:
+        xml = open(path, encoding='utf-8', errors='replace').read()
+    except Exception:
+        return ''
+    return '|'.join(re.findall(r'text="([^"]*)"', xml) + re.findall(r'content-desc="([^"]*)"', xml))
+
+before, after = texts(sys.argv[1]), texts(sys.argv[2])
+if 'لا توجد بيانات' in after:
+    print('FAIL: النسخة الجديدة فتحت على «لا توجد بيانات» — الشهر ضاع')
+    sys.exit(1)
+nums = lambda s: [n for n in dict.fromkeys(re.findall(r'\d[\d,]*', s)) if n not in ('1', '2', '3')]
+old_nums, new_nums = nums(before), nums(after)
+missing = [n for n in old_nums if n not in new_nums]
+print('قبل :', ', '.join(old_nums) or '(مفيش)')
+print('بعد :', ', '.join(new_nums) or '(مفيش)')
+if not old_nums:
+    print('FAIL: مفيش أرقام على الشاشة القديمة، الاختبار مش بيثبت حاجة')
+    sys.exit(1)
+if missing:
+    print('FAIL: أرقام اختفت بعد الترقية:', ', '.join(missing))
+    sys.exit(1)
+print('PASS: كل رقم كان موجود قبل الترقية موجود بعدها')
+PY
+result=$?
+
+say "آخر حالة"
+version_line
+echo "result=$result"
+exit $result
