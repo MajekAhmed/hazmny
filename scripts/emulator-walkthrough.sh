@@ -6,15 +6,9 @@ set +e
 PKG=com.majek.hazmny.debug
 mkdir -p perf
 
-# Cold start, three times: the number a person feels when they tap the icon.
-for i in 1 2 3; do
-  adb shell am force-stop "$PKG"
-  sleep 1
-  adb shell am start -W -n "$PKG/com.majek.hazmny.theme.HazmnyActivity" | tr -d '\r' >> perf/cold-start.txt
-  sleep 1
-done
-
-adb shell dumpsys gfxinfo "$PKG" reset > /dev/null
+# The app is not installed until gradle does it, so the first pass installs it and only
+# the test run counts; the cold start is measured afterwards, on an installed app.
+./gradlew installDebug --no-daemon
 adb logcat -c
 
 adb shell screenrecord --size 720x1280 --bit-rate 4000000 --time-limit 900 /sdcard/walkthrough.mp4 &
@@ -23,6 +17,14 @@ TEST_STATUS=$?
 adb shell pkill -INT screenrecord
 sleep 3
 
+if adb shell pm list packages | grep -q "$PKG"; then
+  for i in 1 2 3; do
+    adb shell am force-stop "$PKG"
+    sleep 1
+    adb shell am start -W -n "$PKG/com.majek.hazmny.theme.HazmnyActivity" | tr -d '\r' >> perf/cold-start.txt
+    sleep 1
+  done
+fi
 adb shell dumpsys gfxinfo "$PKG" > perf/gfxinfo.txt
 adb logcat -d -v time > perf/logcat.txt
 adb pull /sdcard/Android/data/$PKG/files/shots ./shots

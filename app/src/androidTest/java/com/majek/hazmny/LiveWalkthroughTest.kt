@@ -79,9 +79,19 @@ class LiveWalkthroughTest {
         }
     }
 
+    /**
+     * Taps the node whose text is exactly [text] first: the tab labels are exact and a
+     * substring match kept landing on a card title that is not clickable, which is what
+     * stalled the first sweep. Falls back to a substring only when there is no exact hit.
+     */
     private fun tapText(text: String) {
         awaitText(text)
-        rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+        val exact = rule.onAllNodesWithText(text, substring = false).fetchSemanticsNodes()
+        if (exact.isNotEmpty()) {
+            rule.onAllNodesWithText(text, substring = false).onFirst().performClick()
+        } else {
+            rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+        }
         rule.waitForIdle()
     }
 
