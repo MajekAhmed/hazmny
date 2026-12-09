@@ -2,6 +2,8 @@ package com.majek.hazmny
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,8 +62,11 @@ class LiveWalkthroughTest {
     @Before
     fun setUp() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        mirror = File(ctx.filesDir, "shots").apply { mkdirs() }
+        // Internal storage, not the external files dir: on API 30 adb cannot read or
+        // write Android/data, so everything the harness needs to see lives inside the
+        // app, where run-as can fetch it.
+        shots = File(ctx.filesDir, "shots").apply { mkdirs() }
+        mirror = shots
         // A fresh install has no PIN and the debug build seeds one month, so the
         // dashboard is the first screen; give the seed a moment to land.
         rule.waitForIdle()
@@ -71,6 +76,16 @@ class LiveWalkthroughTest {
         listOf(shots, mirror).forEach { dir ->
             runCatching { FileOutputStream(File(dir, name)).use { it.write(bytes) } }
         }
+    }
+
+    /** Every string the screen actually shows, in order: the fastest way to see what went wrong. */
+    private fun visibleTexts(): String {
+        val texts = Regex("Text = '\\[(.*?)\\]'").findAll(tree())
+            .map { it.groupValues[1] }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+        return if (texts.isEmpty()) "مفيش أي نص على الشاشة" else texts.joinToString(" · ")
     }
 
     /** The tree as text: what a failed step actually had on screen. */
@@ -97,10 +112,9 @@ class LiveWalkthroughTest {
             shot(name)
         } catch (t: Throwable) {
             val reason = t.message?.lineSequence()?.firstOrNull() ?: t::class.java.simpleName
-            // Keep a slice of the tree in the report itself: the artifacts are the
-            // real evidence, but the failure line is what is read first.
-            val onScreen = tree().lineSequence().take(40).joinToString(" ⏎ ")
-            failures += "$name -> $reason | على الشاشة: ${onScreen.take(900)}"
+            // The strings the screen really shows, in the failure line itself: the
+            // artifacts are the evidence, but the report is what gets read first.
+            failures += "$name -> $reason | على الشاشة: ${visibleTexts().take(1200)}"
             runCatching {
                 rule.waitForIdle()
                 shot("FAILED-$name")
@@ -273,11 +287,15 @@ class LiveWalkthroughTest {
     fun d_settingsEnvelopes() {
         step("settings-open") {
             tapDescription("الإعدادات")
-            awaitText("النسخة الاحتياطية")
+            awaitText("الإعدادات")
         }
 
         step("settings-envelopes") {
-            rule.onAllNodesWithText("الأظرف", substring = true).onFirst().performScrollTo().performClick()
+            // A LazyColumn only composes what is on screen, so a row below the fold is
+            // not in the tree at all: the list itself has to scroll to it.
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("الأظرف", substring = true))
+            rule.onAllNodesWithText("الأظرف", substring = true).onFirst().performClick()
             awaitText("ظرف")
         }
 
@@ -313,11 +331,13 @@ class LiveWalkthroughTest {
     fun e_settingsIncome() {
         step("settings-open") {
             tapDescription("الإعدادات")
-            awaitText("النسخة الاحتياطية")
+            awaitText("الإعدادات")
         }
 
         step("settings-income") {
-            rule.onAllNodesWithText("مصادر الدخل", substring = true).onFirst().performScrollTo().performClick()
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("مصادر الدخل", substring = true))
+            rule.onAllNodesWithText("مصادر الدخل", substring = true).onFirst().performClick()
             awaitText("إجمالي الدخل")
         }
 
@@ -343,8 +363,10 @@ class LiveWalkthroughTest {
     fun f_lockMonthSetupAndReports() {
         step("settings-lock") {
             tapDescription("الإعدادات")
-            awaitText("النسخة الاحتياطية")
-            rule.onAllNodesWithText("قفل التطبيق", substring = true).onFirst().performScrollTo().performClick()
+            awaitText("الإعدادات")
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasText("قفل التطبيق", substring = true))
+            rule.onAllNodesWithText("قفل التطبيق", substring = true).onFirst().performClick()
             awaitText("الرقم السري")
         }
 

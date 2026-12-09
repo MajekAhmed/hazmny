@@ -61,9 +61,12 @@ class ImportFilesTest {
     @Before
     fun setUp() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        mirror = File(ctx.filesDir, "shots").apply { mkdirs() }
-        imports = File(ctx.getExternalFilesDir(null), "imports")
+        // Internal storage, not the external files dir: on API 30 adb cannot read or
+        // write Android/data, so everything the harness needs to see lives inside the
+        // app, where run-as can fetch it.
+        shots = File(ctx.filesDir, "shots").apply { mkdirs() }
+        mirror = shots
+        imports = File(ctx.filesDir, "imports")
         rule.waitForIdle()
     }
 
