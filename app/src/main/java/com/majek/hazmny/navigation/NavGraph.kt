@@ -723,6 +723,7 @@ private fun EnvelopesRoute(
         onIconSelect = viewModel::onIconSelect,
         onColorSelect = viewModel::onColorSelect,
         onKindSelect = viewModel::onKindSelect,
+        onAmountChange = viewModel::onAmountChange,
         onSaveTemplate = viewModel::saveTemplate,
         onDeleteTemplate = viewModel::deleteTemplate
     )

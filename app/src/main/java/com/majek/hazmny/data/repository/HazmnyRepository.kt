@@ -494,14 +494,28 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     /** Templates with the deleted ones included, for the settings list. */
     suspend fun getAllEnvelopeTemplates(): List<Envelope> = envelopeDao.getAllIncludingDeleted()
 
+    /**
+     * Brings a stopped envelope back, and back into the month he is in: an envelope that
+     * was stopped before this month opened has no row here to reappear in.
+     */
     suspend fun restoreEnvelope(id: Long) {
-        envelopeDao.restore(id, LocalDate.now())
+        val now = LocalDate.now()
+        appDatabase.withTransaction {
+            envelopeDao.restore(id, now)
+            joinOpenMonth(id, now)
+        }
     }
 
     /**
-     * A new envelope template. Envelopes are settings, not month data, so this is
-     * not behind the closed-month guard: renaming one changes how history is
-     * labelled, which is a separate question from editing a closed month's money.
+     * A new envelope template, plus the row that puts it in the month he is in.
+     *
+     * The template is a setting: renaming one changes how history is labelled, which is a
+     * separate question from editing a closed month's money. But a template on its own
+     * draws nothing - every screen reads the month's [MonthEnvelope] rows - so an envelope
+     * he adds while a month is open joins that month at once, at zero, which the screens
+     * show as غير مفعّل until he gives it an amount. Without that row an envelope added
+     * after the month exists could never appear anywhere: on a fresh install إعداد الشهر
+     * has no envelopes to offer, so the month is always created first.
      */
     suspend fun createEnvelope(
         name: String,
@@ -511,10 +525,50 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     ): Long {
         val clean = validEnvelopeName(name)
         require(Envelope.isValidKind(kind)) { "unknown envelope kind" }
-        val order = (envelopeDao.getAll().maxOfOrNull { it.sortOrder } ?: 0) + 1
-        return envelopeDao.insert(
-            Envelope(name = clean, icon = icon, color = color, kind = kind, sortOrder = order)
+        val now = LocalDate.now()
+        return appDatabase.withTransaction {
+            val order = (envelopeDao.getAll().maxOfOrNull { it.sortOrder } ?: 0) + 1
+            val id = envelopeDao.insert(
+                Envelope(name = clean, icon = icon, color = color, kind = kind, sortOrder = order)
+            )
+            joinOpenMonth(id, now)
+            id
+        }
+    }
+
+    /**
+     * Puts an envelope into the month he is in - the latest one - unless that month is
+     * closed: a closed month is read-only everywhere else, and a new envelope is no
+     * exception. Past months never gain one; they are history.
+     */
+    private suspend fun joinOpenMonth(envelopeId: Long, now: LocalDate) {
+        val month = monthDao.getLatestMonth() ?: return
+        if (month.isClosed) return
+        if (monthEnvelopeDao.getByMonthAndEnvelope(month.id, envelopeId) != null) return
+        monthEnvelopeDao.insert(
+            MonthEnvelope(
+                monthId = month.id,
+                envelopeId = envelopeId,
+                allocatedAmount = 0L,
+                createdAt = now,
+                updatedAt = now
+            )
         )
+    }
+
+    /**
+     * The amount a متغير envelope has for the month he is in.
+     *
+     * The amount belongs to the month's row, not to the template: last month keeps the
+     * amount it was given. A ببنود envelope takes its amount from its بنود instead, so
+     * this writes nothing for one. A closed month keeps what it has.
+     */
+    suspend fun setEnvelopeAmountForLatestMonth(templateId: Long, amountPiastres: Long) {
+        require(amountPiastres >= 0) { "allocation cannot be negative" }
+        val month = monthDao.getLatestMonth() ?: return
+        if (month.isClosed) return
+        val row = monthEnvelopeDao.getByMonthAndEnvelope(month.id, templateId) ?: return
+        monthEnvelopeDao.updateAllocatedAmount(row.id, amountPiastres, LocalDate.now())
     }
 
     /**

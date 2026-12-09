@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.R
@@ -94,6 +98,7 @@ fun EnvelopesScreen(
     onIconSelect: (String?) -> Unit = {},
     onColorSelect: (String?) -> Unit = {},
     onKindSelect: (String) -> Unit = {},
+    onAmountChange: (String) -> Unit = {},
     onSaveTemplate: () -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
     modifier: Modifier = Modifier
@@ -249,6 +254,7 @@ fun EnvelopesScreen(
                 onIconSelect = onIconSelect,
                 onColorSelect = onColorSelect,
                 onKindSelect = onKindSelect,
+                onAmountChange = onAmountChange,
                 onSave = onSaveTemplate,
                 onDelete = onDeleteTemplate
             )
@@ -311,6 +317,7 @@ internal fun EnvelopeEditSheet(
     onIconSelect: (String?) -> Unit,
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
+    onAmountChange: (String) -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -328,6 +335,7 @@ internal fun EnvelopeEditSheet(
             onIconSelect = onIconSelect,
             onColorSelect = onColorSelect,
             onKindSelect = onKindSelect,
+            onAmountChange = onAmountChange,
             onSave = onSave,
             onDelete = onDelete,
             onDismiss = onDismiss
@@ -343,6 +351,7 @@ internal fun EnvelopeEditSheetSurface(
     onIconSelect: (String?) -> Unit,
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
+    onAmountChange: (String) -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -351,6 +360,9 @@ internal fun EnvelopeEditSheetSurface(
         Column(
             modifier = modifier
                 .fillMaxWidth()
+                // One more field than before, and the keyboard already takes half the
+                // screen: the sheet scrolls instead of hiding حفظ under the fold.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
@@ -430,6 +442,33 @@ internal fun EnvelopeEditSheetSurface(
                 color = HazmnyColors.TextSecondary
             )
             Spacer(Modifier.height(14.dp))
+            // A متغير envelope has an amount of its own for the month, so he sets it where
+            // he names the envelope. A ببنود one takes its amount from its بنود, and
+            // offering a figure that the بنود would then override would be a lie.
+            if (state.kind == Envelope.KIND_VARIABLE) {
+                TextField(
+                    value = state.amountText,
+                    onValueChange = onAmountChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    label = { Text(stringResource(R.string.envelope_amount)) },
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = HazmnyColors.AppBackground,
+                        unfocusedContainerColor = HazmnyColors.AppBackground
+                    )
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.envelope_amount_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HazmnyColors.TextSecondary
+                )
+                Spacer(Modifier.height(14.dp))
+            }
             Text(
                 text = stringResource(R.string.envelope_icon),
                 style = MaterialTheme.typography.labelMedium,

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.model.EnvelopeRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,12 +94,19 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
             iconKey = null,
             colorKey = null,
             kind = Envelope.KIND_ITEMS,
+            amountText = "",
             sheetError = null
         )
     }
 
     fun openEditSheet(templateId: Long) {
         val template = _state.value.templates.firstOrNull { it.id == templateId } ?: return
+        // The amount this sheet can change is this month's, so it comes from this month's
+        // row rather than from the template.
+        val currentAmount = _state.value.envelopes
+            .firstOrNull { it.templateId == templateId }
+            ?.allocatedPiastres
+            ?: 0L
         _state.value = _state.value.copy(
             isSheetOpen = true,
             editingTemplateId = templateId,
@@ -106,6 +114,7 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
             iconKey = template.iconKey,
             colorKey = template.colorKey,
             kind = template.kind,
+            amountText = if (currentAmount > 0L) formatPiastres(currentAmount) else "",
             sheetError = null
         )
     }
@@ -127,6 +136,10 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
         _state.value = _state.value.copy(kind = kind, sheetError = null)
     }
 
+    fun onAmountChange(text: String) {
+        _state.value = _state.value.copy(amountText = text, sheetError = null)
+    }
+
     fun dismissSheet() {
         _state.value = _state.value.copy(isSheetOpen = false, sheetError = null)
     }
@@ -136,7 +149,7 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
         if (!current.canSaveTemplate) return
         viewModelScope.launch {
             try {
-                if (current.editingTemplateId == null) {
+                val templateId = if (current.editingTemplateId == null) {
                     repository.createEnvelope(
                         name = current.nameText,
                         icon = current.iconKey,
@@ -144,18 +157,25 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                         kind = current.kind
                     )
                 } else {
+                    val id = current.editingTemplateId
                     repository.updateEnvelope(
-                        id = current.editingTemplateId,
+                        id = id,
                         name = current.nameText,
                         icon = current.iconKey,
                         color = current.colorKey
                     )
                     // The kind is its own setting; the repository refuses the one direction
                     // that could lose his بنود, and its reason lands in the sheet.
-                    val before = _state.value.templates.firstOrNull { it.id == current.editingTemplateId }
+                    val before = _state.value.templates.firstOrNull { it.id == id }
                     if (before != null && before.kind != current.kind) {
-                        repository.setEnvelopeKind(current.editingTemplateId, current.kind)
+                        repository.setEnvelopeKind(id, current.kind)
                     }
+                    id
+                }
+                // A متغير envelope carries its own amount for this month. A ببنود one takes
+                // its amount from its بنود, so the sheet never offers it one.
+                if (current.kind == Envelope.KIND_VARIABLE) {
+                    repository.setEnvelopeAmountForLatestMonth(templateId, current.amountPiastres)
                 }
                 _state.value = _state.value.copy(isSheetOpen = false, sheetError = null)
                 loadTemplates()

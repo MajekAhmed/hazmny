@@ -219,11 +219,13 @@ class EnvelopesScreenshotTest {
                                 colorKey = "emerald",
                                 // The same envelope the detail still draws: مصروف البيت is
                                 // متغير now, so the sheet must not claim it is ببنود.
-                                kind = "variable"
+                                kind = "variable",
+                                amountText = "3,000"
                             ),
                             onNameChange = {},
                             onIconSelect = {},
                             onColorSelect = {},
+                            onAmountChange = {},
                             onSave = {},
                             onDelete = {}
                         )
@@ -234,6 +236,54 @@ class EnvelopesScreenshotTest {
         composeRule.onRoot().captureRoboImage("build/screenshots/envelopes-edit-sheet-ar.png")
     }
 
+    /**
+     * The sheet he meets when he taps +: a name, the kind, and - for a متغير envelope -
+     * the amount it gets this month. Rendered as the create sheet, which is what 1.3.0
+     * showed him while the envelope it saved never reached the month.
+     */
+    @Test
+    fun envelopesAddSheet() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HazmnyChrome { padding ->
+                        EnvelopesScreen(
+                            state = sample.copy(envelopes = emptyList(), isEditMode = false),
+                            locale = arabic,
+                            modifier = Modifier.padding(padding)
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0x66000000)))
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                            .background(Color.White)
+                    ) {
+                        EnvelopeEditSheetSurface(
+                            state = sample.copy(
+                                isSheetOpen = true,
+                                editingTemplateId = null,
+                                nameText = "مصاريف البيت",
+                                kind = "variable",
+                                amountText = "3,000",
+                                iconKey = "home",
+                                colorKey = "navy"
+                            ),
+                            onNameChange = {},
+                            onIconSelect = {},
+                            onColorSelect = {},
+                            onAmountChange = {},
+                            onSave = {},
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/envelopes-add-sheet-ar.png")
+    }
 }
 
 /** Test-only copy of the app chrome, with الأظرف selected. */

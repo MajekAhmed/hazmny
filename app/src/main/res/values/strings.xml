@@ -372,4 +372,6 @@
     <string name="transactions_search_empty">Nothing by that name this month</string>
     <string name="envelope_warning_near">Running low</string>
     <string name="envelope_warning_critical">Almost used up</string>
+    <string name="envelope_amount">Amount this month</string>
+    <string name="envelope_amount_hint">The envelope\'s amount for this month. You can change it any time.</string>
 </resources>

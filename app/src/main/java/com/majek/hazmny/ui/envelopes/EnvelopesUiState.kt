@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.envelopes
 
 import com.majek.hazmny.ui.model.EnvelopeRow
+import com.majek.hazmny.ui.monthsetup.parsePiastres
 
 /** One envelope template as the edit sheet sees it. */
 data class EnvelopeTemplateUi(
@@ -32,6 +33,8 @@ data class EnvelopesUiState(
     val colorKey: String? = null,
     /** ببنود or متغير, chosen in the sheet and changeable later. */
     val kind: String = "items",
+    /** The amount typed in the sheet for this month; a متغير envelope only. */
+    val amountText: String = "",
     val sheetError: String? = null,
     val templates: List<EnvelopeTemplateUi> = emptyList()
 ) {
@@ -39,6 +42,9 @@ data class EnvelopesUiState(
     val isCreating: Boolean get() = editingTemplateId == null
 
     val canSaveTemplate: Boolean get() = nameText.isNotBlank()
+
+    /** The amount he typed, in piastres; zero when he left it empty. */
+    val amountPiastres: Long get() = parsePiastres(amountText)
 
     val stoppedTemplates: List<EnvelopeTemplateUi> get() = templates.filter { it.isStopped }
 

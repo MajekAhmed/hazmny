@@ -58,4 +58,13 @@ class EnvelopesStateTest {
         assertEquals(370_000L, state.totalAllocatedPiastres)
         assertEquals(250_000L, state.totalSpentPiastres)
     }
+
+    @Test
+    fun theSheetReadsTheAmountHeTypes() {
+        assertEquals(300_000L, EnvelopesUiState(amountText = "3,000").amountPiastres)
+        assertEquals(0L, EnvelopesUiState(amountText = "").amountPiastres)
+        // A name is all the sheet needs; an amount is optional, and zero means غير مفعّل.
+        assertTrue(EnvelopesUiState(nameText = "مصاريف البيت").canSaveTemplate)
+        assertFalse(EnvelopesUiState(nameText = "  ").canSaveTemplate)
+    }
 }
