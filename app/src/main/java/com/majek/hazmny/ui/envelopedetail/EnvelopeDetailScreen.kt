@@ -249,7 +249,14 @@ fun EnvelopeDetailScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(FabInsets.Margin),
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                // The merged button carries no text of its own, so a screen reader (and any
+                // UI test) saw an unnamed button. The icon names it.
+                icon = {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.add_expense)
+                    )
+                },
                 text = { Text(stringResource(R.string.add_expense)) }
             )
         }

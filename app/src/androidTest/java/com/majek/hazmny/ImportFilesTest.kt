@@ -2,6 +2,8 @@ package com.majek.hazmny
 
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -144,8 +146,17 @@ class ImportFilesTest {
         rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
             .onFirst().performScrollTo()
         rule.waitForIdle()
-        rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
-            .onFirst().performClick()
+        val row = rule.onAllNodes(
+            hasText("استيراد بيانات النسخة القديمة", substring = true) and hasClickAction()
+        ).fetchSemanticsNodes()
+        if (row.isNotEmpty()) {
+            rule.onAllNodes(
+                hasText("استيراد بيانات النسخة القديمة", substring = true) and hasClickAction()
+            ).onFirst().performClick()
+        } else {
+            rule.onAllNodesWithText("استيراد بيانات النسخة القديمة", substring = true)
+                .onFirst().performClick()
+        }
         rule.waitForIdle()
         awaitText("اختار الملف")
     }

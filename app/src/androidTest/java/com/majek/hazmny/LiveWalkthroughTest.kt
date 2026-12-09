@@ -249,7 +249,7 @@ class LiveWalkthroughTest {
 
         // 4. Add an expense inside that envelope: amount, description, save.
         step("add-expense") {
-            tapText("إضافة مصروف")
+            tapDescription("إضافة مصروف")
             typeInto(0, "150")
             runCatching { typeInto(1, "بند اختبار") }
             tapText("حفظ")
@@ -260,7 +260,7 @@ class LiveWalkthroughTest {
         // the sheet used to close itself on open because the ViewModel kept the previous
         // "saved" count, so only the first add of a session ever went through.
         step("add-expense-second") {
-            tapText("إضافة مصروف")
+            tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "بند تاني") }
             tapText("حفظ")
