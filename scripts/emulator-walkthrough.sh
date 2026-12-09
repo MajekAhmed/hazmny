@@ -41,8 +41,11 @@ adb shell dumpsys gfxinfo "$PKG" > perf/gfxinfo.txt
 adb logcat -d -v time > perf/logcat.txt
 adb shell "run-as $PKG ls -la files/shots" > perf/shots-listing.txt 2>&1
 
-# Step images live in the app's private storage: one file at a time through run-as,
-# because tar through the adb shell came back as garbage on this runner.
+# Gradle uninstalls the app when the run ends, so its own files are gone by now. The
+# tests also publish every step image to التنزيلات through MediaStore, which survives.
+adb pull /storage/emulated/0/Download/hazmny-shots/. shots/ >> perf/pull.txt 2>&1
+adb shell ls -la /storage/emulated/0/Download/hazmny-shots > perf/media-shots.txt 2>&1
+# And the app's own copy, in case the run stopped before anything was published.
 for name in $(adb shell "run-as $PKG ls files/shots" 2>/dev/null | tr -d '\r' | grep -E '\.(png|txt)$'); do
   adb exec-out run-as "$PKG" cat "files/shots/$name" > "shots/$name" 2>> perf/pull.txt
 done

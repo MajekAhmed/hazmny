@@ -2,6 +2,7 @@ package com.majek.hazmny
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -73,10 +74,32 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Gradle uninstalls the app when the test run ends, which wipes its files. Anything the
+     * run must leave behind goes to التنزيلات through MediaStore, where the shell can read it.
+     */
+    private fun publish(name: String, bytes: ByteArray, mime: String) {
+        runCatching {
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(
+                    android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/hazmny-shots"
+                )
+            }
+            val uri = ctx.contentResolver
+                .insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            uri?.let { u -> ctx.contentResolver.openOutputStream(u)?.use { it.write(bytes) } }
+        }
+    }
+
     private fun save(name: String, bytes: ByteArray) {
         listOf(shots, mirror).forEach { dir ->
             runCatching { FileOutputStream(File(dir, name)).use { it.write(bytes) } }
         }
+        publish(name, bytes, if (name.endsWith(".png")) "image/png" else "text/plain")
     }
 
     /** Every string the screen actually shows, in order: the fastest way to see what went wrong. */
@@ -136,9 +159,13 @@ class LiveWalkthroughTest {
      */
     private fun tapText(text: String) {
         awaitText(text)
-        val exact = rule.onAllNodesWithText(text, substring = false).fetchSemanticsNodes()
-        if (exact.isNotEmpty()) {
-            rule.onAllNodesWithText(text, substring = false).onFirst().performClick()
+        // A label inside a row is not the row: clicking the text node's centre used to do
+        // nothing at all, which is why the settings rows looked dead. Prefer the node that
+        // carries the click action.
+        val clickable = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
+            .fetchSemanticsNodes()
+        if (clickable.isNotEmpty()) {
+            rule.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
         } else {
             rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
         }
@@ -280,9 +307,9 @@ class LiveWalkthroughTest {
             awaitText("السجل الكامل")
         }
 
-        step("history-open-month") {
-            rule.onAllNodesWithText("الشهر الحالي", substring = true).onFirst().performClick()
-            rule.waitForIdle()
+        step("history-filter-online") {
+            tapText("أون لاين")
+            awaitText("الإجمالي")
         }
 
         assertNoFailures()

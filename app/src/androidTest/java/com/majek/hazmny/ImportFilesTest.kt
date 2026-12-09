@@ -80,10 +80,32 @@ class ImportFilesTest {
         return file
     }
 
+    /**
+     * Gradle uninstalls the app when the test run ends, which wipes its files. Anything the
+     * run must leave behind goes to التنزيلات through MediaStore, where the shell can read it.
+     */
+    private fun publish(name: String, bytes: ByteArray, mime: String) {
+        runCatching {
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(
+                    android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/hazmny-shots"
+                )
+            }
+            val uri = ctx.contentResolver
+                .insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            uri?.let { u -> ctx.contentResolver.openOutputStream(u)?.use { it.write(bytes) } }
+        }
+    }
+
     private fun save(name: String, text: String) {
         listOf(shots, mirror).forEach { dir ->
             runCatching { FileOutputStream(File(dir, name)).use { it.write(text.toByteArray()) } }
         }
+        publish(name, text.toByteArray(), "text/plain")
     }
 
     private fun tree(): String = runCatching {
@@ -199,6 +221,7 @@ class ImportFilesTest {
             listOf(shots, mirror).forEach { dir ->
                 runCatching { FileOutputStream(File(dir, "import-preview.png")).use { it.write(out.toByteArray()) } }
             }
+            publish("import-preview.png", out.toByteArray(), "image/png")
         }
 
         assertTrue("عدد الصفوف 20 مش ظاهر في المعاينة", dump.contains("20"))
