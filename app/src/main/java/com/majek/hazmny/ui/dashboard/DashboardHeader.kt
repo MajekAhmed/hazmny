@@ -37,13 +37,13 @@ import com.majek.hazmny.theme.SurfaceWhite
 import com.majek.hazmny.ui.style.HazmnyStyle
 
 /**
- * The dashboard's own header: a monogram, the app's name and a welcome line, with the way
+ * The dashboard's own header: the app's own mark, its name and a welcome line, with the way
  * into الإعدادات.
  *
  * There is no account in this app and no name stored for its owner, so nothing here pretends
- * to know who he is: the circle carries the app's own letter and the line says welcome, not
- * his name. A bell is deliberately absent - there are no notifications to open, and a button
- * that does nothing is worse than no button.
+ * to know who he is: the circle carries the app's own mark, the real artwork, and the line
+ * says welcome, not his name. A bell is deliberately absent - there are no notifications to
+ * open, and a button that does nothing is worse than no button.
  */
 @Composable
 fun DashboardHeader(onSettings: () -> Unit) {
@@ -55,7 +55,6 @@ fun DashboardHeader(onSettings: () -> Unit) {
             android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
         }
     }
-    val monogram = name.trim().take(1).ifEmpty { stringResource(R.string.app_name).take(1) }
     // The header keeps running past its content and ends in a rounded edge, so the navy
     // reaches down towards the hero card instead of stopping in a hard line.
     Box(
@@ -81,7 +80,7 @@ fun DashboardHeader(onSettings: () -> Unit) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(SurfaceWhite.copy(alpha = 0.16f)),
+                .background(if (photo != null) SurfaceWhite.copy(alpha = 0.16f) else SurfaceWhite),
             contentAlignment = Alignment.Center
         ) {
             if (photo != null) {
@@ -92,11 +91,14 @@ fun DashboardHeader(onSettings: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Text(
-                    text = monogram,
-                    color = SurfaceWhite,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                // No name, so the app names itself: the real artwork, the same file عن التطبيق
+                // and the lock screen use, on a white disc so the navy in the drawing keeps its
+                // contrast against the header.
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.logo_mascot_hd),
+                    contentDescription = stringResource(R.string.app_name),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(32.dp)
                 )
             }
         }
