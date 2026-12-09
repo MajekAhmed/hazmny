@@ -395,6 +395,11 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
             composable(Routes.AppLock) {
                 AppLockScreen(onBack = { navController.popBackStack() })
             }
+            // التقارير had the same hole as مصادر الدخل: a route, a pill on الرئيسية that
+            // navigates to it, and no destination. ReportsRoute was written and never wired.
+            composable(Routes.Reports) {
+                ReportsRoute(onOpenYearReport = { navController.navigate(Routes.YearReport) })
+            }
             composable(Routes.YearReport) {
                 YearReportRoute()
             }
