@@ -117,7 +117,6 @@ object Routes {
     const val Dashboard = "dashboard"
     const val MonthSetup = "month_setup"
     const val Envelopes = "envelopes"
-    const val EnvelopeDetail = "envelope_detail"
     const val Online = "online"
     const val Installments = "installments"
     const val Extra = "extra"
@@ -177,7 +176,7 @@ private fun titleFor(route: String?): Int = when (route) {
 
 private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Installments -> Routes.Online
-    Routes.EnvelopeDetailRoute, Routes.EnvelopeDetail -> Routes.Envelopes
+    Routes.EnvelopeDetailRoute -> Routes.Envelopes
     Routes.MonthSetup -> Routes.Envelopes
     Routes.Extra -> Routes.Dashboard
     // الإعدادات opens from the gear in الرئيسية's header, so الرئيسية stays lit.
@@ -386,7 +385,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                 EnvelopeDetailRoute(
                     monthEnvelopeId = entry.arguments?.getLong("monthEnvelopeId") ?: 0L,
                     onAddExpense = { },
-                    onTitle = { barTitle = it }
+                    onTitle = { barTitle = it },
+                    onDeleted = { navController.popBackStack() }
                 )
             }
             composable(Routes.LegacyImport) {
@@ -397,6 +397,12 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
             }
             composable(Routes.YearReport) {
                 YearReportRoute()
+            }
+            // مصادر الدخل opens from الإعدادات. The route and the navigate call existed with
+            // no destination behind them, so tapping it threw IllegalArgumentException and
+            // took the app down. NavRoutesCoverageTest now fails the build if that returns.
+            composable(Routes.Income) {
+                IncomeRoute(locale = LocalConfiguration.current.locales[0])
             }
             composable(Routes.About) {
                 val context = LocalContext.current
@@ -781,7 +787,8 @@ private fun InstallmentsRoute() {
 private fun EnvelopeDetailRoute(
     monthEnvelopeId: Long,
     onAddExpense: () -> Unit,
-    onTitle: (String) -> Unit
+    onTitle: (String) -> Unit,
+    onDeleted: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -811,7 +818,15 @@ private fun EnvelopeDetailRoute(
         onItemAmountChange = viewModel::onItemAmountChange,
         onSaveItem = viewModel::saveItem,
         onDeleteItem = viewModel::deleteItem,
-        onUndoDelete = viewModel::undoDelete
+        onUndoDelete = viewModel::undoDelete,
+        onEditEnvelope = viewModel::openEditSheet,
+        onDismissEditSheet = viewModel::dismissEditSheet,
+        onEditNameChange = viewModel::onEditNameChange,
+        onEditIconSelect = viewModel::onEditIconSelect,
+        onEditColorSelect = viewModel::onEditColorSelect,
+        onEditKindSelect = viewModel::onEditKindSelect,
+        onSaveEdit = viewModel::saveEdit,
+        onDeleteEnvelope = { viewModel.deleteEnvelope(onDeleted) }
     )
 }
 
