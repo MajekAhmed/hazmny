@@ -1017,7 +1017,11 @@ val DashboardPreviewState = DashboardUiState(
             monthEnvelopeId = envelope.id,
             name = envelope.name,
             allocatedPiastres = envelope.allocatedPiastres,
-            spentPiastres = PreviewMonth.spentByEnvelope()[envelope.name] ?: 0L
+            spentPiastres = PreviewMonth.spentByEnvelope()[envelope.name] ?: 0L,
+            // The preview month's own prior-month figures, so the still shows the
+            // month-over-month arrow instead of hiding it behind missing data.
+            previousSpentPiastres =
+                PreviewMonth.spentByEnvelopeIn(PreviewMonth.month - 1)[envelope.name]
         )
     },
     recent = PreviewMonth.entries.take(5).map {
