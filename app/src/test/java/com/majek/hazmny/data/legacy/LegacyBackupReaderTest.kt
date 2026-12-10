@@ -122,6 +122,21 @@ class LegacyBackupReaderTest {
     }
 
     @Test
+    fun thisAppsOwnBackupIsSentToTheRestoreScreenInsteadOfBeingCalledAForeignFile() {
+        // Version 2 of this app's own backup: a Hazmny file with no «txs» anywhere.
+        val own = """{"app":"hazmny","kind":"hazmny-backup","version":2,"currency":"EGP","months":[]}"""
+        try {
+            LegacyBackupReader.parse(own)
+            fail("a version 2 backup has no txs and cannot come through this screen")
+        } catch (error: LegacyBackupException) {
+            val message = error.message ?: ""
+            assertTrue("لازم يدله على الاسترجاع: $message", message.contains("استرجاع من نسخة احتياطية"))
+            assertFalse("مش صح نقول له إن الملف مش من حزمني: $message", message.contains("مش نسخة احتياطية"))
+            assertTrue("لازم يقول قريت كام حرف: $message", message.contains("حرف مقروء"))
+        }
+    }
+
+    @Test
     fun eachMonthSaysWhereItsMoneyWent() {
         val plan = LegacyPlanner.plan(LegacyBackupReader.parse(sample()))
         val november = plan.months.first { it.month == 11 }

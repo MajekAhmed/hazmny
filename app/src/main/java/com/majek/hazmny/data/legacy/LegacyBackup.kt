@@ -88,9 +88,7 @@ object LegacyBackupReader {
         // The size goes in the message: it is the one thing that tells a wrong file in
         // التنزيلات apart from a file that was cut short on the way to the phone.
         val raw: JSONArray = root.optJSONArray("txs")
-            ?: throw LegacyBackupException(
-                "الملف مش نسخة احتياطية من حزمني: مفيش حركات فيه (${body.length} حرف مقروء)"
-            )
+            ?: throw LegacyBackupException(noTransactionsMessage(root, body))
 
         val settings = readSettings(root.optJSONObject("settings"))
         var dropped = 0
@@ -107,6 +105,25 @@ object LegacyBackupReader {
             droppedRows = dropped,
             exportedAt = root.optString("at").takeIf { it.isNotBlank() }
         )
+    }
+
+    /**
+     * Why a file that parsed as JSON still has no transactions in it.
+     *
+     * The app's own backup is a Hazmny file too: version 2 writes kind «hazmny-backup» with a
+     * «months» tree and no «txs» at all. Telling him that file is «not a Hazmny backup» is
+     * wrong, and it sends him looking for a fault in a file that is fine. It belongs on the
+     * restore screen, so the message says which screen.
+     */
+    private fun noTransactionsMessage(root: JSONObject, body: String): String {
+        val kind = root.optString("kind")
+        val fromThisApp = kind == "hazmny-backup" || (kind.isEmpty() && root.has("months"))
+        return if (fromThisApp) {
+            "الملف ده نسخة احتياطية من النسخة الجديدة من حزمني، مش من النسخة القديمة. " +
+                "من الإعدادات اختار «استرجاع من نسخة احتياطية». (${body.length} حرف مقروء)"
+        } else {
+            "الملف مش نسخة احتياطية من حزمني: مفيش حركات فيه (${body.length} حرف مقروء)"
+        }
     }
 
     private fun readSettings(raw: JSONObject?): LegacySettings = LegacySettings(
