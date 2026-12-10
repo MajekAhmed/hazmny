@@ -33,9 +33,20 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         refresh()
     }
 
-    fun refresh() {
+    fun refresh() = load(showLoading = true)
+
+    /**
+     * Re-reads everything without putting the screen back into its loading state.
+     *
+     * The dashboard is a tab: coming back to it reuses the same ViewModel, so a month that
+     * was created while it was off screen would never appear. This is the reload for that,
+     * and it keeps the numbers that are already there on screen while it runs.
+     */
+    fun refreshSilently() = load(showLoading = false)
+
+    private fun load(showLoading: Boolean) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = _state.value.copy(isLoading = showLoading, hasError = false)
             _state.value = try {
                 buildState()
             } catch (error: Exception) {

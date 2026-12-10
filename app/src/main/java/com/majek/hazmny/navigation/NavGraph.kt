@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,11 +51,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -530,6 +534,18 @@ private fun DashboardRoute(
     // A saved spend lands in the database, not in this ViewModel's state: re-read it.
     LaunchedEffect(refreshKey) {
         if (refreshKey > 0) viewModel.refresh()
+    }
+
+    // The dashboard is a tab and keeps its ViewModel, so a month created from another
+    // screen would leave it saying «لا توجد بيانات» until the app was reopened. Every time
+    // it comes back to the front it reads the database again, without flashing a spinner.
+    val dashboardLifecycle = LocalLifecycleOwner.current
+    DisposableEffect(dashboardLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSilently()
+        }
+        dashboardLifecycle.lifecycle.addObserver(observer)
+        onDispose { dashboardLifecycle.lifecycle.removeObserver(observer) }
     }
 
     DashboardScreen(

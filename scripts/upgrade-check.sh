@@ -136,13 +136,30 @@ shot 02-month-form
 tap_visible "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
 # The write is a database call off the main thread; on a cold emulator it lands
 # seconds later, so the dashboard is waited for instead of assumed.
+found=""
 for _ in $(seq 30); do
   dump /tmp/ui.xml || true
-  grep -q "متبقي الشهر" /tmp/ui.xml && break
+  grep -q "متبقي الشهر" /tmp/ui.xml && { found=now; break; }
   sleep 1
 done
+# A dashboard that never shows the month it just created is its own defect, and it is a
+# different thing from a month that was never written. Reopening the app tells them apart:
+# if the numbers are in the database, the month was created and only the screen was stale.
+if [ -z "$found" ]; then
+  echo "   (الرئيسية ما عرضتش الشهر — بجرب بعد إعادة فتح التطبيق)"
+  adb shell am force-stop $PKG
+  launch
+  for _ in $(seq 20); do
+    dump /tmp/ui.xml || true
+    grep -q "متبقي الشهر" /tmp/ui.xml && { found=relaunch; break; }
+    sleep 1
+  done
+fi
 shot 03-old-dashboard
-grep -q "متبقي الشهر" "$SHOTS/03-old-dashboard.xml" || fail "الشهر ما اتعملش في النسخة القديمة"
+[ -n "$found" ] || fail "الشهر ما اتعملش في النسخة القديمة"
+if [ "$found" = "relaunch" ]; then
+  echo "NOTE: الشهر اتكتب فعلاً، بس الرئيسية فضلت «لا توجد بيانات» لحد ما التطبيق اتقفل واتفتح"
+fi
 
 say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
 adb install -r "$NEW" 2>&1 | tee "$SHOTS/install.txt"
