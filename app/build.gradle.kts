@@ -6,19 +6,22 @@ plugins {
 
 android {
     namespace = "com.majek.hazmny"
-    compileSdk = 34
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.majek.hazmny"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         // خط الإصدار 1.0.0: يُرفع فقط عند قطع إصدار بقرار المالك، لا مع كل شاشة.
         // First build that can reach Google Play, and the first one under the release
         // key. The name continues his own numbering (his 1.2 app was the React Native one),
         // and the code starts at 10 so the intermediate test builds never have to be reused.
         // 1.3.1 هو أول بناء يروح Google Play. الكود اتزوّد عشان النسخة اللي على تليفونه
         // (10) تتحدّث في مكانها من المتجر بدل ما تتحمّل من الأول.
-        versionCode = 12
+        // 13: Google Play refuses an upload below targetSdk 36 from this release on,
+        // so the same 1.3.2 went out with a higher code and the API 36 target.
+        versionCode = 13
         versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

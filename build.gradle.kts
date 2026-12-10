@@ -6,7 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.kapt) apply false
 }
 
-// Keep androidx.core in the range that is compatible with compileSdk 34.
+// Keep androidx.core on a version that needs no newer compileSdk than the
+// dependencies around it: nothing here needs the newer core.
 allprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
