@@ -123,42 +123,49 @@ if ! grep -q "$PKG" "$SHOTS/01-old-launch.xml"; then
 fi
 version_line | tee "$SHOTS/old-version.txt"
 
-say "شهر براتب 12,000 في النسخة القديمة"
-tap "إضافة شهر" || fail "مفيش زرار «إضافة شهر» في النسخة القديمة"
-sleep 1
-tap_field || fail "مفيش خانة راتب"
-adb shell input keyevent 123
-for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent 67; done
-adb shell input text "12000"
-adb shell input keyevent 4
-sleep 1
-shot 02-month-form
-tap_visible "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
-# The write is a database call off the main thread; on a cold emulator it lands
-# seconds later, so the dashboard is waited for instead of assumed.
-found=""
-for _ in $(seq 30); do
-  dump /tmp/ui.xml || true
-  grep -q "متبقي الشهر" /tmp/ui.xml && { found=now; break; }
+# Fills the month form and presses ابدأ الشهر.
+# 0 = the dashboard shows the month, 1 = the month was written but the dashboard never
+# showed it, 2 = the form or the button could not be reached.
+create_month() {
+  tap "إضافة شهر" || return 2
   sleep 1
-done
-# A dashboard that never shows the month it just created is its own defect, and it is a
-# different thing from a month that was never written. Reopening the app tells them apart:
-# if the numbers are in the database, the month was created and only the screen was stale.
-if [ -z "$found" ]; then
+  tap_field || return 2
+  adb shell input keyevent 123
+  for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent 67; done
+  adb shell input text "12000"
+  adb shell input keyevent 4
+  sleep 1
+  shot "$1"
+  tap_visible "ابدأ الشهر" || return 2
+  # The write is a database call off the main thread; on a cold emulator it lands
+  # seconds later, so the dashboard is waited for instead of assumed.
+  for _ in $(seq 30); do
+    dump /tmp/ui.xml || true
+    grep -q "متبقي الشهر" /tmp/ui.xml && return 0
+    sleep 1
+  done
+  return 1
+}
+
+say "شهر براتب 12,000 في النسخة القديمة"
+create_month 02-month-form; rc=$?
+if [ "$rc" = "1" ]; then
+  # A dashboard that never shows the month it just created is a different thing from a
+  # month that was never written. Reopening the app tells them apart: if the numbers are
+  # in the database, the month was created and only the screen was stale.
   echo "   (الرئيسية ما عرضتش الشهر — بجرب بعد إعادة فتح التطبيق)"
   adb shell am force-stop $PKG
   launch
   for _ in $(seq 20); do
     dump /tmp/ui.xml || true
-    grep -q "متبقي الشهر" /tmp/ui.xml && { found=relaunch; break; }
+    grep -q "متبقي الشهر" /tmp/ui.xml && { rc=3; break; }
     sleep 1
   done
 fi
 shot 03-old-dashboard
-[ -n "$found" ] || fail "الشهر ما اتعملش في النسخة القديمة"
-if [ "$found" = "relaunch" ]; then
-  echo "NOTE: الشهر اتكتب فعلاً، بس الرئيسية فضلت «لا توجد بيانات» لحد ما التطبيق اتقفل واتفتح"
+[ "$rc" = "0" ] || [ "$rc" = "3" ] || fail "الشهر ما اتعملش في النسخة القديمة"
+if [ "$rc" = "3" ]; then
+  echo "NOTE: النسخة القديمة محتاجة إعادة فتح عشان تعرض الشهر اللي اتعمل — ده العيب اللي اتصلح في 1.3.2"
 fi
 
 say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
@@ -197,6 +204,18 @@ if missing:
 print('PASS: كل رقم كان موجود قبل الترقية موجود بعدها')
 PY
 result=$?
+
+say "نسخة 1.3.2: الشهر الجديد لازم يظهر على الرئيسية من غير إعادة فتح"
+adb shell pm clear $PKG >/dev/null 2>&1
+launch
+create_month 05-new-month-form; fresh=$?
+shot 05-new-month-visible
+if [ "$fresh" = "0" ]; then
+  echo "PASS: الشهر اتعمل وظهر على الرئيسية على طول، من غير ما التطبيق يتقفل ويتفتح"
+else
+  echo "FAIL: النسخة الجديدة ما عرضتش الشهر اللي اتعمل (كود $fresh)"
+  result=1
+fi
 
 say "آخر حالة"
 version_line
