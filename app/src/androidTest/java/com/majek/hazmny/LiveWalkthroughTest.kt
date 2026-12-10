@@ -236,6 +236,20 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Waits for the settings screen itself, not for its words.
+     *
+     * The screen's top bar says «حزمني» and the only «الإعدادات» on it is the icon's
+     * description, so awaiting that text passes or fails depending on what was on screen a
+     * moment earlier. The list's own tag is the thing that only exists once settings is up.
+     */
+    private fun awaitSettings() {
+        rule.waitUntil(10_000) {
+            rule.onAllNodes(hasTestTag("settings-list")).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.waitForIdle()
+    }
+
     private fun openRow(label: String, expect: String) {
         val rows = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
         if (rows.fetchSemanticsNodes().isEmpty()) {
@@ -428,7 +442,7 @@ class LiveWalkthroughTest {
     fun d_settingsEnvelopes() {
         step("settings-open") {
             tapDescription("الإعدادات")
-            awaitText("الإعدادات")
+            awaitSettings()
         }
 
         step("settings-envelopes") {
@@ -477,7 +491,7 @@ class LiveWalkthroughTest {
     fun e_settingsIncome() {
         step("settings-open") {
             tapDescription("الإعدادات")
-            awaitText("الإعدادات")
+            awaitSettings()
         }
 
         step("settings-income") {
@@ -509,7 +523,7 @@ class LiveWalkthroughTest {
         // 11. إعداد الشهر is reachable while a month is open, from the settings month card.
         step("month-setup-from-settings") {
             tapDescription("الإعدادات")
-            awaitText("الإعدادات")
+            awaitSettings()
             scrollSettingsTo("إعداد الشهر")
             openRow("إعداد الشهر", "شهر جديد")
             awaitText("شهر جديد")
@@ -529,8 +543,12 @@ class LiveWalkthroughTest {
         // The PIN goes on last: with it on, every step after this one would sit on the
         // lock screen.
         step("settings-lock") {
-            tapDescription("الإعدادات")
-            awaitText("الإعدادات")
+            // Whether the previous step left us on settings or somewhere else, this step
+            // only has to end up there: tap the icon when the list is not already up.
+            if (rule.onAllNodes(hasTestTag("settings-list")).fetchSemanticsNodes().isEmpty()) {
+                tapDescription("الإعدادات")
+            }
+            awaitSettings()
             // By its own tag, not by its words: the section title above it carries the same
             // words, so a text match can pick the heading and then click nothing.
             rule.onNodeWithTag("settings-list").performScrollToIndex(0)
