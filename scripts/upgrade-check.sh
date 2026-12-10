@@ -53,6 +53,27 @@ tap() {
   sleep 1.5
 }
 
+# The same, but for a button that may be below the fold: uiautomator lists a row that
+# is off screen with bounds outside the screen, and a tap there does nothing.
+tap_visible() {
+  local i c x y
+  for i in 1 2 3 4 5; do
+    dump /tmp/ui.xml || true
+    if c=$(coords /tmp/ui.xml "$1"); then
+      x=${c% *}; y=${c#* }
+      if [ "$y" -gt 120 ] && [ "$y" -lt 2150 ]; then
+        adb shell input tap "$x" "$y"
+        sleep 1.5
+        return 0
+      fi
+    fi
+    adb shell input swipe 540 1600 540 900 300
+    sleep 1
+  done
+  echo "   (مقدرتش أوصل للزرار: $1)"
+  return 1
+}
+
 # The first text field on screen, whatever it currently holds.
 tap_field() {
   dump /tmp/ui.xml || true
@@ -112,7 +133,7 @@ adb shell input text "12000"
 adb shell input keyevent 4
 sleep 1
 shot 02-month-form
-tap "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
+tap_visible "ابدأ الشهر" || fail "مفيش «ابدأ الشهر»"
 # The write is a database call off the main thread; on a cold emulator it lands
 # seconds later, so the dashboard is waited for instead of assumed.
 for _ in $(seq 30); do
