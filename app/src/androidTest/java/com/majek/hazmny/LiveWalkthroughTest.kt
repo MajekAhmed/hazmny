@@ -3,6 +3,7 @@ package com.majek.hazmny
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -530,9 +531,23 @@ class LiveWalkthroughTest {
         step("settings-lock") {
             tapDescription("الإعدادات")
             awaitText("الإعدادات")
-            scrollSettingsTo("قفل التطبيق")
-            openRow("قفل التطبيق", "الرقم السري")
-            awaitText("الرقم السري")
+            // By its own tag, not by its words: the section title above it carries the same
+            // words, so a text match can pick the heading and then click nothing.
+            rule.onNodeWithTag("settings-list").performScrollToIndex(0)
+            rule.waitForIdle()
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasTestTag("settings-lock"))
+            rule.waitForIdle()
+            shot("lock-row-visible")
+            rule.onNodeWithTag("settings-lock").performClick()
+            rule.waitForIdle()
+            // A still of what the tap actually opened, before anything is awaited, so a
+            // failure here shows whether the screen changed or the test just looked for
+            // the wrong words.
+            shot("lock-screen-after-tap")
+            rule.waitUntil(10_000) {
+                rule.onAllNodes(hasTestTag("app-lock-screen")).fetchSemanticsNodes().isNotEmpty()
+            }
         }
 
         step("lock-set-pin") {
