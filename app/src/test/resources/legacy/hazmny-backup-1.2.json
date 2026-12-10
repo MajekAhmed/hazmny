@@ -2,24 +2,24 @@
   "app": "hazmny",
   "kind": "backup",
   "version": 1,
-  "at": "2026-11-28T19:41:00.000Z",
+  "at": "2026-05-09T10:20:00.000Z",
   "settings": {
     "onboarded": true,
     "currency": "EGP",
-    "monthStart": 21,
+    "monthStart": 15,
     "demo": false,
     "autoBackup": true,
-    "lastAutoBackup": "2026-11-28"
+    "lastAutoBackup": "2026-05-09"
   },
   "txs": [
-    { "id": "t1", "amount": 385.5, "cat": "food", "note": "سوبر ماركت", "date": "2026-11-05", "ts": 1762400000000 },
-    { "id": "t2", "amount": 400, "cat": "transport", "note": "", "date": "2026-11-25", "ts": 1764100000000 },
-    { "id": "t3", "amount": 95.25, "cat": "house", "note": "منظفات", "date": "2026-11-30", "ts": 1764500000000 },
-    { "id": "t4", "amount": 70, "cat": "card", "note": "كارد المشتريات", "date": "2026-10-02", "ts": 1760000000000 },
-    { "id": "t5", "amount": 50, "cat": "personal", "note": "", "date": "2026-10-21", "ts": 1761000000000 },
-    { "id": "t6", "amount": 60, "cat": "extra", "note": "تصليح", "date": "2026-11-21", "ts": 1763700000000 },
-    { "id": "t7", "amount": 45, "cat": "fun", "note": "قهوة", "date": "2026-11-06", "ts": 1762400000000, "demo": true },
-    { "id": "t8", "amount": 30, "cat": "food", "note": "تاريخ بايظ", "date": "2026-13-40", "ts": 1762400000000 },
-    { "id": "t9", "amount": 20, "cat": "health", "note": "من غير تاريخ", "ts": 1762400000000 }
+    { "id": "s1", "amount": 120.75, "cat": "food", "note": "بقالة", "date": "2026-04-02", "ts": 1775131200000 },
+    { "id": "s2", "amount": 45.5, "cat": "transport", "note": "", "date": "2026-04-16", "ts": 1776340800000 },
+    { "id": "s3", "amount": 88.25, "cat": "house", "note": "صابون", "date": "2026-05-03", "ts": 1777809600000 },
+    { "id": "s4", "amount": 210.0, "cat": "card", "note": "بطاقة", "date": "2026-03-20", "ts": 1774008000000 },
+    { "id": "s5", "amount": 60.0, "cat": "personal", "note": "", "date": "2026-05-15", "ts": 1778846400000 },
+    { "id": "s6", "amount": 75.5, "cat": "extra", "note": "صيانة", "date": "2026-05-28", "ts": 1779969600000 },
+    { "id": "s7", "amount": 33.33, "cat": "fun", "note": "سهرة", "date": "2026-04-20", "ts": 1776686400000, "demo": true },
+    { "id": "s8", "amount": 40.0, "cat": "food", "note": "تاريخ غلط", "date": "2026-02-31", "ts": 0 },
+    { "id": "s9", "amount": 25.0, "cat": "health", "note": "من غير تاريخ" }
   ]
 }

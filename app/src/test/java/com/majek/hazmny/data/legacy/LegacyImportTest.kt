@@ -60,18 +60,18 @@ class LegacyImportTest {
         assertEquals(6, result.rowsWritten)
         assertEquals(0, result.rowsAlreadyImported)
         assertEquals(2, result.rowsUnreadable)
-        assertEquals(106_075L, result.totalPiastres)
+        assertEquals(60_000L, result.totalPiastres)
 
-        // His periods, not calendar months: September, October, November 2026.
+        // The file's periods, not calendar months: March, April, May 2026.
         assertEquals(3, database.monthDao().getAll().size)
-        val october = database.monthDao().getByMonthYear(10, 2026)!!
-        val octoberRows = database.extraExpenseDao().getByMonth(october.id)
-        assertEquals(2, octoberRows.size)
-        assertTrue(octoberRows.any { it.description == "أكل وشرب · سوبر ماركت" })
-        assertEquals(38_550L, octoberRows.first { it.description.contains("سوبر ماركت") }.amount)
+        val april = database.monthDao().getByMonthYear(4, 2026)!!
+        val aprilRows = database.extraExpenseDao().getByMonth(april.id)
+        assertEquals(2, aprilRows.size)
+        assertTrue(aprilRows.any { it.description == "مصروف البيت · صابون" })
+        assertEquals(8_825L, aprilRows.first { it.description.contains("صابون") }.amount)
 
         // No salary was invented for a month that never had one.
-        assertEquals(0L, october.salaryAmount)
+        assertEquals(0L, april.salaryAmount)
         assertEquals(6, database.legacyImportDao().count())
     }
 
@@ -90,13 +90,13 @@ class LegacyImportTest {
 
     @Test
     fun aMonthHeAlreadyHasKeepsItsRowsAndGainsTheImportedOnes() = runBlocking {
-        val monthId = repository.createMonth(2026, 11, salaryPiastres = 800_000L, payday = 25)
+        val monthId = repository.createMonth(2026, 4, salaryPiastres = 800_000L, payday = 25)
         database.extraExpenseDao().insert(
             ExtraExpense(
                 monthId = monthId,
                 description = "تصليح المصعد",
                 amount = 30_000L,
-                date = LocalDate.of(2026, 11, 20)
+                date = LocalDate.of(2026, 4, 18)
             )
         )
 
@@ -105,7 +105,7 @@ class LegacyImportTest {
         val month = database.monthDao().getById(monthId)!!
         assertEquals("the salary he entered is untouched", 800_000L, month.salaryAmount)
         val rows = database.extraExpenseDao().getByMonth(monthId)
-        assertEquals(4, rows.size)   // his own row plus the three that belong to November
+        assertEquals(3, rows.size)   // the row already there plus the two that belong to April
         assertTrue(rows.any { it.description == "تصليح المصعد" && it.amount == 30_000L })
         assertEquals(2, result.monthsCreated)
     }
@@ -113,7 +113,7 @@ class LegacyImportTest {
     @Test
     fun aClosedMonthIsReportedRatherThanChanged() = runBlocking {
         val closed = database.monthDao().insert(
-            Month(month = 10, year = 2026, salaryAmount = 750_000L, salaryDay = 25, isClosed = true)
+            Month(month = 3, year = 2026, salaryAmount = 750_000L, salaryDay = 25, isClosed = true)
         )
 
         val result = repository.importLegacy(plan())

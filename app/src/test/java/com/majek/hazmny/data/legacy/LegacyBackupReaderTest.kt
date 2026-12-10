@@ -32,13 +32,13 @@ class LegacyBackupReaderTest {
         assertEquals(7, backup.txs.size)
         assertEquals(2, backup.droppedRows)          // the bad date and the row with no date
         assertEquals(1, backup.demoRows)              // the seeded row, kept but marked
-        assertEquals(21, backup.settings.monthStart)
+        assertEquals(15, backup.settings.monthStart)
         assertEquals("EGP", backup.settings.currency)
-        assertEquals("2026-11-28T19:41:00.000Z", backup.exportedAt)
+        assertEquals("2026-05-09T10:20:00.000Z", backup.exportedAt)
 
-        val grocery = backup.txs.first { it.id == "t1" }
-        assertEquals(38_550L, grocery.amountPiastres) // 385.5 pounds, not 385
-        assertEquals(LocalDate.of(2026, 11, 5), grocery.date)
+        val grocery = backup.txs.first { it.id == "s1" }
+        assertEquals(12_075L, grocery.amountPiastres) // 120.75 pounds, not 120
+        assertEquals(LocalDate.of(2026, 4, 2), grocery.date)
         assertEquals("أكل وشرب", grocery.categoryLabel)
     }
 
@@ -64,21 +64,21 @@ class LegacyBackupReaderTest {
     }
 
     @Test
-    fun hisPeriodsAreKeptWhenHisMonthStartsOnThe21st() {
+    fun periodsFollowTheMonthStartWhenItIsNotTheFirst() {
         val plan = LegacyPlanner.plan(LegacyBackupReader.parse(sample()))
 
         assertEquals(3, plan.months.size)
-        assertEquals(listOf(9 to 2026, 10 to 2026, 11 to 2026), plan.months.map { it.month to it.year })
+        assertEquals(listOf(3 to 2026, 4 to 2026, 5 to 2026), plan.months.map { it.month to it.year })
 
-        // The 5th of November falls in the period that started on 21 October, so it is
-        // October's row, which is the month it was spent in as far as he was concerned.
-        val october = plan.months.first { it.month == 10 }
-        assertEquals(listOf("t5", "t1"), october.rows.map { it.id })
-        // The 21st itself starts the new period.
-        assertEquals(listOf("t6", "t2", "t3"), plan.months.first { it.month == 11 }.rows.map { it.id })
+        // The 2nd of April falls in the period that started on 15 March, so it is March's
+        // row: that is the month it was spent in as far as the month start is concerned.
+        val march = plan.months.first { it.month == 3 }
+        assertEquals(listOf("s4", "s1"), march.rows.map { it.id })
+        // The 15th itself starts the new period.
+        assertEquals(listOf("s5", "s6"), plan.months.first { it.month == 5 }.rows.map { it.id })
 
         assertEquals(6, plan.importedRows)            // the demo row is not imported
-        assertEquals(106_075L, plan.totalPiastres)
+        assertEquals(60_000L, plan.totalPiastres)
         assertEquals(1, plan.demoRows)
         assertEquals(2, plan.droppedRows)
         assertFalse(plan.isEmpty)
@@ -97,10 +97,10 @@ class LegacyBackupReaderTest {
     fun aRowSaysWhatItWasWhenItLandsWithoutAnEnvelope() {
         val backup = LegacyBackupReader.parse(sample())
 
-        val noted = backup.txs.first { it.id == "t1" }
-        val bare = backup.txs.first { it.id == "t2" }
+        val noted = backup.txs.first { it.id == "s1" }
+        val bare = backup.txs.first { it.id == "s2" }
 
-        assertEquals("أكل وشرب · سوبر ماركت", LegacyPlanner.descriptionOf(noted))
+        assertEquals("أكل وشرب · بقالة", LegacyPlanner.descriptionOf(noted))
         assertEquals("مواصلات", LegacyPlanner.descriptionOf(bare))
     }
 
@@ -139,12 +139,12 @@ class LegacyBackupReaderTest {
     @Test
     fun eachMonthSaysWhereItsMoneyWent() {
         val plan = LegacyPlanner.plan(LegacyBackupReader.parse(sample()))
-        val november = plan.months.first { it.month == 11 }
+        val april = plan.months.first { it.month == 4 }
 
-        assertEquals(55_525L, november.totalPiastres)
+        assertEquals(13_375L, april.totalPiastres)
         assertEquals(
-            listOf("مواصلات" to 40_000L, "مصروف البيت" to 9_525L, "مصاريف اضافية" to 6_000L),
-            november.byCategory
+            listOf("مصروف البيت" to 8_825L, "مواصلات" to 4_550L),
+            april.byCategory
         )
     }
 }
