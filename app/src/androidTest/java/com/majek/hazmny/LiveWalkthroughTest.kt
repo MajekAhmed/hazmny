@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.majek.hazmny.theme.HazmnyActivity
+import com.majek.hazmny.ui.splash.SPLASH_TAG
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
@@ -76,6 +78,7 @@ class LiveWalkthroughTest {
         // photograph the splash screen while the compose tree was already idle.
         rule.waitForIdle()
         runCatching { awaitText("الرئيسية", 20_000) }
+        awaitSplashGone()
         settle()
     }
 
@@ -135,6 +138,7 @@ class LiveWalkthroughTest {
     private fun shot(name: String) {
         index += 1
         val base = "%02d-%s".format(index, name)
+        awaitSplashGone()
         runCatching {
             // The whole screen as the display shows it: a sheet over a screen is one picture,
             // and nothing can come from an older frame of a window that has not drawn yet.
@@ -175,6 +179,19 @@ class LiveWalkthroughTest {
         runCatching { Thread.sleep(ms) }
         runCatching { rule.waitForIdle() }
         runCatching { Thread.sleep(120) }
+    }
+
+    /**
+     * The logo sits over the shell for [holdMillis] plus its spring, and the shell composes
+     * underneath it, so steps run fine while the screen still shows the splash. Every picture
+     * taken in that window was a picture of the logo.
+     */
+    private fun awaitSplashGone(timeoutMs: Long = 15_000) {
+        runCatching {
+            rule.waitUntil(timeoutMs) {
+                rule.onAllNodesWithTag(SPLASH_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
+        }
     }
 
     private fun awaitText(text: String, timeoutMs: Long = 8_000) {

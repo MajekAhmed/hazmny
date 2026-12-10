@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.style.HazmnyStyle
@@ -29,6 +30,9 @@ import kotlinx.coroutines.delay
  * reading the database underneath, so the wait is not the splash time plus the load time.
  * [holdMillis] is only a floor.
  */
+/** Test hook: the on-device walkthrough waits for this tag to disappear. */
+const val SPLASH_TAG = "hazmny-splash"
+
 @Composable
 fun HazmnySplashScreen(
     modifier: Modifier = Modifier,
@@ -59,9 +63,13 @@ fun HazmnySplashScreen(
     )
 
     Box(
+        // Tagged so the on-device walkthrough can wait for the logo to go before it
+        // photographs a screen: the shell composes underneath, so every picture taken
+        // during the hold showed the splash instead of the step it was named after.
         modifier = modifier
             .fillMaxSize()
-            .background(HazmnyStyle.AnchorGradient),
+            .background(HazmnyStyle.AnchorGradient)
+            .testTag(SPLASH_TAG),
         contentAlignment = Alignment.Center
     ) {
         HazmnyLoadingMark(
