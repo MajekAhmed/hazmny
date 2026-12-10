@@ -77,7 +77,7 @@ class ImportFilesTest {
     }
 
     /**
-     * The fixtures come from the private notes repo, so a run without them skips these
+     * The fixtures are invented by scripts/make-fixtures.py, so a run without them skips these
      * tests instead of failing: no answer is not the same as a broken import.
      */
     private fun fixture(name: String): File {
@@ -189,8 +189,8 @@ class ImportFilesTest {
         val report = StringBuilder()
 
         listOf(
-            Triple(firstFile, 20, 1_166_500L),
-            Triple(secondFile, 380, 5_846_600L)
+            Triple(firstFile, 20, 2_100_000L),
+            Triple(secondFile, 380, 1_900_000L)
         ).forEach { (name, rows, totalPiastres) ->
             val text = fixture(name).readText()
             val backup = LegacyBackupReader.parse(text)
@@ -217,13 +217,13 @@ class ImportFilesTest {
 
     @Test
     fun b_pickerFromDownloadsShowsPreview() {
-        pickerShowsPreview(firstFile, "20", "11,665", "1")
+        pickerShowsPreview(firstFile, "20", "21,000", "1")
     }
 
     /** The second file goes through the same picker and the same screen. */
     @Test
     fun c_pickerSecondFileShowsPreview() {
-        pickerShowsPreview(secondFile, "380", "58,466", "2")
+        pickerShowsPreview(secondFile, "380", "19,000", "2")
     }
 
     /**
