@@ -12,14 +12,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.majek.hazmny.theme.HazmnyActivity
@@ -73,8 +71,12 @@ class LiveWalkthroughTest {
         shots = File(ctx.filesDir, "shots").apply { mkdirs() }
         mirror = shots
         // A fresh install has no PIN and the debug build seeds one month, so the
-        // dashboard is the first screen; give the seed a moment to land.
+        // dashboard is the first screen; give the seed a moment to land. Waiting for the
+        // home tab to exist matters for the evidence: the first step of a class used to
+        // photograph the splash screen while the compose tree was already idle.
         rule.waitForIdle()
+        runCatching { awaitText("الرئيسية", 20_000) }
+        settle()
     }
 
     /**
@@ -134,11 +136,11 @@ class LiveWalkthroughTest {
         index += 1
         val base = "%02d-%s".format(index, name)
         runCatching {
-            // The topmost window is what the person is looking at, so a sheet gets its own
-            // picture instead of the screen behind it.
-            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
-            val node = rule.onAllNodes(androidx.compose.ui.test.isRoot())[(roots - 1).coerceAtLeast(0)]
-            val bitmap: Bitmap = node.captureToImage().asAndroidBitmap()
+            // The whole screen as the display shows it: a sheet over a screen is one picture,
+            // and nothing can come from an older frame of a window that has not drawn yet.
+            // captureToImage() on the last root did exactly that: every picture was one step
+            // behind its own name, so a sheet appeared under the previous step's label.
+            val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             val out = java.io.ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             save("$base.png", out.toByteArray())
@@ -150,6 +152,7 @@ class LiveWalkthroughTest {
         try {
             block()
             rule.waitForIdle()
+            settle()
             shot(name)
         } catch (t: Throwable) {
             val reason = t.message?.lineSequence()?.firstOrNull() ?: t::class.java.simpleName
@@ -161,6 +164,17 @@ class LiveWalkthroughTest {
                 shot("FAILED-$name")
             }
         }
+    }
+
+    /**
+     * Compose being idle is not the same as the frame being on the display: a sheet animates
+     * in, and a screenshot taken at idle catches the screen before it. A short wait after idle
+     * is what makes each picture match the step it is named after.
+     */
+    private fun settle(ms: Long = 450) {
+        runCatching { Thread.sleep(ms) }
+        runCatching { rule.waitForIdle() }
+        runCatching { Thread.sleep(120) }
     }
 
     private fun awaitText(text: String, timeoutMs: Long = 8_000) {
