@@ -69,8 +69,8 @@ object PreviewMonth {
 
     val envelopes = listOf(
         Envelope(1L, "ظرف مصروف البيت", 300_000L),
-        Envelope(2L, "ظرف عليا", 155_000L),
-        Envelope(3L, "ظرف يونس", 50_000L),
+        Envelope(2L, "ظرف التعليم", 155_000L),
+        Envelope(3L, "ظرف المواصلات", 50_000L),
         Envelope(4L, "ظرف المرافق", 30_000L),
         Envelope(5L, "ظرف الأقساط", 70_000L),
         Envelope(6L, "ظرف الطوارئ", 0L),
@@ -80,15 +80,15 @@ object PreviewMonth {
     /** Newest first. Every spend in the month is one row here, nothing is summarised. */
     val entries = listOf(
         Entry(1, LocalDate.of(2026, 11, 18), "بقالة الشهر", "ظرف مصروف البيت", 85_000L, Kind.Envelope),
-        Entry(2, LocalDate.of(2026, 11, 16), "صيدلية", "ظرف عليا", 24_000L, Kind.Envelope),
+        Entry(2, LocalDate.of(2026, 11, 16), "صيدلية", "ظرف التعليم", 24_000L, Kind.Envelope),
         Entry(3, LocalDate.of(2026, 11, 15), "إنترنت", null, 19_000L, Kind.Online),
-        Entry(4, LocalDate.of(2026, 11, 14), "كتب المدرسة", "ظرف يونس", 20_000L, Kind.Envelope),
+        Entry(4, LocalDate.of(2026, 11, 14), "كتب المدرسة", "ظرف المواصلات", 20_000L, Kind.Envelope),
         Entry(5, LocalDate.of(2026, 11, 12), "تصليح المصعد", null, 30_000L, Kind.Extra),
         Entry(6, LocalDate.of(2026, 11, 10), "عشاء بره", "ظرف مصروف البيت", 45_000L, Kind.Envelope),
         Entry(7, LocalDate.of(2026, 11, 9), "كهرباء", null, 100_000L, Kind.Online),
         Entry(8, LocalDate.of(2026, 11, 8), "قسط الشهر", "ظرف الأقساط", 70_000L, Kind.Envelope),
         Entry(9, LocalDate.of(2026, 11, 6), "بنزين", "ظرف العمارة", 15_000L, Kind.Envelope),
-        Entry(10, LocalDate.of(2026, 11, 5), "كوافير", "ظرف عليا", 100_000L, Kind.Envelope),
+        Entry(10, LocalDate.of(2026, 11, 5), "كوافير", "ظرف التعليم", 100_000L, Kind.Envelope),
         Entry(11, LocalDate.of(2026, 11, 3), "مشتريات", "ظرف مصروف البيت", 50_000L, Kind.Envelope)
     )
 
@@ -133,40 +133,40 @@ object PreviewMonth {
     private val priorEnvelopeSpend: Map<Int, Map<String, Long>> = mapOf(
         6 to mapOf(
             "ظرف مصروف البيت" to 200_000L,
-            "ظرف عليا" to 110_000L,
-            "ظرف يونس" to 20_000L,
+            "ظرف التعليم" to 110_000L,
+            "ظرف المواصلات" to 20_000L,
             "ظرف المرافق" to 30_000L,
             "ظرف الأقساط" to 70_000L,
             "ظرف العمارة" to 15_000L
         ),
         7 to mapOf(
             "ظرف مصروف البيت" to 215_000L,
-            "ظرف عليا" to 125_000L,
-            "ظرف يونس" to 25_000L,
+            "ظرف التعليم" to 125_000L,
+            "ظرف المواصلات" to 25_000L,
             "ظرف المرافق" to 32_000L,
             "ظرف الأقساط" to 70_000L,
             "ظرف العمارة" to 18_000L
         ),
         8 to mapOf(
             "ظرف مصروف البيت" to 190_000L,
-            "ظرف عليا" to 140_000L,
-            "ظرف يونس" to 30_000L,
+            "ظرف التعليم" to 140_000L,
+            "ظرف المواصلات" to 30_000L,
             "ظرف المرافق" to 35_000L,
             "ظرف الأقساط" to 70_000L,
             "ظرف العمارة" to 20_000L
         ),
         9 to mapOf(
             "ظرف مصروف البيت" to 240_000L,
-            "ظرف عليا" to 150_000L,
-            "ظرف يونس" to 40_000L,
+            "ظرف التعليم" to 150_000L,
+            "ظرف المواصلات" to 40_000L,
             "ظرف المرافق" to 30_000L,
             "ظرف الأقساط" to 70_000L,
             "ظرف العمارة" to 25_000L
         ),
         10 to mapOf(
             "ظرف مصروف البيت" to 205_000L,
-            "ظرف عليا" to 115_000L,
-            "ظرف يونس" to 22_000L,
+            "ظرف التعليم" to 115_000L,
+            "ظرف المواصلات" to 22_000L,
             "ظرف المرافق" to 28_000L,
             "ظرف الأقساط" to 70_000L,
             "ظرف العمارة" to 16_000L

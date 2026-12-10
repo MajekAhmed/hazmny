@@ -9,7 +9,7 @@ import java.time.LocalDate
 
 /**
  * A بند inside one envelope of one month: a named line with its own value and a
- * paid mark (his example: ظرف عليا holds درس عربي، درس انجليزي، درس ماث).
+ * paid mark (his example: ظرف التعليم holds درس عربي، درس انجليزي، درس ماث).
  *
  * The paid mark is a status only. It never changes the item's value and never
  * moves money between envelopes - the cash physically sits in one envelope.

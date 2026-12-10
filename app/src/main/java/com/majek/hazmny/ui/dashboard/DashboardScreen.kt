@@ -1038,9 +1038,9 @@ val DashboardPreviewStateSixMonths = DashboardPreviewState.copy(
     periodMonths = 6,
     periodSpending = listOf(
         PeriodSpendUi("مصروف البيت", 10_800_00L),
-        PeriodSpendUi("عليا", 7_440_00L),
+        PeriodSpendUi("التعليم", 7_440_00L),
         PeriodSpendUi("الأقساط", 4_200_00L),
-        PeriodSpendUi("يونس", 1_200_00L),
+        PeriodSpendUi("المواصلات", 1_200_00L),
         PeriodSpendUi("العمارة", 900_00L)
     )
 )

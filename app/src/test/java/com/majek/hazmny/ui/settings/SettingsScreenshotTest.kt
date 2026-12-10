@@ -48,8 +48,8 @@ class SettingsScreenshotTest {
         isLoading = false,
         envelopes = listOf(
             SettingsEnvelopeRow(1, "مصروف البيت", true),
-            SettingsEnvelopeRow(2, "عليا", true),
-            SettingsEnvelopeRow(3, "يونس", true),
+            SettingsEnvelopeRow(2, "التعليم", true),
+            SettingsEnvelopeRow(3, "المواصلات", true),
             SettingsEnvelopeRow(4, "المرافق", true),
             SettingsEnvelopeRow(5, "الطوارئ", true),
             SettingsEnvelopeRow(6, "الخروج", true),

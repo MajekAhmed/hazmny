@@ -92,8 +92,8 @@ class EnvelopesScreenshotTest {
             // Three directions of the month-over-month line: down, up and unchanged.
             // The rest carry no comparison, which is what a first month looks like.
             envelope(1, "مصروف البيت", 3_000, 1_800, previousSpent = 2_050),
-            envelope(2, "عليا", 1_550, 1_240, previousSpent = 1_000),
-            envelope(3, "يونس", 500, 200, previousSpent = 200),
+            envelope(2, "التعليم", 1_550, 1_240, previousSpent = 1_000),
+            envelope(3, "المواصلات", 500, 200, previousSpent = 200),
             envelope(4, "المرافق", 300, 0),
             envelope(5, "الأقساط", 700, 700),
             envelope(6, "ظرف الطوارئ", 0, 0),

@@ -24,8 +24,8 @@ class MonthSummaryImageTest {
         remainingPiastres = 292_000L,
         envelopes = listOf(
             ShareEnvelopeRow("ظرف مصروف البيت", 1_490_00L, 3_000_00L),
-            ShareEnvelopeRow("ظرف عليا", 240_00L, 600_00L),
-            ShareEnvelopeRow("ظرف يونس", 200_00L, 500_00L),
+            ShareEnvelopeRow("ظرف التعليم", 240_00L, 600_00L),
+            ShareEnvelopeRow("ظرف المواصلات", 200_00L, 500_00L),
             ShareEnvelopeRow("ظرف المرافق", 60_00L, 600_00L)
         )
     )

@@ -14,8 +14,8 @@ class HistoryRemainingTest {
 
     private val envelopes = listOf(
         HistoryEnvelopeRow(1, "مصروف البيت", 300_000L, 268_000L),
-        HistoryEnvelopeRow(2, "عليا", 155_000L, 155_000L),
-        HistoryEnvelopeRow(3, "يونس", 50_000L, 32_000L)
+        HistoryEnvelopeRow(2, "التعليم", 155_000L, 155_000L),
+        HistoryEnvelopeRow(3, "المواصلات", 50_000L, 32_000L)
     )
 
     private val month = Month(

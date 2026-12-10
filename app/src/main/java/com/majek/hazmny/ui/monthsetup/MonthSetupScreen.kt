@@ -384,8 +384,8 @@ val MonthSetupPreviewState = MonthSetupUiState(
     payday = 25,
     envelopes = listOf(
         EnvelopeAllocationUi(1L, "ظرف مصروف البيت", "3,000"),
-        EnvelopeAllocationUi(2L, "ظرف عليا", "1,550"),
-        EnvelopeAllocationUi(3L, "ظرف يونس", "500"),
+        EnvelopeAllocationUi(2L, "ظرف التعليم", "1,550"),
+        EnvelopeAllocationUi(3L, "ظرف المواصلات", "500"),
         EnvelopeAllocationUi(4L, "ظرف المرافق", "300")
     )
 )

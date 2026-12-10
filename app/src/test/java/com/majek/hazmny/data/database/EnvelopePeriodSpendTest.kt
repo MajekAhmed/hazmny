@@ -47,7 +47,7 @@ class EnvelopePeriodSpendTest {
     @Test
     fun spendingAddsUpAcrossTheWindowAndNotBefore() = runBlocking {
         val home = db.envelopeDao().insert(Envelope(name = "مصروف البيت"))
-        val alia = db.envelopeDao().insert(Envelope(name = "عليا"))
+        val alia = db.envelopeDao().insert(Envelope(name = "التعليم"))
 
         val october = db.monthDao().insert(
             Month(month = 10, year = 2026, salaryAmount = 0L, salaryDay = 25)
@@ -75,13 +75,13 @@ class EnvelopePeriodSpendTest {
         val threeMonths = repository.getEnvelopeSpendOverMonths(november, 3)
             .associate { it.name to it.spent }
         assertEquals(80_000L, threeMonths["مصروف البيت"])
-        assertEquals(20_000L, threeMonths["عليا"])
+        assertEquals(20_000L, threeMonths["التعليم"])
 
         // The month alone: only November's rows, and the same envelope still appears once.
         val oneMonth = repository.getEnvelopeSpendOverMonths(november, 1)
             .associate { it.name to it.spent }
         assertEquals(30_000L, oneMonth["مصروف البيت"])
-        assertEquals(20_000L, oneMonth["عليا"])
+        assertEquals(20_000L, oneMonth["التعليم"])
 
         // A window that starts after October must not reach back into it.
         val sixMonths = repository.getEnvelopeSpendOverMonths(november, 6)

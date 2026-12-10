@@ -32,8 +32,8 @@ class HistoryScreenshotTest {
     // words cannot carry two different figures a tap apart.
     private val novemberEnvelopes = listOf(
         HistoryEnvelopeRow(11, "مصروف البيت", 300_000L, 268_000L),
-        HistoryEnvelopeRow(12, "عليا", 155_000L, 155_000L),
-        HistoryEnvelopeRow(13, "يونس", 50_000L, 32_000L),
+        HistoryEnvelopeRow(12, "التعليم", 155_000L, 155_000L),
+        HistoryEnvelopeRow(13, "المواصلات", 50_000L, 32_000L),
         HistoryEnvelopeRow(14, "المرافق", 30_000L, 41_000L),
         HistoryEnvelopeRow(15, "الطوارئ", 20_000L, 0L),
         HistoryEnvelopeRow(16, "الخروج", 40_000L, 37_000L),
@@ -44,8 +44,8 @@ class HistoryScreenshotTest {
 
     private val octoberEnvelopes = listOf(
         HistoryEnvelopeRow(1, "مصروف البيت", 300_000L, 268_000L),
-        HistoryEnvelopeRow(2, "عليا", 155_000L, 155_000L),
-        HistoryEnvelopeRow(3, "يونس", 50_000L, 32_000L),
+        HistoryEnvelopeRow(2, "التعليم", 155_000L, 155_000L),
+        HistoryEnvelopeRow(3, "المواصلات", 50_000L, 32_000L),
         HistoryEnvelopeRow(4, "المرافق", 30_000L, 41_000L),
         HistoryEnvelopeRow(5, "الطوارئ", 20_000L, 0L),
         HistoryEnvelopeRow(6, "الخروج", 40_000L, 37_000L),

@@ -30,6 +30,6 @@ class EnvelopeBalanceUiTest {
     @Test
     fun zeroAllocationEnvelopeIsNotEnabled() {
         assertFalse(EnvelopeBalanceUi(1L, "ظرف السيارة", 0L, 0L).isEnabled)
-        assertTrue(EnvelopeBalanceUi(2L, "ظرف يونس", 50_000L, 0L).isEnabled)
+        assertTrue(EnvelopeBalanceUi(2L, "ظرف المواصلات", 50_000L, 0L).isEnabled)
     }
 }
