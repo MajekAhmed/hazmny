@@ -15,6 +15,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -216,11 +217,33 @@ class LiveWalkthroughTest {
      * on the label's centre sometimes lands on the row's padding and does nothing, so the
      * row's own accessibility action is the fallback rather than a longer wait.
      */
+    /**
+     * Scrolls the settings list to [label], always starting from the top.
+     *
+     * The list keeps its scroll position in the back stack, so a step that follows one which
+     * scrolled to the bottom comes back to the bottom. There the target row can already be
+     * composed just above the fold, and performScrollToNode then does nothing: the row is in
+     * the tree but not on screen, so its click lands outside the window and the screen never
+     * changes. Jumping to the first item first makes the target genuinely off screen, which is
+     * the case performScrollToNode actually handles.
+     */
+    private fun scrollSettingsTo(label: String) {
+        rule.onNodeWithTag("settings-list").performScrollToIndex(0)
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-list")
+            .performScrollToNode(hasText(label, substring = true))
+        rule.waitForIdle()
+    }
+
     private fun openRow(label: String, expect: String) {
         val rows = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
         if (rows.fetchSemanticsNodes().isEmpty()) {
             rule.onAllNodesWithText(label, substring = true).onFirst().performClick()
         } else {
+            // A row that is composed but only half on screen would take a click outside the
+            // window and the screen would never change, so bring it fully into view first.
+            runCatching { rows.onFirst().performScrollTo() }
+            rule.waitForIdle()
             rows.onFirst().performClick()
             rule.waitForIdle()
             if (rule.onAllNodesWithText(expect, substring = true).fetchSemanticsNodes().isEmpty()) {
@@ -410,9 +433,7 @@ class LiveWalkthroughTest {
         step("settings-envelopes") {
             // A LazyColumn only composes what is on screen, so a row below the fold is
             // not in the tree at all: the list itself has to scroll to it.
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("الأظرف", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("الأظرف")
             rule.onAllNodesWithText("الأظرف", substring = true).onFirst().performClick()
             awaitText("ظرف")
         }
@@ -421,9 +442,7 @@ class LiveWalkthroughTest {
         step("envelope-add") {
             // The pill is the last item of the envelopes section, below the fold: a click
             // without scrolling lands on the bar instead.
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("إضافة ظرف", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("إضافة ظرف")
             tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار")
             runCatching { typeInto(1, "500") }
@@ -434,9 +453,7 @@ class LiveWalkthroughTest {
         }
 
         step("envelope-add-second") {
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("إضافة ظرف", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("إضافة ظرف")
             tapAction("إضافة ظرف")
             typeInto(0, "ظرف اختبار ٢")
             runCatching { typeInto(1, "300") }
@@ -463,9 +480,7 @@ class LiveWalkthroughTest {
         }
 
         step("settings-income") {
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("مصادر الدخل", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("مصادر الدخل")
             openRow("مصادر الدخل", "إجمالي الدخل")
             awaitText("إجمالي الدخل")
         }
@@ -494,9 +509,7 @@ class LiveWalkthroughTest {
         step("month-setup-from-settings") {
             tapDescription("الإعدادات")
             awaitText("الإعدادات")
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("إعداد الشهر", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("إعداد الشهر")
             openRow("إعداد الشهر", "شهر جديد")
             awaitText("شهر جديد")
             // Back to the dashboard before the next step. home() looks for the word
@@ -517,9 +530,7 @@ class LiveWalkthroughTest {
         step("settings-lock") {
             tapDescription("الإعدادات")
             awaitText("الإعدادات")
-            rule.onNodeWithTag("settings-list")
-                .performScrollToNode(hasText("قفل التطبيق", substring = true))
-            rule.waitForIdle()
+            scrollSettingsTo("قفل التطبيق")
             openRow("قفل التطبيق", "الرقم السري")
             awaitText("الرقم السري")
         }

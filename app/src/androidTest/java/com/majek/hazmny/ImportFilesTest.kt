@@ -241,7 +241,14 @@ class ImportFilesTest {
         // The picker's list re-renders between finding the row and tapping it, which leaves
         // a stale handle, so the find and the tap are retried together.
         var arrived = false
-        repeat(3) { attempt ->
+        repeat(5) { attempt ->
+            // A failed attempt can leave us back in the app, with the picker gone.
+            runCatching {
+                if (device.hasObject(By.textContains("قبل ما نستورد"))) {
+                    tapText("اختار الملف")
+                    device.waitForIdle()
+                }
+            }
             var row = device.wait(Until.findObject(By.text(file)), 6_000)
             if (row == null) {
                 // Every handle from the picker can go stale between finding and tapping,
@@ -255,6 +262,12 @@ class ImportFilesTest {
                 runCatching { downloads?.click() }
                 device.waitForIdle()
                 row = device.wait(Until.findObject(By.text(file)), 8_000)
+                if (row == null) {
+                    // Downloads can be scrolled: the row may be below the fold.
+                    runCatching { device.swipe(540, 1500, 540, 700, 20) }
+                    device.waitForIdle()
+                    row = device.wait(Until.findObject(By.text(file)), 5_000)
+                }
             }
             if (row != null) {
                 runCatching { row.click() }
