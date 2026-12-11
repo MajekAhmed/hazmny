@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>سياسة الخصوصية — حزمني | Privacy Policy — Hazmny</title>
+<title>Privacy Policy - حزمني</title>
 <style>
   :root { color-scheme: light; }
   body { font-family: -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", Arial, sans-serif;
          max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; line-height: 1.85;
          color: #16233a; background: #f4f6fa; }
+  .top { border-bottom: 2px solid #16324f; padding-bottom: 1rem; margin-bottom: 1.25rem; }
+  .brand { margin: 0 0 .25rem; color: #5a6b85; font-size: .95rem; letter-spacing: .02em; }
+  h1.policy { font-size: 2.1rem; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+  .policy-ar { font-size: 1.25rem; font-weight: 700; margin: .35rem 0 0; }
   h1 { font-size: 1.6rem; margin-bottom: .25rem; }
   h2 { font-size: 1.15rem; margin-top: 2rem; border-top: 1px solid #d8dfea; padding-top: 1.25rem; }
   h3 { font-size: 1rem; margin-bottom: .25rem; }
@@ -22,8 +26,12 @@
 </head>
 <body>
 
-<h1>سياسة الخصوصية — تطبيق حزمني</h1>
-<p class="sub">آخر تحديث: ٩ ديسمبر ٢٠٢٦</p>
+<header class="top">
+  <p class="brand">Hazmny · حزمني</p>
+  <h1 class="policy" dir="ltr" style="text-align: right">Privacy Policy</h1>
+  <p class="policy-ar">سياسة الخصوصية — تطبيق حزمني</p>
+  <p class="sub" style="margin:.5rem 0 0">آخر تحديث: ١١ ديسمبر ٢٠٢٦<br><span dir="ltr" style="display:inline-block">Last updated: 11 December 2026</span></p>
+</header>
 
 <p>حزمني تطبيق لميزانية البيت الشهرية. الخلاصة في سطر واحد: <strong>كل بياناتك بتفضل على تليفونك، والتطبيق مش بيبعت أي حاجة لأي مكان.</strong></p>
 
@@ -35,6 +43,7 @@
   <li>اسمك في «الملف الشخصي» لو اخترت تكتبه (اختياري).</li>
   <li>إعدادات التطبيق: اللغة، حجم الخط، والإشعارات.</li>
   <li>الرقم السري لقفل التطبيق، لو فعّلته: بيتخزن <strong>بصمة مشفّرة (PBKDF2 مع salt)</strong>، مش النص نفسه.</li>
+  <li>لو التطبيق وقع، بيكتب تقرير عن الخطأ في ملف جوه التطبيق على جهازك، عشان تقدر تشوفه بنفسك؛ الملف ده مش بيتبعت لأي مكان وبيتمسح أول ما التطبيق يقوم سليم.</li>
 </ul>
 
 <h2>٢. إيه اللي التطبيق مبيعملوش</h2>
@@ -68,8 +77,8 @@
 <p>أي سؤال عن الخصوصية: <a href="https://github.com/MajekAhmed/hazmny/issues">افتح Issue في مستودع التطبيق على GitHub</a>.</p>
 
 <section class="en">
-<h1>Privacy Policy — Hazmny</h1>
-<p class="sub">Last updated: 9 December 2026</p>
+<h2>Privacy Policy — Hazmny</h2>
+<p class="sub">Last updated: 11 December 2026</p>
 
 <p>Hazmny is a monthly household budgeting app. In one line: <strong>all your data stays on your phone, and the app never sends anything anywhere.</strong></p>
 
@@ -81,6 +90,7 @@
   <li>The name in “Profile”, only if you choose to enter one (optional).</li>
   <li>App settings: language, font size, and notifications.</li>
   <li>The app-lock PIN, if you enable it, is stored as a <strong>salted PBKDF2 hash</strong>, never as the number itself.</li>
+  <li>If the app crashes, it writes a crash report to a file inside the app on your device so you can read it yourself; that file is never sent anywhere and is cleared the next time the app starts cleanly.</li>
 </ul>
 
 <h2>2. What the app does not do</h2>
