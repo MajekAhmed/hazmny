@@ -72,6 +72,16 @@ class LedgerUpgradeV14Test {
         Dispatchers.resetMain()
     }
 
+    /** The wizard and the repository hop to other threads, so wait for them instead of racing. */
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(20)
+        }
+        throw AssertionError("timed out waiting for $what")
+    }
+
     private fun openWithMigrations(): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
             .addMigrations(
@@ -318,6 +328,7 @@ class LedgerUpgradeV14Test {
         // And the wizard opens filled from that ledger rather than empty.
         val viewModel = OnboardingViewModel(repository)
         viewModel.load(1)
+        await("the wizard to read his ledger") { viewModel.state.value.salaryText.isNotEmpty() }
         assertEquals("10,000", viewModel.state.value.salaryText)
         assertEquals(21, viewModel.state.value.payday)
 
@@ -327,6 +338,7 @@ class LedgerUpgradeV14Test {
         assertEquals(before, snapshotOf(monthId, monthEnvelopeId))
 
         viewModel.skipAll()
+        await("the skip to finish") { !viewModel.state.value.isSaving }
         assertEquals(before, snapshotOf(monthId, monthEnvelopeId))
 
         // The ledger is still the same month, the same allocation and the same entry.
@@ -362,6 +374,7 @@ class LedgerUpgradeV14Test {
 
         val viewModel = OnboardingViewModel(repository)
         viewModel.load(2)
+        await("the wizard to read the envelopes") { viewModel.state.value.envelopes.isNotEmpty() }
         viewModel.onSalaryChange("10,000")
         viewModel.suggestSplit()
 

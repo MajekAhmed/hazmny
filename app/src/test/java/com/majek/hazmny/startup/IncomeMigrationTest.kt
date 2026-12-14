@@ -93,7 +93,7 @@ class IncomeMigrationTest {
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(9, db.version)
+            assertEquals(10, db.version)
 
             // The salary is still where it was.
             db.query("SELECT `salary_amount` FROM `Month` WHERE `id` = 1").use { cursor ->

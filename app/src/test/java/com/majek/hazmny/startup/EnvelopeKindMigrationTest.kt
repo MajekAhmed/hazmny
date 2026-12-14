@@ -86,7 +86,7 @@ class EnvelopeKindMigrationTest {
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(9, db.version)
+            assertEquals(10, db.version)
 
             db.query("SELECT `name`, `kind` FROM `Envelope` ORDER BY `id`").use { cursor ->
                 assertEquals(2, cursor.count)

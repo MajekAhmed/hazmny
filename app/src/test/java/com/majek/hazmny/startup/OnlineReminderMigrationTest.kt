@@ -79,7 +79,7 @@ class OnlineReminderMigrationTest {
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(9, db.version)
+            assertEquals(10, db.version)
 
             db.query("SELECT `name`, `reminder_at` FROM `OnlineObligation` WHERE `id` = 1").use { cursor ->
                 assertTrue(cursor.moveToFirst())

@@ -75,7 +75,7 @@ class LegacyImportMigrationTest {
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(9, db.version)
+            assertEquals(10, db.version)
 
             db.execSQL(
                 "INSERT INTO `LegacyImportRow` (`legacy_id`, `month_id`, `imported_at`) " +
