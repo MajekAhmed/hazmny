@@ -75,6 +75,15 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
                 .map { PeriodSpendUi(it.name, it.spent) }
 
+        val monthEnvelopes = repository.getMonthEnvelopes(month.id)
+        val setup = SetupChecklistUi(
+            salaryDone = month.salaryAmount > 0L,
+            envelopesDone = monthEnvelopes.any { it.allocatedAmount > 0L },
+            obligationsDone = repository.getOnlineObligations().any { it.isActive },
+            installmentsDone = repository.getInstallments().isNotEmpty(),
+            firstExpenseDone = recent.isNotEmpty()
+        )
+
         return DashboardUiState(
             isLoading = false,
             hasMonth = true,
@@ -89,6 +98,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             remainingPiastres = summary.remaining,
             extraSpentPiastres = summary.extraSpent,
             envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
+            setup = setup,
             periodMonths = periodMonths.value,
             periodSpending = periodSpending,
             recent = recent.map {

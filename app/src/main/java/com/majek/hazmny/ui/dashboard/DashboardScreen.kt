@@ -106,7 +106,12 @@ fun DashboardScreen(
     onOpenExtra: () -> Unit = {},
     /** The ring's window: 1, 3 or 6 months. */
     onPeriodChange: (Int) -> Unit = {},
-    onOpenReports: () -> Unit = {}
+    onOpenReports: () -> Unit = {},
+    /** Opens one onboarding step from the setup card; the step number is the checklist row. */
+    onOpenSetupStep: (Int) -> Unit = {},
+    /** The fifth row: record the first expense. */
+    onRecordFirstExpense: () -> Unit = {},
+    onDismissSetup: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -122,7 +127,10 @@ fun DashboardScreen(
                 state = state,
                 onEnvelopeClick = onEnvelopeClick,
                 onSeeAllEnvelopes = onSeeAllEnvelopes,
-                locale = locale
+                locale = locale,
+                onOpenSetupStep = onOpenSetupStep,
+                onRecordFirstExpense = onRecordFirstExpense,
+                onDismissSetup = onDismissSetup
             )
         }
 
@@ -137,7 +145,10 @@ private fun DashboardContent(
     locale: Locale,
     onOpenExtra: () -> Unit = {},
     onPeriodChange: (Int) -> Unit = {},
-    onOpenReports: () -> Unit = {}
+    onOpenReports: () -> Unit = {},
+    onOpenSetupStep: (Int) -> Unit = {},
+    onRecordFirstExpense: () -> Unit = {},
+    onDismissSetup: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -152,6 +163,16 @@ private fun DashboardContent(
         verticalArrangement = Arrangement.spacedBy(HazmnySpacing.sm)
     ) {
         item { SalaryCard(state = state, locale = locale) }
+        if (state.setup.visible) {
+            item {
+                SetupChecklistCard(
+                    setup = state.setup,
+                    onOpenStep = onOpenSetupStep,
+                    onRecordExpense = onRecordFirstExpense,
+                    onDismiss = onDismissSetup
+                )
+            }
+        }
         item { SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra) }
         item { SpendingDonut(state = state, onPeriodChange = onPeriodChange) }
         item { ReportsEntry(onClick = onOpenReports) }

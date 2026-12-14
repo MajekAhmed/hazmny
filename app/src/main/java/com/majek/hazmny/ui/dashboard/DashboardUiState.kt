@@ -40,8 +40,35 @@ data class DashboardUiState(
      * Spending per envelope over [periodMonths]. Empty when the period is the month
      * itself, where [envelopes] already holds the figures.
      */
-    val periodSpending: List<PeriodSpendUi> = emptyList()
+    val periodSpending: List<PeriodSpendUi> = emptyList(),
+
+    /** The setup checklist under the salary card, in whichever of its states it is in. */
+    val setup: SetupChecklistUi = SetupChecklistUi()
 )
+
+/**
+ * The five things that make a month complete. Four are the onboarding steps and the fifth is the
+ * first expense, which is the only one the app cannot do for him.
+ */
+data class SetupChecklistUi(
+    val salaryDone: Boolean = false,
+    val envelopesDone: Boolean = false,
+    val obligationsDone: Boolean = false,
+    val installmentsDone: Boolean = false,
+    val firstExpenseDone: Boolean = false,
+    val dismissed: Boolean = false
+) {
+    val doneCount: Int
+        get() = listOf(salaryDone, envelopesDone, obligationsDone, installmentsDone, firstExpenseDone)
+            .count { it }
+
+    val total: Int get() = 5
+
+    val allDone: Boolean get() = doneCount == total
+
+    /** The card is only worth its space while something is left to do and he has not closed it. */
+    val visible: Boolean get() = !dismissed
+}
 
 /** One envelope's total spend over the ring's period. */
 data class PeriodSpendUi(

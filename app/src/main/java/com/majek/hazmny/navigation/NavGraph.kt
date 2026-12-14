@@ -72,6 +72,7 @@ import androidx.navigation.navArgument
 import com.majek.hazmny.ui.dashboard.DashboardHeader
 import com.majek.hazmny.R
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.prefs.SetupPrefs
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.ui.components.GooeyNavBar
@@ -377,6 +378,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     onEnvelopeClick = { id -> navController.navigate(Routes.envelopeDetail(id)) },
                     onSeeAllEnvelopes = { navController.navigateToTab(Routes.Envelopes) },
                     onAddMonth = { navController.navigate(Routes.onboarding(1)) },
+                    onOpenSetupStep = { step -> navController.navigate(Routes.onboarding(step)) },
+                    onRecordFirstExpense = { showAddSheet = true },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     refreshKey = savedCount
@@ -541,6 +544,8 @@ private fun DashboardRoute(
     onAddMonth: () -> Unit,
     onOpenExtra: () -> Unit = {},
     onOpenReports: () -> Unit = {},
+    onOpenSetupStep: (Int) -> Unit = {},
+    onRecordFirstExpense: () -> Unit = {},
     refreshKey: Int = 0
 ) {
     val context = LocalContext.current
@@ -568,8 +573,11 @@ private fun DashboardRoute(
         onDispose { dashboardLifecycle.lifecycle.removeObserver(observer) }
     }
 
+    // Closing the setup card is the one piece of it that is not in the database.
+    var setupDismissed by remember { mutableStateOf(SetupPrefs.isDismissed(context)) }
+
     DashboardScreen(
-        state = state,
+        state = state.copy(setup = state.setup.copy(dismissed = setupDismissed)),
         locale = locale,
         onEnvelopeClick = onEnvelopeClick,
         onSeeAllEnvelopes = onSeeAllEnvelopes,
@@ -577,6 +585,12 @@ private fun DashboardRoute(
         onOpenExtra = onOpenExtra,
         onPeriodChange = viewModel::setPeriod,
         onOpenReports = onOpenReports,
+        onOpenSetupStep = onOpenSetupStep,
+        onRecordFirstExpense = { onRecordFirstExpense() },
+        onDismissSetup = {
+            SetupPrefs.setDismissed(context, true)
+            setupDismissed = true
+        },
         onRetry = viewModel::refresh
     )
 }
