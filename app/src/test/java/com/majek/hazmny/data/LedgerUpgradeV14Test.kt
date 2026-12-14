@@ -122,10 +122,26 @@ class LedgerUpgradeV14Test {
         val december = insertV13Month(month = 12, year = 2025, salary = 950_000L, payday = 21, closed = true)
         val january = insertV13Month(month = 1, year = 2026, salary = 1_000_000L, payday = 21, closed = false)
 
-        // Rewind the file to the shape and version v13 shipped, keeping its rows.
+        // Rewind the file to the shape and version v13 shipped, keeping its rows: the v9 table
+        // had no label columns, so it is rebuilt with the v9 columns and its index.
         val raw = database.openHelper.writableDatabase
-        raw.execSQL("ALTER TABLE `Month` DROP COLUMN `label_month`")
-        raw.execSQL("ALTER TABLE `Month` DROP COLUMN `label_year`")
+        raw.execSQL("PRAGMA foreign_keys=OFF")
+        raw.execSQL(
+            "CREATE TABLE `Month_v9` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`month` INTEGER NOT NULL, `year` INTEGER NOT NULL, " +
+                "`salary_amount` INTEGER NOT NULL, `salary_day` INTEGER NOT NULL, " +
+                "`is_closed` INTEGER NOT NULL, " +
+                "`created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL)"
+        )
+        raw.execSQL(
+            "INSERT INTO `Month_v9` (id, month, year, salary_amount, salary_day, is_closed, created_at, updated_at) " +
+                "SELECT id, month, year, salary_amount, salary_day, is_closed, created_at, updated_at FROM `Month`"
+        )
+        raw.execSQL("DROP TABLE `Month`")
+        raw.execSQL("ALTER TABLE `Month_v9` RENAME TO `Month`")
+        raw.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_Month_month_year` ON `Month` (`month`, `year`)")
+        raw.execSQL("PRAGMA foreign_keys=ON")
         raw.version = 9
         database.close()
 
@@ -192,7 +208,10 @@ class LedgerUpgradeV14Test {
         // Totals: the allocation and the spend are exactly what was written.
         assertEquals(400_000L, summary.cashAllocated)
         assertEquals(200_000L, summary.cashSpent)
-        assertEquals(200_000L, summary.remaining)
+        // The envelope's own remainder is allocation minus what went out of it.
+        assertEquals(200_000L, repository.getEnvelopeRemaining(monthEnvelopeId, 400_000L))
+        // And the month's unallocated money is unchanged by the payday rule.
+        assertEquals(600_000L, summary.remaining)
     }
 
     // ---------------------------------------------------------------------------------------
@@ -288,19 +307,24 @@ class LedgerUpgradeV14Test {
             id
         }
 
-        val before = snapshot()
+        val before = snapshotOf(monthId, monthEnvelopeId)
 
+        // The dashboard opens on his ledger, not on a first run: there is a month to show.
+        assertNotNull(runBlocking(Dispatchers.IO) { repository.getLatestMonth() })
+
+        // And the wizard opens filled from that ledger rather than empty.
         val viewModel = OnboardingViewModel(repository)
         viewModel.load(1)
-        assertNotNull(viewModel.state.value.monthId)
+        assertEquals("10,000", viewModel.state.value.salaryText)
+        assertEquals(21, viewModel.state.value.payday)
 
         // «تخطي الخطوة» four times, then «تخطي الكل»: the whole wizard walked past.
         repeat(4) { viewModel.skipStep() }
         assertTrue(viewModel.state.value.finished)
-        assertEquals(before, snapshot())
+        assertEquals(before, snapshotOf(monthId, monthEnvelopeId))
 
         viewModel.skipAll()
-        assertEquals(before, snapshot())
+        assertEquals(before, snapshotOf(monthId, monthEnvelopeId))
 
         // The ledger is still the same month, the same allocation and the same entry.
         val month = runBlocking(Dispatchers.IO) { database.monthDao().getById(monthId) }!!
@@ -346,17 +370,21 @@ class LedgerUpgradeV14Test {
         assertEquals(allocationsBefore, allocationsAfter)
     }
 
-    /** Everything that would count as "his ledger", without the timestamps a save may touch. */
-    private fun snapshot(): String = runBlocking(Dispatchers.IO) {
-        val months = database.monthDao().getAll()
+    /**
+     * The rows that existed before the wizard ran: that month, its allocations and its entries.
+     * A skip is allowed to open today's month, because that is what the wizard is for; it is not
+     * allowed to change a single thing that was already there.
+     */
+    private fun snapshotOf(monthId: Long, monthEnvelopeId: Long): String = runBlocking(Dispatchers.IO) {
+        val month = database.monthDao().getById(monthId)!!
+        val allocations = database.monthEnvelopeDao().getByMonth(monthId)
             .sortedBy { it.id }
-            .joinToString("|") { "${it.id},${it.month},${it.year},${it.salaryAmount},${it.salaryDay},${it.isClosed}" }
-        val allocations = database.monthEnvelopeDao().getAllForBackup()
-            .sortedBy { it.id }
-            .joinToString("|") { "${it.id},${it.monthId},${it.envelopeId},${it.allocatedAmount}" }
+            .joinToString("|") { "${it.id},${it.envelopeId},${it.allocatedAmount}" }
         val entries = database.envelopeEntryDao().getAllForBackup()
+            .filter { it.monthEnvelopeId == monthEnvelopeId }
             .sortedBy { it.id }
-            .joinToString("|") { "${it.id},${it.monthEnvelopeId},${it.description},${it.amount},${it.date}" }
-        "$months#$allocations#$entries"
+            .joinToString("|") { "${it.id},${it.description},${it.amount},${it.date}" }
+        "${month.id},${month.month},${month.year},${month.salaryAmount},${month.salaryDay},${month.isClosed}" +
+            "#$allocations#$entries"
     }
 }

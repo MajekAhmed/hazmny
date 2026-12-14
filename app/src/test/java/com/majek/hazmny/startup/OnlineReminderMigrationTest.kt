@@ -75,7 +75,7 @@ class OnlineReminderMigrationTest {
         raw.close()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_8_9)
+            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
             .build()
         try {
             val db = database.openHelper.writableDatabase
