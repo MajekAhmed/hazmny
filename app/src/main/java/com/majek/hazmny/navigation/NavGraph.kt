@@ -63,6 +63,8 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import com.majek.hazmny.ui.onboarding.OnboardingScreen
+import com.majek.hazmny.ui.onboarding.OnboardingViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -120,6 +122,11 @@ private fun android.content.Context.openUrl(url: String) {
 /** Every route in the app. Feature screens replace the placeholders one by one. */
 object Routes {
     const val Dashboard = "dashboard"
+
+    /** The four onboarding steps; the step number lets the checklist open one directly. */
+    const val OnboardingRoute = "onboarding/{step}"
+
+    fun onboarding(step: Int = 1): String = "onboarding/$step"
     const val MonthSetup = "month_setup"
     const val Envelopes = "envelopes"
     const val Online = "online"
@@ -369,13 +376,26 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                 DashboardRoute(
                     onEnvelopeClick = { id -> navController.navigate(Routes.envelopeDetail(id)) },
                     onSeeAllEnvelopes = { navController.navigateToTab(Routes.Envelopes) },
-                    onAddMonth = { navController.navigateToTab(Routes.MonthSetup) },
+                    onAddMonth = { navController.navigate(Routes.onboarding(1)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     refreshKey = savedCount
                 )
             }
             composable(Routes.MonthSetup) {
+            composable(
+                route = Routes.OnboardingRoute,
+                arguments = listOf(navArgument("step") { type = NavType.IntType; defaultValue = 1 })
+            ) { entry ->
+                OnboardingRoute(
+                    startStep = entry.arguments?.getInt("step") ?: 1,
+                    onFinished = {
+                    navController.navigate(Routes.Dashboard) {
+                        popUpTo(Routes.Dashboard) { inclusive = true }
+                    }
+                }
+                )
+            }
                 MonthSetupRoute(
                     onMonthStarted = { navController.navigateToTab(Routes.Dashboard) }
                 )
@@ -707,6 +727,17 @@ private fun ExtraRoute() {
         onDelete = viewModel::delete,
         onUndoDelete = viewModel::undoDelete
     )
+}
+
+/** Wires the onboarding ViewModel to the stateless wizard. */
+@Composable
+private fun OnboardingRoute(startStep: Int, onFinished: () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember {
+        HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
+    }
+    val viewModel: OnboardingViewModel = viewModel(factory = OnboardingViewModel.Factory(repository))
+    OnboardingScreen(viewModel = viewModel, startStep = startStep, onFinished = onFinished)
 }
 
 /** Wires the month setup ViewModel to the stateless screen. */
