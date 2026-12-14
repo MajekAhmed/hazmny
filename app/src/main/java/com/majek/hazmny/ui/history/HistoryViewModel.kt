@@ -29,8 +29,8 @@ class HistoryViewModel(private val repository: HazmnyRepository) : ViewModel() {
                     val summary = repository.getMonthSummary(month.id)
                     HistoryMonthRow(
                         monthId = month.id,
-                        month = month.month,
-                        year = month.year,
+                        month = month.displayMonth,
+                        year = month.displayYear,
                         salaryPiastres = summary.income,
                         remainingPiastres = summary.remaining,
                         onlinePaidCount = summary.onlinePaidCount,
@@ -78,8 +78,8 @@ class MonthDetailViewModel(
                     val summary = repository.getMonthSummary(monthId)
                     MonthDetailUiState(
                         isLoading = false,
-                        month = month.month,
-                        year = month.year,
+                        month = month.displayMonth,
+                        year = month.displayYear,
                         salaryPiastres = summary.income,
                         onlineDuePiastres = summary.onlineDue,
                         onlinePaidPiastres = summary.onlinePaid,

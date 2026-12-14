@@ -51,7 +51,7 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
         IncomeSource::class,
         MonthIncome::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(HazmnyTypeConverters::class)
@@ -247,6 +247,21 @@ abstract class AppDatabase : RoomDatabase() {
          * Nothing existing is touched.
          */
         /** v8 -> v9: the moment he wants to be reminded about an online obligation. */
+        /**
+         * v9 -> v10: a month records the name it is called, next to the month it starts in.
+         *
+         * Every row that exists gets its own stored month as the label, which is exactly the
+         * title he has been reading until now: nothing in his history is renamed. Only new
+         * months get a label from PaydayCalendar, and that label stays put when the month closes.
+         */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `Month` ADD COLUMN `label_month` INTEGER")
+                db.execSQL("ALTER TABLE `Month` ADD COLUMN `label_year` INTEGER")
+                db.execSQL("UPDATE `Month` SET `label_month` = `month`, `label_year` = `year`")
+            }
+        }
+
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `OnlineObligation` ADD COLUMN `reminder_at` INTEGER")
@@ -384,7 +399,7 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
                 )
                 .build()
 

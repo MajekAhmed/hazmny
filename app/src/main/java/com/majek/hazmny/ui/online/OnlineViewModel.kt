@@ -64,8 +64,8 @@ class OnlineViewModel(
                     OnlineUiState(
                         isLoading = false,
                         hasMonth = true,
-                        month = month.month,
-                        year = month.year,
+                        month = month.displayMonth,
+                        year = month.displayYear,
                         isMonthClosed = month.isClosed,
                         rows = rows,
                         installmentCount = installments.size,

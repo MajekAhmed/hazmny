@@ -48,8 +48,8 @@ class ExtraViewModel(private val repository: HazmnyRepository) : ViewModel() {
                     ExtraUiState(
                         isLoading = false,
                         hasMonth = true,
-                        month = month.month,
-                        year = month.year,
+                        month = month.displayMonth,
+                        year = month.displayYear,
                         isMonthClosed = month.isClosed,
                         availablePiastres = remaining + spent,
                         rows = rows

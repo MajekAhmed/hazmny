@@ -43,8 +43,8 @@ class IncomeViewModel(private val repository: HazmnyRepository) : ViewModel() {
                     isLoading = false,
                     hasMonth = true,
                     isMonthClosed = month.isClosed,
-                    month = month.month,
-                    year = month.year,
+                    month = month.displayMonth,
+                    year = month.displayYear,
                     rows = rows
                 )
             } catch (error: Exception) {

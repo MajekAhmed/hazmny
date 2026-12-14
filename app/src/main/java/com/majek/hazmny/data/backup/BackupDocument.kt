@@ -94,6 +94,8 @@ object BackupDocument {
                 put("id", month.id)
                 put("month", month.month)
                 put("year", month.year)
+                put("labelMonth", month.displayMonth)
+                put("labelYear", month.displayYear)
                 put("salaryAmount", month.salaryAmount)
                 put("salaryDay", month.salaryDay)
                 put("isClosed", month.isClosed)

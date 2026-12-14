@@ -98,7 +98,7 @@ object MonthWidget {
                 val month = repository.getLatestMonth() ?: return@runCatching null
                 val summary = repository.getMonthSummary(month.id)
                 WidgetFigures(
-                    monthLabel = monthLabel(app, month.month, month.year),
+                    monthLabel = monthLabel(app, month.displayMonth, month.displayYear),
                     remainingPiastres = summary.remaining,
                     spentPiastres = summary.cashSpent + summary.extraSpent + summary.onlinePaid
                 )

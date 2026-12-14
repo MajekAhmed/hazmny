@@ -99,8 +99,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         return DashboardUiState(
             isLoading = false,
             hasMonth = true,
-            month = month.month,
-            year = month.year,
+            month = month.displayMonth,
+            year = month.displayYear,
             incomePiastres = summary.income,
             payday = month.salaryDay,
             onlineDuePiastres = summary.onlineDue,
@@ -113,14 +113,14 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             setup = setup,
             paydayBannerVisible = banner,
             daysSincePayday = ChronoUnit.DAYS.between(nextStart, today).toInt(),
-            nextMonth = nextYearMonth.second,
-            nextYear = nextYearMonth.first,
+            nextMonth = PaydayCalendar.labelOf(nextYearMonth.first, nextYearMonth.second, month.salaryDay).monthValue,
+            nextYear = PaydayCalendar.labelOf(nextYearMonth.first, nextYearMonth.second, month.salaryDay).year,
             closedMonths = repository.getAllMonths()
                 .filter { it.isClosed }
                 .sortedWith(compareByDescending<com.majek.hazmny.data.database.entities.Month> { it.year }
                     .thenByDescending { it.month })
                 .take(6)
-                .map { ClosedMonthUi(it.id, it.month, it.year) },
+                .map { ClosedMonthUi(it.id, it.displayMonth, it.displayYear) },
             periodMonths = periodMonths.value,
             periodSpending = periodSpending,
             recent = recent.map {

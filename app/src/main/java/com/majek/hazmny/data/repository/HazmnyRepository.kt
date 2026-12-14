@@ -89,6 +89,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
         monthDao.getByMonthYear(month, year)?.let { return it.id }
 
+        // The name the month goes by is decided once, here, and stored: «the month it is spent
+        // in» (PaydayCalendar.LABEL_MODE), so a payday on 25 December opens يناير.
+        val label = PaydayCalendar.labelOf(year, month, payday)
+
         return appDatabase.withTransaction {
             val now = LocalDate.now()
             val monthId = monthDao.insert(
@@ -98,7 +102,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                     salaryAmount = salaryPiastres,
                     salaryDay = payday,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    labelMonth = label.monthValue,
+                    labelYear = label.year
                 )
             )
 
@@ -337,8 +343,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             .map { month ->
                 val summary = getMonthSummary(month.id)
                 MonthlySpend(
-                    year = month.year,
-                    month = month.month,
+                    year = month.displayYear,
+                    month = month.displayMonth,
                     spentPiastres = summary.onlinePaid + summary.cashSpent + summary.extraSpent
                 )
             }
@@ -665,7 +671,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                         // on the month he never had. The payday is the app's own default and
                         // is his to change.
                         salaryAmount = 0L,
-                        salaryDay = PaydayCalendar.validOrDefault(payday)
+                        salaryDay = PaydayCalendar.validOrDefault(payday),
+                        // An imported month is history: it keeps the name it had in his 1.2 app.
+                        labelMonth = monthPlan.month,
+                        labelYear = monthPlan.year
                     )
                 )
             }

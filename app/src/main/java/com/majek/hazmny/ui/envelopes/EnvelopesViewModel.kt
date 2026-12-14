@@ -40,8 +40,8 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                     EnvelopesUiState(
                         isLoading = false,
                         hasMonth = true,
-                        month = month.month,
-                        year = month.year,
+                        month = month.displayMonth,
+                        year = month.displayYear,
                         previousMonth = previous?.month,
                         previousYear = previous?.year,
                         envelopes = repository.getEnvelopeBalances(month.id).map { row ->
