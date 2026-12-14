@@ -56,6 +56,7 @@ class MonthSetupScreenshotTest {
                         state = MonthSetupPreviewState,
                         onSalaryChange = {},
                         onPaydayChange = {},
+                        onPaydayStep = {},
                         onAllocationChange = { _, _ -> },
                         onCopyPrevious = {},
                         onStartMonth = {},

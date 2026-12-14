@@ -89,6 +89,7 @@ import java.util.Locale
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 
 /**
@@ -192,7 +193,13 @@ private fun DashboardContent(
             }
         }
         item { SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra) }
-        item { SpendingDonut(state = state, onPeriodChange = onPeriodChange) }
+        item {
+            SpendingDonut(
+                state = state,
+                onPeriodChange = onPeriodChange,
+                onRecordExpense = onRecordFirstExpense
+            )
+        }
         item { ReportsEntry(onClick = onOpenReports) }
         item { RecentTransactions(state = state, locale = locale) }
         item { EnvelopesHeader(onSeeAllEnvelopes = onSeeAllEnvelopes) }
@@ -458,7 +465,11 @@ private fun ReportsEntry(onClick: () -> Unit) {
 
 /** Where the month's money went, envelope by envelope. */
 @Composable
-private fun SpendingDonut(state: DashboardUiState, onPeriodChange: (Int) -> Unit = {}) {
+private fun SpendingDonut(
+    state: DashboardUiState,
+    onPeriodChange: (Int) -> Unit = {},
+    onRecordExpense: () -> Unit = {}
+) {
     // The ring's figures: this month's envelopes, or the totals over the chosen window.
     val periodRows: List<Pair<String, Long>> = if (state.periodMonths == 1) {
         state.envelopes.filter { it.spentPiastres > 0L }.map { it.name to it.spentPiastres }
@@ -501,11 +512,45 @@ private fun SpendingDonut(state: DashboardUiState, onPeriodChange: (Int) -> Unit
         PeriodControl(selected = state.periodMonths, onSelect = onPeriodChange)
         Spacer(Modifier.height(HazmnySpacing.sm))
         if (total <= 0L) {
-            Text(
-                text = stringResource(R.string.dashboard_nothing_spent),
-                style = MaterialTheme.typography.bodyMedium,
-                color = HazmnyColors.TextSecondary
-            )
+            // Nothing spent is a state, not an empty card: the ring is drawn as an outline and
+            // the way to put something in it is right there.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .border(3.dp, HazmnyColors.BarEdge, CircleShape)
+                        .testTag("spending-empty-ring")
+                )
+                Spacer(Modifier.width(HazmnySpacing.md))
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "لسه مفيش مصاريف",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = HazmnyColors.TextPrimary
+                    )
+                    Text(
+                        text = "سجّل أول مصروف، وهتلاقي هنا فين راح فلوسك — ظرف ظرف.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+                Spacer(Modifier.width(HazmnySpacing.sm))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(HazmnyColors.OnlineLight)
+                        .clickable(onClickLabel = "سجّل") { onRecordExpense() }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .testTag("spending-empty-record")
+                ) {
+                    Text(
+                        text = "سجّل",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.BlueAccent
+                    )
+                }
+            }
         } else {
             // The ring sits above the legend rather than beside it: side by side, the
             // legend lost the width its longest envelope name needs.
