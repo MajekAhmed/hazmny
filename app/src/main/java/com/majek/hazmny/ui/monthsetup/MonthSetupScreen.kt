@@ -65,6 +65,7 @@ fun MonthSetupScreen(
     state: MonthSetupUiState,
     onSalaryChange: (String) -> Unit,
     onPaydayChange: (Int) -> Unit,
+    onPaydayStep: (Int) -> Unit,
     onAllocationChange: (Long, String) -> Unit,
     onCopyPrevious: () -> Unit,
     onStartMonth: () -> Unit,
@@ -104,6 +105,7 @@ fun MonthSetupScreen(
             state = state,
             onSalaryChange = onSalaryChange,
             onPaydayChange = onPaydayChange,
+            onPaydayStep = onPaydayStep,
             onAllocationChange = onAllocationChange,
             onCopyPrevious = onCopyPrevious,
             onStartMonth = onStartMonth,
@@ -118,6 +120,7 @@ private fun MonthSetupContent(
     state: MonthSetupUiState,
     onSalaryChange: (String) -> Unit,
     onPaydayChange: (Int) -> Unit,
+    onPaydayStep: (Int) -> Unit,
     onAllocationChange: (Long, String) -> Unit,
     onCopyPrevious: () -> Unit,
     onStartMonth: () -> Unit,
@@ -150,7 +153,7 @@ private fun MonthSetupContent(
         SalaryCard(state = state, onSalaryChange = onSalaryChange)
 
         Spacer(Modifier.height(12.dp))
-        PaydayCard(state = state, onPaydayChange = onPaydayChange)
+        PaydayCard(state = state, onPaydayStep = onPaydayStep)
 
         Spacer(Modifier.height(12.dp))
         SecondaryButton(
@@ -277,7 +280,7 @@ private fun SalaryCard(state: MonthSetupUiState, onSalaryChange: (String) -> Uni
 }
 
 @Composable
-private fun PaydayCard(state: MonthSetupUiState, onPaydayChange: (Int) -> Unit) {
+private fun PaydayCard(state: MonthSetupUiState, onPaydayStep: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -304,8 +307,8 @@ private fun PaydayCard(state: MonthSetupUiState, onPaydayChange: (Int) -> Unit) 
         Text(
             text = stringResource(
                 R.string.payday_range,
-                formatNumber(MIN_PAYDAY),
-                formatNumber(MAX_PAYDAY)
+                formatNumber(PAYDAY_OPTIONS.first()),
+                formatNumber(PAYDAY_OPTIONS[PAYDAY_OPTIONS.size - 2])
             ),
             style = MaterialTheme.typography.labelSmall,
             color = HazmnyColors.TextSecondary
@@ -313,14 +316,14 @@ private fun PaydayCard(state: MonthSetupUiState, onPaydayChange: (Int) -> Unit) 
         Spacer(Modifier.width(8.dp))
         StepButton(
             icon = Icons.Filled.Remove,
-            enabled = state.payday > MIN_PAYDAY,
-            onClick = { onPaydayChange(state.payday - 1) }
+            enabled = true,
+            onClick = { onPaydayStep(-1) }
         )
         Spacer(Modifier.width(4.dp))
         StepButton(
             icon = Icons.Filled.Add,
-            enabled = state.payday < MAX_PAYDAY,
-            onClick = { onPaydayChange(state.payday + 1) }
+            enabled = true,
+            onClick = { onPaydayStep(1) }
         )
     }
 }

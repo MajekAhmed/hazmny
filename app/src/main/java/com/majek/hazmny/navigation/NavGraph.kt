@@ -730,6 +730,7 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
         state = state,
         onSalaryChange = viewModel::onSalaryChange,
         onPaydayChange = viewModel::onPaydayChange,
+        onPaydayStep = viewModel::onPaydayStep,
         onAllocationChange = viewModel::onAllocationChange,
         onCopyPrevious = viewModel::copyPreviousSettings,
         onStartMonth = viewModel::startMonth,

@@ -23,7 +23,7 @@ data class Month(
     @ColumnInfo(name = "salary_amount")
     val salaryAmount: Long, // piastres
     @ColumnInfo(name = "salary_day")
-    val salaryDay: Int, // 21..28
+    val salaryDay: Int, // 21..31, or 1 for the calendar month (see PaydayCalendar)
     @ColumnInfo(name = "is_closed")
     val isClosed: Boolean = false,
     @ColumnInfo(name = "created_at")

@@ -1,5 +1,7 @@
 package com.majek.hazmny.ui.monthsetup
 
+import com.majek.hazmny.data.PaydayCalendar
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -81,8 +83,19 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
         _state.value = _state.value.copy(salaryText = text, showSalaryError = false)
     }
 
+    /** Steps one place through the payday options, wrapping from 31 to 1 and back. */
+    fun onPaydayStep(delta: Int) {
+        val options = PaydayCalendar.OPTIONS
+        val current = options.indexOf(_state.value.payday).takeIf { it >= 0 } ?: 0
+        val next = Math.floorMod(current + delta, options.size)
+        _state.value = _state.value.copy(payday = options[next])
+    }
+
     fun onPaydayChange(payday: Int) {
-        _state.value = _state.value.copy(payday = payday.coerceIn(MIN_PAYDAY, MAX_PAYDAY))
+        // Steps through the real options, so 31 is followed by 1 rather than clamped at 31.
+        val options = PaydayCalendar.OPTIONS
+        val next = if (payday in options) payday else options.first()
+        _state.value = _state.value.copy(payday = next)
     }
 
     fun onAllocationChange(envelopeId: Long, text: String) {

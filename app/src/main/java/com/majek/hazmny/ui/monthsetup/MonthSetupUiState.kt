@@ -1,5 +1,7 @@
 package com.majek.hazmny.ui.monthsetup
 
+import com.majek.hazmny.data.PaydayCalendar
+
 /**
  * State of screen 2 — إعداد الشهر. Everything the screen draws lives here so the
  * screen stays stateless and can be rendered off-device.
@@ -32,9 +34,10 @@ data class EnvelopeAllocationUi(
     val amountPiastres: Long get() = parsePiastres(amountText)
 }
 
-/** Paydays are limited to 21..28 (PROJECT.md §3 and the month engine). */
+/** Paydays are 21..31 and 1: the month runs from the payday to the day before the next one. */
+val PAYDAY_OPTIONS: List<Int> = PaydayCalendar.OPTIONS
 const val MIN_PAYDAY = 21
-const val MAX_PAYDAY = 28
+const val MAX_PAYDAY = 31
 
 /**
  * "8,500" / "8500" / "8,500.50" -> piastres. Anything unparsable counts as zero,

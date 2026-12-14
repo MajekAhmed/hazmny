@@ -20,6 +20,7 @@ import com.majek.hazmny.data.database.dao.LegacyImportDao
 import com.majek.hazmny.data.database.dao.MonthIncomeDao
 import com.majek.hazmny.data.database.dao.MonthIncomeRow
 import com.majek.hazmny.data.database.entities.IncomeSource
+import com.majek.hazmny.data.PaydayCalendar
 import com.majek.hazmny.data.database.entities.MonthIncome
 import com.majek.hazmny.data.backup.BackupDocument
 import com.majek.hazmny.data.database.entities.LegacyImportRow
@@ -83,7 +84,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         copyFromPrevious: Boolean = true
     ): Long {
         require(salaryPiastres > 0) { "salary must be positive" }
-        require(payday in 21..28) { "payday must be between 21 and 28" }
+        require(PaydayCalendar.isValid(payday)) { "payday must be 21..31 or 1" }
         require(month in 1..12) { "month must be between 1 and 12" }
 
         monthDao.getByMonthYear(month, year)?.let { return it.id }
@@ -168,7 +169,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun updateSalary(monthId: Long, salaryPiastres: Long, payday: Int) {
         require(salaryPiastres > 0) { "salary must be positive" }
-        require(payday in 21..28) { "payday must be between 21 and 28" }
+        require(PaydayCalendar.isValid(payday)) { "payday must be 21..31 or 1" }
         monthDao.updateSalary(monthId, salaryPiastres, payday, LocalDate.now())
     }
 
@@ -664,7 +665,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                         // on the month he never had. The payday is the app's own default and
                         // is his to change.
                         salaryAmount = 0L,
-                        salaryDay = payday.coerceIn(21, 28)
+                        salaryDay = PaydayCalendar.validOrDefault(payday)
                     )
                 )
             }
