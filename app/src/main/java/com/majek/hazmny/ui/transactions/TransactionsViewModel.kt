@@ -60,8 +60,8 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
             isLoading = false,
             hasMonth = true,
             monthLabel = com.majek.hazmny.ui.format.formatMonthYear(
-                month.month,
-                month.year,
+                month.displayMonth,
+                month.displayYear,
                 Locale("ar")
             ),
             filter = filter.value,

@@ -200,8 +200,8 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                 val spent = summary.cashSpent + summary.extraSpent
                 val share = com.majek.hazmny.ui.share.MonthSummaryShare(
                     monthLabel = com.majek.hazmny.ui.format.formatMonthYear(
-                        month.month,
-                        month.year,
+                        month.displayMonth,
+                        month.displayYear,
                         java.util.Locale("ar", "EG")
                     ),
                     incomePiastres = summary.income,
