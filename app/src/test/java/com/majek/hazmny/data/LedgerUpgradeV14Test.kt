@@ -209,7 +209,10 @@ class LedgerUpgradeV14Test {
         assertEquals(400_000L, summary.cashAllocated)
         assertEquals(200_000L, summary.cashSpent)
         // The envelope's own remainder is allocation minus what went out of it.
-        assertEquals(200_000L, repository.getEnvelopeRemaining(monthEnvelopeId, 400_000L))
+        assertEquals(
+            200_000L,
+            runBlocking(Dispatchers.IO) { repository.getEnvelopeRemaining(monthEnvelopeId, 400_000L) }
+        )
         // And the month's unallocated money is unchanged by the payday rule.
         assertEquals(600_000L, summary.remaining)
     }
