@@ -83,6 +83,7 @@ import com.majek.hazmny.ui.reports.YearReportViewModel
 import com.majek.hazmny.ui.online.OnlineScreen
 import com.majek.hazmny.ui.online.OnlineViewModel
 import com.majek.hazmny.ui.dashboard.DashboardScreen
+import com.majek.hazmny.ui.dashboard.MonthSheet
 import com.majek.hazmny.ui.dashboard.DashboardViewModel
 import com.majek.hazmny.ui.envelopedetail.EnvelopeDetailScreen
 import com.majek.hazmny.ui.envelopedetail.EnvelopeDetailViewModel
@@ -380,6 +381,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     onAddMonth = { navController.navigate(Routes.onboarding(1)) },
                     onOpenSetupStep = { step -> navController.navigate(Routes.onboarding(step)) },
                     onRecordFirstExpense = { showAddSheet = true },
+                    onStartNewMonth = { navController.navigateToTab(Routes.MonthSetup) },
+                    onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     refreshKey = savedCount
@@ -546,6 +549,8 @@ private fun DashboardRoute(
     onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
+    onStartNewMonth: () -> Unit = {},
+    onOpenClosedMonth: (Long) -> Unit = {},
     refreshKey: Int = 0
 ) {
     val context = LocalContext.current
@@ -575,6 +580,7 @@ private fun DashboardRoute(
 
     // Closing the setup card is the one piece of it that is not in the database.
     var setupDismissed by remember { mutableStateOf(SetupPrefs.isDismissed(context)) }
+    var showMonthSheet by remember { mutableStateOf(false) }
 
     DashboardScreen(
         state = state.copy(setup = state.setup.copy(dismissed = setupDismissed)),
@@ -591,8 +597,27 @@ private fun DashboardRoute(
             SetupPrefs.setDismissed(context, true)
             setupDismissed = true
         },
+        onOpenMonthSheet = { showMonthSheet = true },
         onRetry = viewModel::refresh
     )
+
+    if (showMonthSheet) {
+        MonthSheet(
+            currentMonth = state.month,
+            currentYear = state.year,
+            closedMonths = state.closedMonths,
+            locale = locale,
+            onOpenClosedMonth = { monthId ->
+                showMonthSheet = false
+                onOpenClosedMonth(monthId)
+            },
+            onStartNewMonth = {
+                showMonthSheet = false
+                onStartNewMonth()
+            },
+            onDismiss = { showMonthSheet = false }
+        )
+    }
 }
 
 /** Wires the settings ViewModel to the settings screen. */

@@ -86,6 +86,9 @@ import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.motion.pressable
 import java.util.Locale
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 
 /**
@@ -111,7 +114,9 @@ fun DashboardScreen(
     onOpenSetupStep: (Int) -> Unit = {},
     /** The fifth row: record the first expense. */
     onRecordFirstExpense: () -> Unit = {},
-    onDismissSetup: () -> Unit = {}
+    onDismissSetup: () -> Unit = {},
+    /** The month chip in the salary card opens the month sheet. */
+    onOpenMonthSheet: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -130,7 +135,8 @@ fun DashboardScreen(
                 locale = locale,
                 onOpenSetupStep = onOpenSetupStep,
                 onRecordFirstExpense = onRecordFirstExpense,
-                onDismissSetup = onDismissSetup
+                onDismissSetup = onDismissSetup,
+                onOpenMonthSheet = onOpenMonthSheet
             )
         }
 
@@ -148,7 +154,8 @@ private fun DashboardContent(
     onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
-    onDismissSetup: () -> Unit = {}
+    onDismissSetup: () -> Unit = {},
+    onOpenMonthSheet: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -162,7 +169,18 @@ private fun DashboardContent(
         ),
         verticalArrangement = Arrangement.spacedBy(HazmnySpacing.sm)
     ) {
-        item { SalaryCard(state = state, locale = locale) }
+        if (state.paydayBannerVisible) {
+            item {
+                PaydayBanner(
+                    daysSincePayday = state.daysSincePayday,
+                    nextMonth = state.nextMonth,
+                    nextYear = state.nextYear,
+                    locale = locale,
+                    onStartMonth = onOpenMonthSheet
+                )
+            }
+        }
+        item { SalaryCard(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         if (state.setup.visible) {
             item {
                 SetupChecklistCard(
@@ -190,7 +208,7 @@ private fun DashboardContent(
 
 /** The navy salary card: month, salary, payday line and a spending bar. */
 @Composable
-private fun SalaryCard(state: DashboardUiState, locale: Locale) {
+private fun SalaryCard(state: DashboardUiState, locale: Locale, onOpenMonthSheet: () -> Unit = {}) {
     val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
     val progress = if (state.incomePiastres > 0L) {
         (spent.toFloat() / state.incomePiastres.toFloat()).coerceIn(0f, 1f)
@@ -230,11 +248,30 @@ private fun SalaryCard(state: DashboardUiState, locale: Locale) {
         Column(modifier = Modifier.weight(1f)) {
         // The month alone. Income will have more than one source, so naming the figure
         // a salary would be wrong the moment the second source exists.
-        Text(
-            text = com.majek.hazmny.ui.format.formatMonthYear(state.month, state.year, locale),
-            color = SurfaceWhite.copy(alpha = 0.75f),
-            style = MaterialTheme.typography.bodyMedium
-        )
+        // The month is a chip, not a label: it opens the months behind this one and the way to
+        // the next one.
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.12f))
+                .clickable(onClickLabel = "الشهر") { onOpenMonthSheet() }
+                .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+                .testTag("month-chip"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = SurfaceWhite.copy(alpha = 0.85f),
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = com.majek.hazmny.ui.format.formatMonthYear(state.month, state.year, locale),
+                color = SurfaceWhite.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             MoneyText(

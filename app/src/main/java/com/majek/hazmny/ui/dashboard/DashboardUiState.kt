@@ -43,7 +43,19 @@ data class DashboardUiState(
     val periodSpending: List<PeriodSpendUi> = emptyList(),
 
     /** The setup checklist under the salary card, in whichever of its states it is in. */
-    val setup: SetupChecklistUi = SetupChecklistUi()
+    val setup: SetupChecklistUi = SetupChecklistUi(),
+
+    /**
+     * The banner above the salary card: only after the payday has gone by, and only while the
+     * next month has not been started yet.
+     */
+    val paydayBannerVisible: Boolean = false,
+    val daysSincePayday: Int = 0,
+    val nextMonth: Int = 1,
+    val nextYear: Int = 2026,
+
+    /** The months behind this one, newest first, for the month sheet. */
+    val closedMonths: List<ClosedMonthUi> = emptyList()
 )
 
 /**
@@ -69,6 +81,9 @@ data class SetupChecklistUi(
     /** The card is only worth its space while something is left to do and he has not closed it. */
     val visible: Boolean get() = !dismissed
 }
+
+/** One closed month as the month sheet lists it. */
+data class ClosedMonthUi(val id: Long, val month: Int, val year: Int)
 
 /** One envelope's total spend over the ring's period. */
 data class PeriodSpendUi(

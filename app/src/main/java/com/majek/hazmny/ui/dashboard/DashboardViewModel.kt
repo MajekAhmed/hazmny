@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.crash.CrashLog
+import com.majek.hazmny.data.PaydayCalendar
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Loads the current month summary and the envelope balances for the dashboard.
@@ -84,6 +87,15 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             firstExpenseDone = recent.isNotEmpty()
         )
 
+        // The next month begins the day the payday comes round again. Until that day the banner
+        // stays away; after it, and while that month does not exist yet, it offers to start it.
+        val today = LocalDate.now()
+        val nextStart = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
+        val nextYearMonth = PaydayCalendar.nextMonth(month.year, month.month)
+        val nextExists = repository.getMonthByMonthYear(nextYearMonth.second, nextYearMonth.first) != null
+        val paydayGone = today >= nextStart
+        val banner = paydayGone && !nextExists && !month.isClosed
+
         return DashboardUiState(
             isLoading = false,
             hasMonth = true,
@@ -99,6 +111,16 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             extraSpentPiastres = summary.extraSpent,
             envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
             setup = setup,
+            paydayBannerVisible = banner,
+            daysSincePayday = ChronoUnit.DAYS.between(nextStart, today).toInt(),
+            nextMonth = nextYearMonth.second,
+            nextYear = nextYearMonth.first,
+            closedMonths = repository.getAllMonths()
+                .filter { it.isClosed }
+                .sortedWith(compareByDescending<com.majek.hazmny.data.database.entities.Month> { it.year }
+                    .thenByDescending { it.month })
+                .take(6)
+                .map { ClosedMonthUi(it.id, it.month, it.year) },
             periodMonths = periodMonths.value,
             periodSpending = periodSpending,
             recent = recent.map {
