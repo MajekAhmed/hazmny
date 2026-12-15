@@ -901,7 +901,8 @@ class LiveWalkthroughTest {
         step("journey-23-new-month-carries-the-split") {
             awaitText("نسخ من الشهر السابق")
             awaitText("10,000")
-            tapText("ابدأ الشهر")
+            // الزر تحت آخر الشاشة: الضغط من غير تمرير بيقع برة الشاشة وما بيعملش حاجة.
+            rule.onAllNodesWithText("ابدأ الشهر").onFirst().performScrollTo().performClick()
             toDashboard()
             awaitText("يناير 2027")
             awaitText("10,000")

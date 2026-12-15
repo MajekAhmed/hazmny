@@ -70,8 +70,12 @@ fun AddTransactionRoute(
         viewModel(factory = AddTransactionViewModel.Factory(repository))
     val state by viewModel.state.collectAsState()
 
-    // The sheet keeps one ViewModel for the whole session, so the envelope is applied on
-    // every open rather than only when the ViewModel is first created.
+    // The sheet keeps one ViewModel for the whole session, so it re-reads the month on
+    // every open: a month closed in الإعدادات was still taking new expenses because the
+    // state still said it was open.
+    LaunchedEffect(Unit) { viewModel.load() }
+
+    // The envelope is applied on every open rather than only when the ViewModel is created.
     LaunchedEffect(initialEnvelopeId) {
         if (initialEnvelopeId != null && initialEnvelopeId > 0L) {
             viewModel.preselectEnvelope(initialEnvelopeId)

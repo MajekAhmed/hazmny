@@ -107,6 +107,12 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
 
     fun save() {
         val current = _state.value
+        // A closed month is read-only. The sheet hides its fields, but a stale state must
+        // never be able to write into a month that has already been closed.
+        if (current.isMonthClosed) {
+            _state.value = current.copy(showError = true)
+            return
+        }
         if (!current.canSave) {
             _state.value = current.copy(showError = true)
             return
