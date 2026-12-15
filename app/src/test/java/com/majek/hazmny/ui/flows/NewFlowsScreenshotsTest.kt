@@ -281,6 +281,10 @@ class NewFlowsScreenshotsTest {
             com.majek.hazmny.data.StarterEnvelopes.NAMES,
             viewModel.state.value.envelopes.map { it.name }
         )
+        assertEquals(
+            com.majek.hazmny.data.StarterEnvelopes.SET.map { it.icon },
+            viewModel.state.value.envelopes.map { it.icon }
+        )
 
         composeRule.onNodeWithTag("onboarding-salary").performTextInput("10000")
         composeRule.onNodeWithTag("onboarding-payday-25").performClick()
