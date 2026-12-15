@@ -76,7 +76,7 @@ fun PaydayBanner(
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Text(
-                text = if (daysSincePayday <= 0) "يوم القبض النهاردة" else "يوم القبض عدّى من $daysSincePayday أيام",
+                text = paydayBannerText(daysSincePayday),
                 style = MaterialTheme.typography.titleSmall,
                 color = HazmnyColors.TextPrimary
             )
@@ -269,4 +269,18 @@ fun MonthSheet(
             )
         }
     }
+}
+
+/**
+ * «عدّى من يوم واحد» مش «من 1 أيام»: العربي بيجمع بعد 3، وبيستخدم المثنى لاتنين، والمفرد من 11.
+ */
+internal fun paydayBannerText(daysSincePayday: Int): String {
+    if (daysSincePayday <= 0) return "يوم القبض النهاردة"
+    val passed = when {
+        daysSincePayday == 1 -> "يوم واحد"
+        daysSincePayday == 2 -> "يومين"
+        daysSincePayday <= 10 -> "$daysSincePayday أيام"
+        else -> "$daysSincePayday يوم"
+    }
+    return "يوم القبض عدّى من $passed"
 }
