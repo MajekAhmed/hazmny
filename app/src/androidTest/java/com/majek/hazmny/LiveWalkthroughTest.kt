@@ -620,7 +620,14 @@ class LiveWalkthroughTest {
     @Test
     fun zNewFlowsOnACleanInstall() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        // The singletons have to go with the file: deleting the database while the open
+        // connection still points at it left the app reading the old rows, so the "clean
+        // install" screens were actually the seeded ones and every step after failed.
+        com.majek.hazmny.data.repository.HazmnyRepository.destroyInstance()
+        com.majek.hazmny.data.database.AppDatabase.destroyInstance()
         ctx.deleteDatabase("hazmny_database")
+        ctx.deleteDatabase("hazmny_database-wal")
+        ctx.deleteDatabase("hazmny_database-shm")
         ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
             .edit().clear().commit()
         rule.activityRule.scenario.recreate()
@@ -658,5 +665,7 @@ class LiveWalkthroughTest {
             awaitText("ابدأ شهر جديد")
             awaitText("الحالي")
         }
+
+        assertNoFailures()
     }
 }
