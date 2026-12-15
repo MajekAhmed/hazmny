@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -278,9 +280,9 @@ class NewFlowsScreenshotsTest {
 
         // One row changed by hand afterwards: the sum follows, it is not re-balanced.
         val first = viewModel.state.value.envelopes.first()
-        composeRule.onNodeWithTag("onboarding-envelope-${first.envelopeId}")
-            .performScrollTo()
-            .performTextReplacement("2,500")
+        // The amount field is a pill with the tag on its wrapper, so the editable node is
+        // reached through its action rather than its tag. First row, first field.
+        composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2,500")
         composeRule.waitForIdle()
         assertEquals(250_000L, viewModel.state.value.envelopes.first().amountPiastres)
         capture("wizard-split-edited")
@@ -381,6 +383,7 @@ class NewFlowsScreenshotsTest {
     // ------------------------------------------------------------------------------------
 
     @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h2400dp-xxhdpi")
     fun theSpendingAreaSaysWhatToDoInsteadOfDrawingAnEmptyCard() {
         seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
         val viewModel = dashboardViewModel()
