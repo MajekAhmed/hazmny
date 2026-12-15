@@ -889,7 +889,11 @@ class LiveWalkthroughTest {
                 "شهر مقفول ولسه فيه «تعديل الظرف»",
                 rule.onAllNodesWithText("تعديل الظرف", substring = true).fetchSemanticsNodes().isEmpty()
             )
-            // الصورة هنا، قبل الرجوع للداشبورد، عشان تبان شاشة الظرف نفسها.
+            // الصورة هنا، قبل الرجوع للداشبورد، وبعد ما الشاشة تستقر بالبيانات، عشان تبان
+            // شاشة الظرف نفسها مش لقطة وهي بتقرأ.
+            awaitText("3 عمليات")
+            rule.waitForIdle()
+            Thread.sleep(1_500)
             shot("journey-20-closed-envelope-screen")
             toDashboard()
         }

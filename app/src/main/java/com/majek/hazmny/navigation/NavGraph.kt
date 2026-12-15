@@ -946,7 +946,7 @@ private fun EnvelopeDetailRoute(
     val detailLifecycle = LocalLifecycleOwner.current
     DisposableEffect(detailLifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSilently()
         }
         detailLifecycle.lifecycle.addObserver(observer)
         onDispose { detailLifecycle.lifecycle.removeObserver(observer) }

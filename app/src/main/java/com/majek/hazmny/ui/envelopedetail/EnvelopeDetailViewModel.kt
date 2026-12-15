@@ -29,9 +29,18 @@ class EnvelopeDetailViewModel(
         refresh()
     }
 
-    fun refresh() {
+    fun refresh() = load(showLoading = true)
+
+    /**
+     * Re-reads without blanking the screen. Coming back to a screen that is still in the back
+     * stack should not flash a spinner: the numbers are already there, they only need to catch
+     * up with a month that may have been closed meanwhile.
+     */
+    fun refreshSilently() = load(showLoading = false)
+
+    private fun load(showLoading: Boolean) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = _state.value.copy(isLoading = showLoading, hasError = false)
             _state.value = try {
                 val detail = repository.getEnvelopeDetail(monthEnvelopeId)
                 if (detail == null) {
