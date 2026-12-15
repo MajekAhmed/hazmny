@@ -403,8 +403,14 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .build()
 
-        /** Test-only helper: drops the singleton so a fresh file can be created. */
+        /**
+         * Test-only helper: closes the open connection and drops the singleton, so the file can
+         * be deleted and a fresh one created. Dropping the reference alone was not enough: the
+         * connection stayed open, the delete silently did nothing, and the app kept reading the
+         * rows the test was trying to remove.
+         */
         fun destroyInstance() {
+            runCatching { INSTANCE?.close() }
             INSTANCE = null
         }
     }
