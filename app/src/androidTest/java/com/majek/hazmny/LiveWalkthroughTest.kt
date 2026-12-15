@@ -689,4 +689,170 @@ class LiveWalkthroughTest {
 
         assertNoFailures()
     }
+
+    // ==================== 7. A whole month, from a fresh install ====================
+    // Last on purpose: it wipes the app and ends with a different ledger from the one the
+    // tests above expect.
+
+    /**
+     * Moves the emulator's own clock. The app reads today from the device, so this is the only
+     * way to walk a month with the app's real logic instead of writing rows behind its back.
+     * Returns false (and says so in the report) when the image does not allow it.
+     */
+    private fun setDeviceDate(spec: String): Boolean {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun shell(command: String): String {
+            val descriptor = automation.executeShellCommand(command)
+            return try {
+                java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes().decodeToString() }
+            } finally {
+                descriptor.close()
+            }
+        }
+
+        val before = shell("date +%Y-%m-%d").trim()
+        shell("su 0 toybox date $spec")
+        val after = shell("date +%Y-%m-%d").trim()
+        if (after == before) {
+            shell("toybox date $spec")
+        }
+        val final = shell("date +%Y-%m-%d").trim()
+        return final != before && final.isNotEmpty()
+    }
+
+    @Test
+    fun zz_monthJourney() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        com.majek.hazmny.data.repository.HazmnyRepository.destroyInstance()
+        com.majek.hazmny.data.database.AppDatabase.destroyInstance()
+        ctx.deleteDatabase("hazmny_database")
+        ctx.deleteDatabase("hazmny_database-wal")
+        ctx.deleteDatabase("hazmny_database-shm")
+        ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+
+        step("journey-01-first-run-empty") { awaitText("لا توجد بيانات") }
+        step("journey-02-open-wizard") { tapText("إضافة شهر") }
+
+        step("journey-03-salary-and-payday") {
+            awaitText("الراتب ويوم القبض")
+            typeInto(0, "10000")
+            tapText("25")
+            tapText("التالي")
+        }
+        step("journey-04-split-suggested") {
+            awaitText("وزّع الأظرف")
+            tapText("اقترح توزيع")
+            awaitText("كله موزّع")
+            awaitText("المخصص 10,000 من 10,000")
+            tapText("التالي")
+        }
+        step("journey-05-obligations-skipped") {
+            awaitText("الالتزامات الشهرية")
+            tapText("التالي")
+        }
+        step("journey-06-installments-skipped") {
+            awaitText("الأقساط")
+            tapText("يلا نشوف التطبيق")
+        }
+        step("journey-07-dashboard-after-wizard") {
+            awaitText("يوم القبض")
+            awaitText("10,000")
+        }
+
+        // A real expense, in the envelope the wizard created.
+        step("journey-08-envelopes-tab") {
+            tab("الأظرف")
+            awaitText("ظرف البيت")
+        }
+        step("journey-09-open-envelope") {
+            tapText("ظرف البيت")
+            awaitText("المصاريف")
+        }
+        step("journey-10-add-expense-150") {
+            tapDescription("إضافة مصروف")
+            typeInto(0, "150")
+            runCatching { typeInto(1, "بقالة") }
+            tapAction("حفظ")
+            awaitText("150")
+        }
+        step("journey-11-add-expense-250") {
+            tapDescription("إضافة مصروف")
+            typeInto(0, "250")
+            runCatching { typeInto(1, "خضار") }
+            tapAction("حفظ")
+            awaitText("250")
+        }
+
+        // Back to the dashboard: the month's own numbers have to follow the two entries.
+        step("journey-12-dashboard-after-expenses") {
+            home()
+            awaitText("مصروف")
+            awaitText("400")
+        }
+
+        // The month sheet, with the period under each month's name.
+        step("journey-13-month-sheet") {
+            rule.waitUntil(8_000) {
+                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("الحالي")
+            awaitText("ابدأ شهر جديد")
+        }
+        step("journey-14-close-sheet") {
+            back()
+            awaitText("يوم القبض")
+        }
+
+        // The rest of the screens, as a user would visit them.
+        step("journey-15-history") {
+            tab("التاريخ")
+            awaitText("السجل الكامل")
+            awaitText("بقالة")
+        }
+        step("journey-16-online") {
+            tab("الأون لاين")
+            awaitText("إجمالي أون لاين")
+        }
+        step("journey-17-settings") {
+            tapDescription("الإعدادات")
+            awaitSettings()
+        }
+
+        // ---- the month actually moves forward, with the device clock, not with rows ----
+        val moved = setDeviceDate("122610002026.00")
+        if (!moved) {
+            failures += "date-move -> البيئة مش بتسمح بتغيير ساعة الجهاز، فالانتقال لشهر جديد " +
+                "مش ممكن محاكاته هنا | على الشاشة: ${visibleTexts().take(400)}"
+        }
+        step("journey-18-next-month-banner") {
+            assertTrue("ساعة الجهاز ما اتحركتش، فمش ممكن نعدّي يوم القبض", moved)
+            home()
+            awaitText("يوم القبض عدّى")
+        }
+        step("journey-19-start-new-month") {
+            // Through the month sheet's own button: the banner's action is the same path, but
+            // this one is the destination a person reaches from the chip.
+            rule.waitUntil(8_000) {
+                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+            rule.waitForIdle()
+            tapText("ابدأ شهر جديد")
+            awaitText("شهر جديد")
+        }
+        step("journey-20-new-month-copied-the-split") {
+            // The new month opens with the previous month's distribution, ready to edit.
+            awaitText("10,000")
+            back()
+            home()
+            awaitText("يوم القبض")
+        }
+
+        assertNoFailures()
+    }
 }
