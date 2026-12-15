@@ -88,13 +88,29 @@ class HazmnyDatabaseTest {
         }
         assertTrue("zero salary must be rejected", failed)
 
+        // Paydays are 21..31 and 1 now (PaydayCalendar), so 30 is a real payday and only a day
+        // outside that set is refused.
         failed = false
         try {
             repository.createMonth(2026, 11, salaryPiastres = 100_000L, payday = 30)
         } catch (expected: IllegalArgumentException) {
             failed = true
         }
-        assertTrue("payday outside 21..28 must be rejected", failed)
+        assertTrue("payday 30 must be accepted now", !failed)
+        assertTrue(
+            "and the month it opened uses that payday",
+            repository.getAllMonths().any { it.salaryDay == 30 }
+        )
+
+        listOf(0, 20, 32).forEach { invalid ->
+            var refused = false
+            try {
+                repository.createMonth(2027, 1, salaryPiastres = 100_000L, payday = invalid)
+            } catch (expected: IllegalArgumentException) {
+                refused = true
+            }
+            assertTrue("payday $invalid must be refused", refused)
+        }
     }
 
     @Test
