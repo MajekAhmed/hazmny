@@ -1,3 +1,37 @@
+        step("wizard-step-1-salary") {
+            awaitText("الراتب ويوم القبض")
+            typeInto(0, "10000")
+            tapText("25")
+            // «التالي» saves step 1 and opens the split, so the next step starts here.
+            tapText("التالي")
+        }
+        step("wizard-step-2-starter-envelopes") {
+            // The exact strings the screen shows (no diacritics: «وزّع», «موزّع»).
+            awaitText("وزّع الأظرف")
+            awaitText("ظرف البيت")
+            awaitText("ظرف الأكل")
+            awaitText("ظرف المواصلات")
+            awaitText("ظرف الطوارئ")
+            awaitText("ظرف الصحة")
+        }
+        step("wizard-step-2-suggested") {
+            tapText("اقترح توزيع")
+            awaitText("كله موزّع")
+            awaitText("المخصص 10,000 من 10,000")
+        }
+
+        // Leaving the wizard the way a person would: the app is usable from here.
+        step("wizard-leave-to-dashboard") {
+            tapText("تخطي الكل")
+            awaitText("الرئيسية")
+        }
+
+        step("dashboard-month-chip-opens-sheet") {
+            tapAction("الشهر")
+            awaitText("ابدأ شهر جديد")
+            awaitText("الحالي")
+        }
+
 package com.majek.hazmny
 
 import android.graphics.Bitmap
