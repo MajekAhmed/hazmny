@@ -389,6 +389,13 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                 )
             }
             composable(Routes.MonthSetup) {
+                MonthSetupRoute(
+                    onMonthStarted = { navController.navigateToTab(Routes.Dashboard) }
+                )
+            }
+            // A destination of its own, next to the others: nested inside MonthSetup it was not
+            // in the graph at all, so every «إضافة شهر» and every checklist row threw
+            // "destination ... cannot be found" and the wizard could never be opened.
             composable(
                 route = Routes.OnboardingRoute,
                 arguments = listOf(navArgument("step") { type = NavType.IntType; defaultValue = 1 })
@@ -396,14 +403,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                 OnboardingRoute(
                     startStep = entry.arguments?.getInt("step") ?: 1,
                     onFinished = {
-                    navController.navigate(Routes.Dashboard) {
-                        popUpTo(Routes.Dashboard) { inclusive = true }
+                        navController.navigate(Routes.Dashboard) {
+                            popUpTo(Routes.Dashboard) { inclusive = true }
+                        }
                     }
-                }
-                )
-            }
-                MonthSetupRoute(
-                    onMonthStarted = { navController.navigateToTab(Routes.Dashboard) }
                 )
             }
             composable(Routes.Envelopes) {
