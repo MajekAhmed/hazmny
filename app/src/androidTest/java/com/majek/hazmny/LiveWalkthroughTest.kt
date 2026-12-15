@@ -1,45 +1,3 @@
-        step("wizard-step-1-salary") {
-            awaitText("الراتب ويوم القبض")
-            typeInto(0, "10000")
-            tapText("25")
-            // «التالي» saves step 1 and opens the split, so the next step starts here.
-            tapText("التالي")
-        }
-        step("wizard-step-2-starter-envelopes") {
-            // The exact strings the screen shows (no diacritics: «وزّع», «موزّع»).
-            awaitText("وزّع الأظرف")
-            awaitText("ظرف البيت")
-            awaitText("ظرف الأكل")
-            awaitText("ظرف المواصلات")
-            awaitText("ظرف الطوارئ")
-            awaitText("ظرف الصحة")
-        }
-        step("wizard-step-2-suggested") {
-            tapText("اقترح توزيع")
-            awaitText("كله موزّع")
-            awaitText("المخصص 10,000 من 10,000")
-        }
-        step("wizard-step-2-last-envelope-reachable") {
-            // The five rows do not fit on one screen: the list has to scroll and the last
-            // envelope has to end up on screen, not hidden under the button.
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().performScrollTo()
-            rule.waitForIdle()
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst()
-                .assertIsDisplayed()
-        }
-
-        // Leaving the wizard the way a person would: the app is usable from here.
-        step("wizard-leave-to-dashboard") {
-            tapText("تخطي الكل")
-            awaitText("الرئيسية")
-        }
-
-        step("dashboard-month-chip-opens-sheet") {
-            tapAction("الشهر")
-            awaitText("ابدأ شهر جديد")
-            awaitText("الحالي")
-        }
-
 package com.majek.hazmny
 
 import android.graphics.Bitmap
@@ -683,10 +641,12 @@ class LiveWalkthroughTest {
             awaitText("الراتب ويوم القبض")
             typeInto(0, "10000")
             tapText("25")
+            // «التالي» saves step 1 and opens the split, so the next step starts there.
+            tapText("التالي")
         }
         step("wizard-step-2-starter-envelopes") {
-            tapText("التالي")
-            awaitText("وَرَّع الأظرف")
+            // The strings exactly as the screen draws them (no diacritics).
+            awaitText("وزّع الأظرف")
             awaitText("ظرف البيت")
             awaitText("ظرف الأكل")
             awaitText("ظرف المواصلات")
@@ -696,14 +656,24 @@ class LiveWalkthroughTest {
         step("wizard-step-2-suggested") {
             tapText("اقترح توزيع")
             // The split has to land on the salary to the piastre, and the screen says so.
-            awaitText("كله موزَّع")
+            awaitText("كله موزّع")
+            awaitText("المخصص 10,000 من 10,000")
+        }
+        step("wizard-step-2-last-envelope-reachable") {
+            // Five rows do not fit on one screen: the list has to scroll and the last envelope
+            // has to end up on screen, not hidden under the button.
+            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().performScrollTo()
+            rule.waitForIdle()
+            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().assertIsDisplayed()
         }
 
         // Leaving the wizard the way a person would: the app is usable from here.
-        step("wizard-leave-to-dashboard") { tapText("تخطي الكل") }
+        step("wizard-leave-to-dashboard") {
+            tapText("تخطي الكل")
+            awaitText("الرئيسية")
+        }
 
         step("dashboard-month-chip-opens-sheet") {
-            awaitText("الرئيسية")
             tapAction("الشهر")
             awaitText("ابدأ شهر جديد")
             awaitText("الحالي")
