@@ -104,11 +104,6 @@ fun PaydayBanner(
 }
 
 /**
- * «الشهر»: the month on screen, the months that are closed behind it, and the one action that
- * moves the app forward — starting a new month, which copies the previous one's settings.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-/**
  * The days a month covered, right under its name: «25 ديسمبر – 24 يناير». Small and light on
  * purpose — it is context for the name, not a second title. Latin digits, like every other
  * number in the app (his own sheet and the approved design both use them).
@@ -128,6 +123,11 @@ private fun PeriodLine(
     )
 }
 
+/**
+ * «الشهر»: the month on screen, the months that are closed behind it, and the one action that
+ * moves the app forward — starting a new month, which copies the previous one's settings.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthSheet(
     currentMonth: Int,
