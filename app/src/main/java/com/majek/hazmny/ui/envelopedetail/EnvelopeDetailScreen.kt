@@ -250,7 +250,9 @@ fun EnvelopeDetailScreen(
             }
         }
 
-        if (state.hasEnvelope) {
+        // A closed month takes no new expenses, so the button that adds one is not offered:
+        // a button that silently refuses to save is worse than no button.
+        if (state.hasEnvelope && !state.isMonthClosed) {
             ExtendedFloatingActionButton(
                 onClick = onAddExpense,
                 containerColor = HazmnyColors.BlueAccent,
