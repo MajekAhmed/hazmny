@@ -89,7 +89,9 @@ fun OnboardingScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                // A little more room at the bottom so the last envelope is never flush
+                // against the «التالي» bar when the list is scrolled to its end.
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (state.step) {

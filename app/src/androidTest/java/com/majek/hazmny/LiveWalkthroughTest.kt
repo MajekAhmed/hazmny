@@ -19,6 +19,14 @@
             awaitText("كله موزّع")
             awaitText("المخصص 10,000 من 10,000")
         }
+        step("wizard-step-2-last-envelope-reachable") {
+            // The five rows do not fit on one screen: the list has to scroll and the last
+            // envelope has to end up on screen, not hidden under the button.
+            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().performScrollTo()
+            rule.waitForIdle()
+            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst()
+                .assertIsDisplayed()
+        }
 
         // Leaving the wizard the way a person would: the app is usable from here.
         step("wizard-leave-to-dashboard") {
@@ -44,6 +52,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
