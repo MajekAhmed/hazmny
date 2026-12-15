@@ -90,7 +90,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         // The next month begins the day the payday comes round again. Until that day the banner
         // stays away; after it, and while that month does not exist yet, it offers to start it.
         val today = LocalDate.now()
+        val periodStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
         val nextStart = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
+        val periodEnd = nextStart.minusDays(1)
         val nextYearMonth = PaydayCalendar.nextMonth(month.year, month.month)
         val nextExists = repository.getMonthByMonthYear(nextYearMonth.second, nextYearMonth.first) != null
         val paydayGone = today >= nextStart
@@ -101,6 +103,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             hasMonth = true,
             month = month.displayMonth,
             year = month.displayYear,
+            periodStart = periodStart,
+            periodEnd = periodEnd,
             incomePiastres = summary.income,
             payday = month.salaryDay,
             onlineDuePiastres = summary.onlineDue,
@@ -120,7 +124,15 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                 .sortedWith(compareByDescending<com.majek.hazmny.data.database.entities.Month> { it.year }
                     .thenByDescending { it.month })
                 .take(6)
-                .map { ClosedMonthUi(it.id, it.displayMonth, it.displayYear) },
+                .map {
+                    ClosedMonthUi(
+                        id = it.id,
+                        month = it.displayMonth,
+                        year = it.displayYear,
+                        periodStart = PaydayCalendar.startOf(it.year, it.month, it.salaryDay),
+                        periodEnd = PaydayCalendar.startOfNext(it.year, it.month, it.salaryDay).minusDays(1)
+                    )
+                },
             periodMonths = periodMonths.value,
             periodSpending = periodSpending,
             recent = recent.map {

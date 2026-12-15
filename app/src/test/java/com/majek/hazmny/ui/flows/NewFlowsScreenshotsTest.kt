@@ -152,6 +152,8 @@ class NewFlowsScreenshotsTest {
                 MonthSheet(
                     currentMonth = state.month,
                     currentYear = state.year,
+                    currentPeriodStart = state.periodStart,
+                    currentPeriodEnd = state.periodEnd,
                     closedMonths = state.closedMonths,
                     locale = arabic,
                     onOpenClosedMonth = {},

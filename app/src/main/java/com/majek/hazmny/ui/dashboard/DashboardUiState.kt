@@ -51,6 +51,9 @@ data class DashboardUiState(
      */
     val paydayBannerVisible: Boolean = false,
     val daysSincePayday: Int = 0,
+    /** The days the month on screen covers: payday to the day before the next one. */
+    val periodStart: java.time.LocalDate? = null,
+    val periodEnd: java.time.LocalDate? = null,
     val nextMonth: Int = 1,
     val nextYear: Int = 2026,
 
@@ -83,7 +86,14 @@ data class SetupChecklistUi(
 }
 
 /** One closed month as the month sheet lists it. */
-data class ClosedMonthUi(val id: Long, val month: Int, val year: Int)
+data class ClosedMonthUi(
+    val id: Long,
+    val month: Int,
+    val year: Int,
+    /** The days this month actually covered, shown small under its name. */
+    val periodStart: java.time.LocalDate,
+    val periodEnd: java.time.LocalDate
+)
 
 /** One envelope's total spend over the ring's period. */
 data class PeriodSpendUi(

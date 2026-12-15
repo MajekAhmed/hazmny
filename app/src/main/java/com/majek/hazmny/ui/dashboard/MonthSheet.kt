@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.ui.format.formatDayMonth
 import com.majek.hazmny.ui.format.formatMonthYear
 import java.util.Locale
 
@@ -107,10 +108,32 @@ fun PaydayBanner(
  * moves the app forward — starting a new month, which copies the previous one's settings.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The days a month covered, right under its name: «25 ديسمبر – 24 يناير». Small and light on
+ * purpose — it is context for the name, not a second title. Latin digits, like every other
+ * number in the app (his own sheet and the approved design both use them).
+ */
+@Composable
+private fun PeriodLine(
+    start: java.time.LocalDate,
+    end: java.time.LocalDate,
+    locale: Locale,
+    tag: String
+) {
+    Text(
+        text = formatDayMonth(start, locale) + " – " + formatDayMonth(end, locale),
+        style = MaterialTheme.typography.labelSmall,
+        color = HazmnyColors.TextSecondary.copy(alpha = 0.75f),
+        modifier = Modifier.testTag(tag)
+    )
+}
+
 @Composable
 fun MonthSheet(
     currentMonth: Int,
     currentYear: Int,
+    currentPeriodStart: java.time.LocalDate?,
+    currentPeriodEnd: java.time.LocalDate?,
     closedMonths: List<ClosedMonthUi>,
     locale: Locale,
     onOpenClosedMonth: (Long) -> Unit,
@@ -173,11 +196,16 @@ fun MonthSheet(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = formatMonthYear(currentMonth, currentYear, locale),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = HazmnyColors.TextPrimary
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = formatMonthYear(currentMonth, currentYear, locale),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = HazmnyColors.TextPrimary
+                    )
+                    if (currentPeriodStart != null && currentPeriodEnd != null) {
+                        PeriodLine(currentPeriodStart, currentPeriodEnd, locale, "month-row-current-period")
+                    }
+                }
             }
 
             closedMonths.forEach { month ->
@@ -202,11 +230,14 @@ fun MonthSheet(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.weight(1f))
-                    Text(
-                        text = formatMonthYear(month.month, month.year, locale),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = HazmnyColors.TextPrimary
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = formatMonthYear(month.month, month.year, locale),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = HazmnyColors.TextPrimary
+                        )
+                        PeriodLine(month.periodStart, month.periodEnd, locale, "month-row-${month.id}-period")
+                    }
                 }
             }
 

@@ -605,6 +605,8 @@ private fun DashboardRoute(
         MonthSheet(
             currentMonth = state.month,
             currentYear = state.year,
+            currentPeriodStart = state.periodStart,
+            currentPeriodEnd = state.periodEnd,
             closedMonths = state.closedMonths,
             locale = locale,
             onOpenClosedMonth = { monthId ->
