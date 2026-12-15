@@ -720,6 +720,15 @@ class LiveWalkthroughTest {
         return final != before && final.isNotEmpty()
     }
 
+    /**
+     * The dashboard's own marker is «يوم القبض»: the tab label «الرئيسية» is drawn on every
+     * screen, so it cannot tell us where we are.
+     */
+    private fun toDashboard() {
+        tab("الرئيسية")
+        awaitText("يوم القبض")
+    }
+
     @Test
     fun zz_monthJourney() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -788,9 +797,10 @@ class LiveWalkthroughTest {
 
         // Back to the dashboard: the month's own numbers have to follow the two entries.
         step("journey-12-dashboard-after-expenses") {
-            home()
-            awaitText("مصروف")
+            toDashboard()
+            // 150 + 250, as the dashboard counts them from the ledger.
             awaitText("400")
+            awaitText("10,000")
         }
 
         // The month sheet, with the period under each month's name.
@@ -831,7 +841,11 @@ class LiveWalkthroughTest {
         }
         step("journey-18-next-month-banner") {
             assertTrue("ساعة الجهاز ما اتحركتش، فمش ممكن نعدّي يوم القبض", moved)
-            home()
+            // The app reads "today" when it composes; a fresh activity is what a person
+            // opening the app the next morning sees.
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
             awaitText("يوم القبض عدّى")
         }
         step("journey-19-start-new-month") {
@@ -843,14 +857,14 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
             rule.waitForIdle()
             tapText("ابدأ شهر جديد")
-            awaitText("شهر جديد")
+            // The setup screen's own control; the dashboard has no «التالي».
+            awaitText("التالي")
         }
         step("journey-20-new-month-copied-the-split") {
             // The new month opens with the previous month's distribution, ready to edit.
             awaitText("10,000")
             back()
-            home()
-            awaitText("يوم القبض")
+            toDashboard()
         }
 
         assertNoFailures()
