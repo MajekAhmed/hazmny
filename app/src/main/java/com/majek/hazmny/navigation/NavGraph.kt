@@ -941,6 +941,17 @@ private fun EnvelopeDetailRoute(
         if (reloadKey > 0) viewModel.refresh()
     }
 
+    // A month can be closed in الإعدادات while this screen is still in the back stack: on the
+    // way back it re-reads, so a closed month never offers إضافة مصروف or تعديل الظرف.
+    val detailLifecycle = LocalLifecycleOwner.current
+    DisposableEffect(detailLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        detailLifecycle.lifecycle.addObserver(observer)
+        onDispose { detailLifecycle.lifecycle.removeObserver(observer) }
+    }
+
     // The envelope's own name is the screen's title: the bar says ظرف مصروف البيت, not حزمني.
     LaunchedEffect(state.name) {
         if (state.name.isNotBlank()) onTitle(state.name)

@@ -874,6 +874,10 @@ class LiveWalkthroughTest {
         }
         step("journey-20-closed-month-is-read-only") {
             // الشهر المقفول مابيعرضش أي حاجة تضيف أو تعدّل: لا زر إضافة مصروف ولا تعديل الظرف.
+            // الشاشة بتتفتح من جديد عشان نقراها بعد القفل، مش نسخة قديمة في الـback stack.
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
             tab("الأظرف")
             tapText("ظرف البيت")
             awaitText("المصاريف")
