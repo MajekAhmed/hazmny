@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.PaydayCalendar
+import com.majek.hazmny.data.StarterEnvelopes
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.format.formatPiastres
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,16 @@ class OnboardingViewModel(private val repository: HazmnyRepository) : ViewModel(
             _state.value = try {
                 val latest = repository.getLatestMonth()
                 loaded = true
+                // A brand-new install has no envelopes at all, and the split step is useless
+                // without them: the app starts the set the mockup draws, once, and only while
+                // there is nothing else to protect (no month, no envelope).
+                if (StarterEnvelopes.shouldSeed(
+                        envelopeCount = repository.getActiveEnvelopes().size,
+                        monthCount = repository.getAllMonths().size
+                    )
+                ) {
+                    StarterEnvelopes.NAMES.forEach { repository.createEnvelope(name = it) }
+                }
                 OnboardingUiState(
                     step = startStep.coerceIn(1, ONBOARDING_STEPS),
                     salaryText = latest?.let { formatPiastres(it.salaryAmount) } ?: "",

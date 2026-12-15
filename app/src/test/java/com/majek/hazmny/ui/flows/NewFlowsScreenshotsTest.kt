@@ -254,6 +254,47 @@ class NewFlowsScreenshotsTest {
     }
 
     // ------------------------------------------------------------------------------------
+    // 3b. A true first run in a build with an empty database: the split step has envelopes
+    //     because the app starts them, not because the test planted them.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun aTrueFirstRunStartsWithTheStarterEnvelopesAndTheSplitSumsToTheSalary() {
+        // Nothing planted: no month, no envelope, no obligation. This is what a release build
+        // finds on the first launch.
+        assertEquals(0, runBlocking(Dispatchers.IO) { repository.getActiveEnvelopes().size })
+        assertEquals(0, runBlocking(Dispatchers.IO) { repository.getAllMonths().size })
+
+        val viewModel = OnboardingViewModel(repository)
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize().testTag("flow-root")) {
+                    OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+                }
+            }
+        }
+        waitFor("step one") { viewModel.state.value.step == 1 }
+
+        // The wizard writes the starter set itself when it opens on nothing.
+        composeRule.waitUntil(10_000) { viewModel.state.value.envelopes.isNotEmpty() }
+        assertEquals(
+            com.majek.hazmny.data.StarterEnvelopes.NAMES,
+            viewModel.state.value.envelopes.map { it.name }
+        )
+
+        composeRule.onNodeWithTag("onboarding-salary").performTextInput("10000")
+        composeRule.onNodeWithTag("onboarding-payday-25").performClick()
+        composeRule.onNodeWithTag("onboarding-next").performClick()
+        waitFor("step two") { viewModel.state.value.step == 2 }
+        capture("first-run-step-2-with-starter-envelopes")
+
+        composeRule.onNodeWithTag("onboarding-suggest").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1_000_000L, viewModel.state.value.allocatedPiastres)
+        capture("first-run-step-2-suggested")
+    }
+
+    // ------------------------------------------------------------------------------------
     // 4. «اقترح توزيع» sums to the salary, and a row edited by hand afterwards.
     // ------------------------------------------------------------------------------------
 
