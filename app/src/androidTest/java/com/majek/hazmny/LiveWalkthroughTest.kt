@@ -861,14 +861,20 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
             rule.waitForIdle()
             tapText("ابدأ شهر جديد")
-            // The setup screen's own control; the dashboard has no «التالي».
-            awaitText("التالي")
+            // شاشة الإعداد نفسها: زرها «ابدأ الشهر»، والداشبورد مافيهوش الزر ده.
+            awaitText("ابدأ الشهر")
         }
         step("journey-20-new-month-copied-the-split") {
-            // The new month opens with the previous month's distribution, ready to edit.
+            // الشهر الجديد بيفتح بتوزيع الشهر اللي فات جاهز للتعديل.
+            awaitText("نسخ من الشهر السابق")
             awaitText("10,000")
-            back()
+            tapText("ابدأ الشهر")
             toDashboard()
+            awaitText("ديسمبر 2026")
+            assertTrue(
+                "بانر «يوم القبض عدّى» لسه ظاهر بعد ما بدأنا الشهر الجديد",
+                rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
+            )
         }
 
         assertNoFailures()

@@ -788,6 +788,7 @@ private fun OnboardingRoute(startStep: Int, onFinished: () -> Unit) {
 @Composable
 private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val repository = remember {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
     }
@@ -802,6 +803,7 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
     }
 
     MonthSetupScreen(
+        locale = locale,
         state = state,
         onSalaryChange = viewModel::onSalaryChange,
         onPaydayChange = viewModel::onPaydayChange,
