@@ -876,8 +876,6 @@ class LiveWalkthroughTest {
             toDashboard()
             tapDescription("إضافة حركة")
             awaitText("الشهر مقفول")
-            rule.activityRule.scenario.recreate()
-            awaitSplashGone()
         }
         step("journey-21-payday-passes-on-a-closed-month") {
             setDay("122610002026.00", "26 ديسمبر")

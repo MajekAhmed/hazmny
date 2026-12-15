@@ -70,10 +70,10 @@ fun AddTransactionRoute(
         viewModel(factory = AddTransactionViewModel.Factory(repository))
     val state by viewModel.state.collectAsState()
 
-    // The sheet keeps one ViewModel for the whole session, so it re-reads the month on
-    // every open: a month closed in الإعدادات was still taking new expenses because the
-    // state still said it was open.
-    LaunchedEffect(Unit) { viewModel.load() }
+    // The sheet keeps one ViewModel for the whole session, so it re-reads whether the month
+    // is closed on every open: a month closed in الإعدادات was still taking new expenses.
+    // Only that one flag is refreshed, so the sheet never flashes a spinner on open.
+    LaunchedEffect(Unit) { viewModel.refreshClosedState() }
 
     // The envelope is applied on every open rather than only when the ViewModel is created.
     LaunchedEffect(initialEnvelopeId) {
