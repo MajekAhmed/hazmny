@@ -85,6 +85,11 @@ object DatabaseBackup {
         val droppedColumns = mutableMapOf<String, List<String>>()
         val columns = present.associateWith { columnsOf(db, it) }
 
+        // Every row is checked before a single write. A refused restore must leave the
+        // database exactly as it was, and that has to hold whatever the driver does with the
+        // transaction, not only because the transaction is there.
+        validateRows(tables, present, columns)
+
         db.execSQL("PRAGMA foreign_keys = OFF")
         db.beginTransaction()
         try {
@@ -120,6 +125,32 @@ object DatabaseBackup {
             skippedTables = skippedTables,
             droppedColumns = droppedColumns
         )
+    }
+
+    /**
+     * The same checks [insertRow] makes, run over the whole backup first: a row that would be
+     * refused must be refused before the existing data is deleted.
+     */
+    private fun validateRows(
+        tables: JSONObject,
+        present: Set<String>,
+        columns: Map<String, List<Column>>
+    ) {
+        tables.keys().forEach { table ->
+            if (table !in present) return@forEach
+            val allowed = columns.getValue(table)
+            val rows = tables.getJSONArray(table)
+            for (index in 0 until rows.length()) {
+                val row = rows.getJSONObject(index)
+                val supplied = row.keys().asSequence().toSet()
+                require(supplied.isNotEmpty()) { "صف فاضي في $table" }
+                allowed.filter { it.notNull && !it.hasDefault && it.name !in supplied }.forEach { column ->
+                    require(false) {
+                        "النسخة الاحتياطية ناقصة عمود مطلوب: $table.${column.name}. محتاج ترحيل مخصص للنسخة دي."
+                    }
+                }
+            }
+        }
     }
 
     /** One column as the current table declares it. */

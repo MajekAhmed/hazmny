@@ -408,7 +408,7 @@ private fun EnvelopeStep(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                EnvelopeMark(index)
+                EnvelopeMark(index = index, iconKey = row.icon)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = row.name,
@@ -446,7 +446,7 @@ private fun EnvelopeStep(
 }
 
 @Composable
-private fun EnvelopeMark(index: Int) {
+private fun EnvelopeMark(index: Int, iconKey: String? = null) {
     val marks: List<Pair<ImageVector, Color>> = listOf(
         Icons.Filled.Home to HazmnyColors.OnlineLight,
         Icons.Filled.DirectionsCar to HazmnyColors.EnvelopeLight,
@@ -456,12 +456,16 @@ private fun EnvelopeMark(index: Int) {
         Icons.Filled.Shield to HazmnyColors.RemainingLight,
         Icons.Filled.Person to HazmnyColors.UnpaidLight
     )
+    // The envelope's own icon wins; the position marks are only the fallback for a row that
+    // was saved before envelopes carried one.
+    val chosen = com.majek.hazmny.ui.style.EnvelopeIconChoices.firstOrNull { it.first == iconKey }?.second
     val (icon, tint) = marks[index % marks.size]
+    val drawn = chosen ?: icon
     Box(
         modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tint),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = HazmnyColors.NavyPrimary, modifier = Modifier.size(20.dp))
+        Icon(drawn, contentDescription = null, tint = HazmnyColors.NavyPrimary, modifier = Modifier.size(20.dp))
     }
 }
 

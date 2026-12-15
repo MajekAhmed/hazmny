@@ -15,13 +15,18 @@ package com.majek.hazmny.data
  */
 object StarterEnvelopes {
 
-    val NAMES: List<String> = listOf(
-        "ظرف البيت",
-        "ظرف الأكل",
-        "ظرف المواصلات",
-        "ظرف الطوارئ",
-        "ظرف الصحة"
+    /** Name and the icon key the envelope editor already understands (EnvelopeIconChoices). */
+    data class Starter(val name: String, val icon: String)
+
+    val SET: List<Starter> = listOf(
+        Starter("ظرف البيت", "home"),
+        Starter("ظرف الأكل", "restaurant"),
+        Starter("ظرف المواصلات", "car"),
+        Starter("ظرف الطوارئ", "warning"),
+        Starter("ظرف الصحة", "medical")
     )
+
+    val NAMES: List<String> = SET.map { it.name }
 
     /** True when this really is a first run: nothing to lose by starting the set. */
     fun shouldSeed(envelopeCount: Int, monthCount: Int): Boolean =

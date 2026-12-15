@@ -47,14 +47,16 @@ class OnboardingViewModel(private val repository: HazmnyRepository) : ViewModel(
                         monthCount = repository.getAllMonths().size
                     )
                 ) {
-                    StarterEnvelopes.NAMES.forEach { repository.createEnvelope(name = it) }
+                    StarterEnvelopes.SET.forEach { starter ->
+                        repository.createEnvelope(name = starter.name, icon = starter.icon)
+                    }
                 }
                 OnboardingUiState(
                     step = startStep.coerceIn(1, ONBOARDING_STEPS),
                     salaryText = latest?.let { formatPiastres(it.salaryAmount) } ?: "",
                     payday = latest?.salaryDay ?: PaydayCalendar.DEFAULT,
                     envelopes = repository.getActiveEnvelopes().map {
-                        OnboardingEnvelopeRow(envelopeId = it.id, name = it.name)
+                        OnboardingEnvelopeRow(envelopeId = it.id, name = it.name, icon = it.icon)
                     }
                 )
             } catch (error: Exception) {

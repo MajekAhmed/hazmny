@@ -32,7 +32,9 @@ data class OnboardingUiState(
 data class OnboardingEnvelopeRow(
     val envelopeId: Long,
     val name: String,
-    val amountText: String = ""
+    val amountText: String = "",
+    /** The icon the envelope was saved with, so the row shows the envelope, not its position. */
+    val icon: String? = null
 ) {
     val amountPiastres: Long get() = parsePiastres(amountText)
 }
