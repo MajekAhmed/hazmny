@@ -872,10 +872,20 @@ class LiveWalkthroughTest {
                 rule.onAllNodesWithText("إغلاق الشهر", substring = true).fetchSemanticsNodes().isEmpty()
             )
         }
-        step("journey-20-closed-month-refuses-an-expense") {
+        step("journey-20-closed-month-is-read-only") {
+            // الشهر المقفول مابيعرضش أي حاجة تضيف أو تعدّل: لا زر إضافة مصروف ولا تعديل الظرف.
+            tab("الأظرف")
+            tapText("ظرف البيت")
+            awaitText("المصاريف")
+            assertTrue(
+                "شهر مقفول ولسه فيه زر «إضافة مصروف»",
+                rule.onAllNodesWithContentDescription("إضافة مصروف").fetchSemanticsNodes().isEmpty()
+            )
+            assertTrue(
+                "شهر مقفول ولسه فيه «تعديل الظرف»",
+                rule.onAllNodesWithText("تعديل الظرف", substring = true).fetchSemanticsNodes().isEmpty()
+            )
             toDashboard()
-            tapDescription("إضافة حركة")
-            awaitText("الشهر مقفول")
         }
         step("journey-21-payday-passes-on-a-closed-month") {
             setDay("122610002026.00", "26 ديسمبر")

@@ -24,22 +24,6 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         load()
     }
 
-    /**
-     * Re-reads only «is the month closed» so a sheet opened after the month was closed in
-     * الإعدادات cannot show live fields. The rest of the state is left alone: reloading it
-     * would put the sheet back through a loading state every time it opens.
-     */
-    fun refreshClosedState() {
-        viewModelScope.launch {
-            val month = try {
-                repository.getLatestMonth()
-            } catch (error: Exception) {
-                return@launch
-            } ?: return@launch
-            _state.value = _state.value.copy(isMonthClosed = month.isClosed)
-        }
-    }
-
     fun load() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, showError = false)
@@ -138,6 +122,12 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         _state.value = current.copy(isSaving = true, showError = false)
         viewModelScope.launch {
             try {
+                // Asked fresh, not from the cached flag: the month can be closed in الإعدادات
+                // while this sheet's ViewModel still remembers it as open.
+                if (repository.getLatestMonth()?.isClosed == true) {
+                    _state.value = _state.value.copy(isSaving = false, isMonthClosed = true)
+                    return@launch
+                }
                 if (current.target == AddTarget.Extra) {
                     val month = repository.getLatestMonth()
                     if (month == null) {
