@@ -20,6 +20,13 @@ data class MonthSetupUiState(
 ) {
     val salaryPiastres: Long get() = parsePiastres(salaryText)
 
+    /**
+     * The name this month will carry, by the same rule the rest of the app uses: the month it is
+     * spent in. A month starting on 25 December is «يناير», so the setup screen and the dashboard
+     * can never disagree about what the month is called.
+     */
+    val label: java.time.YearMonth get() = PaydayCalendar.labelOf(year, month, payday)
+
     val totalAllocatedPiastres: Long get() = envelopes.sumOf { it.amountPiastres }
 
     val canStart: Boolean get() = !isSaving && salaryPiastres > 0L

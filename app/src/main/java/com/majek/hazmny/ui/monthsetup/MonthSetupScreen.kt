@@ -139,7 +139,10 @@ private fun MonthSetupContent(
             color = HazmnyColors.TextPrimary
         )
         Text(
-            text = stringResource(R.string.month_setup_for, formatMonthYear(state.month, state.year, locale)),
+            text = stringResource(
+                R.string.month_setup_for,
+                formatMonthYear(state.label.monthValue, state.label.year, locale)
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = HazmnyColors.TextSecondary
         )
