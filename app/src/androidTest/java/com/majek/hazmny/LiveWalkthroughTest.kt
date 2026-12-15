@@ -608,4 +608,55 @@ class LiveWalkthroughTest {
 
         assertNoFailures()
     }
+
+    /**
+     * 1.4.0's new flows on a genuinely empty install, on the device: the four-step wizard, the
+     * starter envelopes and «اقترح توزيع» landing exactly on the salary, and the «الشهر» sheet.
+     *
+     * The database and the preferences are deleted first, and the activity is recreated. The
+     * debug seed runs once when the Application is created, so it cannot come back and fill the
+     * screens the wizard is meant to be judged on.
+     */
+    @Test
+    fun zNewFlowsOnACleanInstall() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        ctx.deleteDatabase("hazmny_database")
+        ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+
+        step("clean-install-empty-dashboard") { awaitText("لا توجد بيانات") }
+        step("clean-install-open-wizard") { tapText("إضافة شهر") }
+
+        step("wizard-step-1-salary") {
+            awaitText("الراتب ويوم القبض")
+            typeInto(0, "10000")
+            tapText("25")
+        }
+        step("wizard-step-2-starter-envelopes") {
+            tapText("التالي")
+            awaitText("وَرَّع الأظرف")
+            awaitText("ظرف البيت")
+            awaitText("ظرف الأكل")
+            awaitText("ظرف المواصلات")
+            awaitText("ظرف الطوارئ")
+            awaitText("ظرف الصحة")
+        }
+        step("wizard-step-2-suggested") {
+            tapText("اقترح توزيع")
+            // The split has to land on the salary to the piastre, and the screen says so.
+            awaitText("كله موزَّع")
+        }
+
+        // Leaving the wizard the way a person would: the app is usable from here.
+        step("wizard-leave-to-dashboard") { tapText("تخطي الكل") }
+
+        step("dashboard-month-chip-opens-sheet") {
+            awaitText("الرئيسية")
+            tapAction("الشهر")
+            awaitText("ابدأ شهر جديد")
+            awaitText("الحالي")
+        }
+    }
 }
