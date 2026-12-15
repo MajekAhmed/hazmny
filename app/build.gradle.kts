@@ -22,8 +22,8 @@ android {
         // 13: Google Play refuses an upload below targetSdk 36 from this release on,
         // so the same 1.3.2 went out with a higher code and the API 36 target.
         // 14: الأونبوردنج ونموذج الشهر الجديد (1.4.0).
-        versionCode = 14
-        versionName = "1.4.0"
+        versionCode = 15
+        versionName = "1.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
