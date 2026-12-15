@@ -120,10 +120,10 @@ private fun PeriodLine(
         text = formatDayMonth(start, locale) + " – " + formatDayMonth(end, locale),
         style = MaterialTheme.typography.labelSmall,
         color = HazmnyColors.TextSecondary.copy(alpha = 0.75f),
-        // Start, not End: in an RTL layout End is the left edge, which is where this line
-        // kept landing instead of under its month name.
-        textAlign = TextAlign.Start,
-        modifier = Modifier.fillMaxWidth().testTag(tag)
+        // Absolute right, not Start/End: this line begins with a digit, and the alignment that
+        // follows the paragraph direction put it under the opposite edge from its month name.
+        textAlign = TextAlign.Right,
+        modifier = Modifier.testTag(tag)
     )
 }
 
@@ -199,10 +199,7 @@ fun MonthSheet(
                         color = HazmnyColors.BlueAccent
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start
-                ) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = formatMonthYear(currentMonth, currentYear, locale),
                         style = MaterialTheme.typography.titleSmall,
@@ -235,10 +232,7 @@ fun MonthSheet(
                         tint = HazmnyColors.TextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.Start
-                    ) {
+                    Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = formatMonthYear(month.month, month.year, locale),
                             style = MaterialTheme.typography.titleSmall,
