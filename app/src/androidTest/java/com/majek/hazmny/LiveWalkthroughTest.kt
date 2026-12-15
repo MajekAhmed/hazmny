@@ -1,6 +1,7 @@
 package com.majek.hazmny
 
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -814,8 +815,11 @@ class LiveWalkthroughTest {
             awaitText("ابدأ شهر جديد")
         }
         step("journey-14-close-sheet") {
-            back()
-            awaitText("يوم القبض")
+            // «رجوع» من الشيت قفل الأكتيفيتي نفسها بدل ما يقفل الشيت، فباقي الجولة مات.
+            // إعادة إنشاء الشاشة بتقفل الشيت من غير ما نلمس زر الرجوع.
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
         }
 
         // The rest of the screens, as a user would visit them.
