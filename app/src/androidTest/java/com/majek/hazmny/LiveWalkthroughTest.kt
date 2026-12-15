@@ -730,6 +730,14 @@ class LiveWalkthroughTest {
         awaitText("يوم القبض")
     }
 
+    /** Moves the emulator clock, rebuilds the activity so the app re-reads "today". */
+    private fun setDay(spec: String, what: String) {
+        assertTrue("البيئة مش بتسمح بتغيير ساعة الجهاز ($what)", setDeviceDate(spec))
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+    }
+
     @Test
     fun zz_monthJourney() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -740,6 +748,8 @@ class LiveWalkthroughTest {
         ctx.deleteDatabase("hazmny_database-shm")
         ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
             .edit().clear().commit()
+        // 26 نوفمبر: أول يوم في شهر بيبدأ يوم قبض 25، فالمصاريف اللي جاية توزّع على الشهر كله.
+        assertTrue("البيئة مش بتسمح بتغيير ساعة الجهاز (بداية الشهر)", setDeviceDate("112610002026.00"))
         rule.activityRule.scenario.recreate()
         awaitSplashGone()
 
@@ -765,14 +775,16 @@ class LiveWalkthroughTest {
         }
         step("journey-06-installments-skipped") {
             awaitText("الأقساط")
+            awaitText("يلا نشوف التطبيق")
             tapText("يلا نشوف التطبيق")
         }
         step("journey-07-dashboard-after-wizard") {
             awaitText("يوم القبض")
             awaitText("10,000")
+            awaitText("متبقي الأظرف")
         }
 
-        // A real expense, in the envelope the wizard created.
+        // ---------- يوم 1: 26 نوفمبر ----------
         step("journey-08-envelopes-tab") {
             tab("الأظرف")
             awaitText("ظرف البيت")
@@ -781,31 +793,45 @@ class LiveWalkthroughTest {
             tapText("ظرف البيت")
             awaitText("المصاريف")
         }
-        step("journey-10-add-expense-150") {
+        step("journey-10-day1-expense-150") {
             tapDescription("إضافة مصروف")
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            awaitText("150")
+            // 5,060.26 مخصص - 150 = 4,910.26
+            awaitText("4,910.26")
         }
-        step("journey-11-add-expense-250") {
+
+        // ---------- يوم 2: 5 ديسمبر ----------
+        step("journey-11-day2-move") { setDay("120510002026.00", "5 ديسمبر") }
+        step("journey-12-day2-expense-250") {
+            tab("الأظرف")
+            tapText("ظرف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
             tapAction("حفظ")
-            awaitText("250")
+            awaitText("4,660.26")
         }
 
-        // Back to the dashboard: the month's own numbers have to follow the two entries.
-        step("journey-12-dashboard-after-expenses") {
+        // ---------- يوم 3: 20 ديسمبر ----------
+        step("journey-13-day3-move") { setDay("122010002026.00", "20 ديسمبر") }
+        step("journey-14-day3-expense-100") {
+            tab("الأظرف")
+            tapText("ظرف البيت")
+            tapDescription("إضافة مصروف")
+            typeInto(0, "100")
+            runCatching { typeInto(1, "عشاء") }
+            tapAction("حفظ")
+            awaitText("4,560.26")
+        }
+        step("journey-15-dashboard-totals") {
             toDashboard()
-            // 150 + 250, as the dashboard counts them from the ledger.
-            awaitText("400")
-            awaitText("10,000")
+            // 150 + 250 + 100 على ثلاث أيام، و10,000 - 500 = 9,500 لسه في الأظرف.
+            awaitText("500")
+            awaitText("9,500")
         }
-
-        // The month sheet, with the period under each month's name.
-        step("journey-13-month-sheet") {
+        step("journey-16-month-sheet") {
             rule.waitUntil(8_000) {
                 rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
             }
@@ -813,64 +839,72 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             awaitText("الحالي")
             awaitText("ابدأ شهر جديد")
-        }
-        step("journey-14-close-sheet") {
-            // «رجوع» من الشيت قفل الأكتيفيتي نفسها بدل ما يقفل الشيت، فباقي الجولة مات.
-            // إعادة إنشاء الشاشة بتقفل الشيت من غير ما نلمس زر الرجوع.
             rule.activityRule.scenario.recreate()
             awaitSplashGone()
             toDashboard()
         }
-
-        // The rest of the screens, as a user would visit them.
-        step("journey-15-history") {
+        step("journey-17-history-groups-the-days") {
             tab("التاريخ")
             awaitText("السجل الكامل")
             awaitText("بقالة")
+            awaitText("26 نوفمبر")
+            awaitText("5 ديسمبر")
+            awaitText("20 ديسمبر")
         }
-        step("journey-16-online") {
+        step("journey-18-online") {
             tab("الأون لاين")
             awaitText("إجمالي أون لاين")
         }
-        step("journey-17-settings") {
+
+        // ---------- إغلاق الشهر ----------
+        step("journey-19-close-month") {
             tapDescription("الإعدادات")
             awaitSettings()
+            scrollSettingsTo("إغلاق الشهر")
+            tapText("إغلاق الشهر")
+            awaitText("إغلاق")
+            rule.onAllNodes(hasTestTag("close-month-confirm")).onFirst().performClick()
+            rule.waitForIdle()
+            // الكارت بقى «مقفول» ولينك الإغلاق اختفى.
+            awaitText("مقفول")
+            assertTrue(
+                "لينك «إغلاق الشهر» لسه ظاهر بعد القفل",
+                rule.onAllNodesWithText("إغلاق الشهر", substring = true).fetchSemanticsNodes().isEmpty()
+            )
         }
-
-        // ---- the month actually moves forward, with the device clock, not with rows ----
-        val moved = setDeviceDate("122610002026.00")
-        if (!moved) {
-            failures += "date-move -> البيئة مش بتسمح بتغيير ساعة الجهاز، فالانتقال لشهر جديد " +
-                "مش ممكن محاكاته هنا | على الشاشة: ${visibleTexts().take(400)}"
-        }
-        step("journey-18-next-month-banner") {
-            assertTrue("ساعة الجهاز ما اتحركتش، فمش ممكن نعدّي يوم القبض", moved)
-            // The app reads "today" when it composes; a fresh activity is what a person
-            // opening the app the next morning sees.
+        step("journey-20-closed-month-refuses-an-expense") {
+            toDashboard()
+            tapDescription("إضافة حركة")
+            awaitText("الشهر مقفول")
             rule.activityRule.scenario.recreate()
             awaitSplashGone()
-            toDashboard()
-            awaitText("يوم القبض عدّى")
         }
-        step("journey-19-start-new-month") {
-            // Through the month sheet's own button: the banner's action is the same path, but
-            // this one is the destination a person reaches from the chip.
+        step("journey-21-payday-passes-on-a-closed-month") {
+            setDay("122610002026.00", "26 ديسمبر")
+            // الشهر مقفول، فمفيش بانر «يوم القبض عدّى» — الشهر الجديد بيبدأ من الشيت.
+            assertTrue(
+                "بانر «يوم القبض عدّى» ظهر على شهر مقفول",
+                rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
+            )
+        }
+
+        // ---------- الشهر الجديد ----------
+        step("journey-22-start-new-month") {
             rule.waitUntil(8_000) {
                 rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
             }
             rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
             rule.waitForIdle()
             tapText("ابدأ شهر جديد")
-            // شاشة الإعداد نفسها: زرها «ابدأ الشهر»، والداشبورد مافيهوش الزر ده.
             awaitText("ابدأ الشهر")
         }
-        step("journey-20-new-month-copied-the-split") {
-            // الشهر الجديد بيفتح بتوزيع الشهر اللي فات جاهز للتعديل.
+        step("journey-23-new-month-carries-the-split") {
             awaitText("نسخ من الشهر السابق")
             awaitText("10,000")
             tapText("ابدأ الشهر")
             toDashboard()
-            awaitText("ديسمبر 2026")
+            awaitText("يناير 2027")
+            awaitText("10,000")
             assertTrue(
                 "بانر «يوم القبض عدّى» لسه ظاهر بعد ما بدأنا الشهر الجديد",
                 rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
