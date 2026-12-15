@@ -670,11 +670,19 @@ class LiveWalkthroughTest {
         // Leaving the wizard the way a person would: the app is usable from here.
         step("wizard-leave-to-dashboard") {
             tapText("تخطي الكل")
-            awaitText("الرئيسية")
+            // The dashboard's salary card is the proof we are back on it, not the tab label
+            // (which the bottom bar draws on every screen).
+            awaitText("يوم القبض")
         }
 
         step("dashboard-month-chip-opens-sheet") {
-            tapAction("الشهر")
+            // By tag: the chip carries a click label, not the text «الشهر», so matching text
+            // waited forever.
+            rule.waitUntil(8_000) {
+                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+            rule.waitForIdle()
             awaitText("ابدأ شهر جديد")
             awaitText("الحالي")
         }
