@@ -1,0 +1,458 @@
+package com.majek.hazmny.ui.flows
+
+import android.content.Context
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.prefs.SetupPrefs
+import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.navigation.HazmnyScaffold
+import com.majek.hazmny.navigation.Routes
+import com.majek.hazmny.theme.HazmnyTheme
+import com.majek.hazmny.ui.dashboard.DashboardScreen
+import com.majek.hazmny.ui.dashboard.DashboardViewModel
+import com.majek.hazmny.ui.dashboard.MonthSheet
+import com.majek.hazmny.ui.onboarding.OnboardingScreen
+import com.majek.hazmny.ui.onboarding.OnboardingViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * Every new flow of 1.4.0, driven through the real screens with the real ViewModels over a real
+ * Room database, and captured as a picture.
+ *
+ * There is no emulator on this machine (no /dev/kvm, no system image, one core), so the flows run
+ * on Robolectric's Android runtime with native graphics, which is the same path the project's
+ * screenshot tests already use. What that does NOT prove is anything a device alone has: real
+ * touch, real fonts from the device, the widget on a home screen. It does prove that the screens
+ * render, that the taps land on the real nodes, and that the data underneath changes as described.
+ *
+ * Output: app/build/screenshots/flows-*.png
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+class NewFlowsScreenshotsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val databaseName = "flows-screenshots-test"
+    private lateinit var context: Context
+    private lateinit var database: AppDatabase
+    private lateinit var repository: HazmnyRepository
+
+    private val arabic = Locale("ar", "EG")
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        context = ApplicationProvider.getApplicationContext()
+        context.deleteDatabase(databaseName)
+        database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7,
+                AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10
+            )
+            .build()
+        repository = HazmnyRepository(database)
+        SetupPrefs.setDismissed(context, false)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        context.deleteDatabase(databaseName)
+        Dispatchers.resetMain()
+    }
+
+    // ------------------------------------------------------------------------------------
+    // The screens, wired the way the app wires them.
+    // ------------------------------------------------------------------------------------
+
+    @Composable
+    private fun DashboardHost(
+        viewModel: DashboardViewModel,
+        onOpenSetupStep: (Int) -> Unit = {},
+        onRecordFirstExpense: () -> Unit = {}
+    ) {
+        val state by viewModel.state.collectAsState()
+        var sheetOpen by remember { mutableStateOf(false) }
+        var dismissed by remember { mutableStateOf(SetupPrefs.isDismissed(context)) }
+
+        HazmnyTheme(darkTheme = false) {
+            HazmnyScaffold(
+                currentRoute = Routes.Dashboard,
+                onNavigate = {},
+                bottomInset = 24.dp
+            ) { padding ->
+                DashboardScreen(
+                    state = state.copy(setup = state.setup.copy(dismissed = dismissed)),
+                    onEnvelopeClick = {},
+                    onSeeAllEnvelopes = {},
+                    onAddMonth = {},
+                    onRetry = { viewModel.refresh() },
+                    modifier = Modifier.padding(padding),
+                    locale = arabic,
+                    onOpenSetupStep = onOpenSetupStep,
+                    onRecordFirstExpense = onRecordFirstExpense,
+                    onDismissSetup = {
+                        SetupPrefs.setDismissed(context, true)
+                        dismissed = true
+                    },
+                    onOpenMonthSheet = { sheetOpen = true }
+                )
+            }
+
+            if (sheetOpen && state.hasMonth) {
+                MonthSheet(
+                    currentMonth = state.month,
+                    currentYear = state.year,
+                    closedMonths = state.closedMonths,
+                    locale = arabic,
+                    onOpenClosedMonth = {},
+                    onStartNewMonth = { sheetOpen = false },
+                    onDismiss = { sheetOpen = false }
+                )
+            }
+        }
+    }
+
+    private fun dashboardViewModel(): DashboardViewModel {
+        val viewModel = DashboardViewModel(repository)
+        composeRule.waitUntil(10_000) { !viewModel.state.value.isLoading }
+        return viewModel
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        composeRule.waitUntil(10_000) { condition() }
+        assertTrue("timed out waiting for $what", condition())
+    }
+
+    private fun capture(name: String) {
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/flows-$name.png")
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 1 + 2. First launch: the four steps, one step skipped, and «تخطي الكل».
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun theFourStepsAndSkipping() {
+        val viewModel = OnboardingViewModel(repository)
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+            }
+        }
+        waitFor("step one") { viewModel.state.value.step == 1 }
+        capture("wizard-1-salary")
+
+        // Step 1 filled by hand, then «التالي» saves it and moves on.
+        composeRule.onNodeWithTag("onboarding-salary").performTextInput("10000")
+        composeRule.onNodeWithTag("onboarding-payday-25").performClick()
+        composeRule.onNodeWithTag("onboarding-next").performClick()
+        waitFor("step two") { viewModel.state.value.step == 2 }
+        capture("wizard-2-envelopes")
+
+        // «تخطي الخطوة» leaves the split alone and moves to the obligations.
+        composeRule.onNodeWithTag("onboarding-skip-step").performClick()
+        waitFor("step three") { viewModel.state.value.step == 3 }
+        capture("wizard-3-obligations")
+
+        composeRule.onNodeWithTag("onboarding-skip-step").performClick()
+        waitFor("step four") { viewModel.state.value.step == 4 }
+        capture("wizard-4-installments")
+
+        // The month exists from step 1 alone, before the wizard is finished.
+        val month = runBlocking(Dispatchers.IO) { repository.getLatestMonth() }
+        assertEquals(1_000_000L, month?.salaryAmount)
+        assertEquals(25, month?.salaryDay)
+    }
+
+    @Test
+    fun skipAllOnAnEmptyFormWritesNothing() {
+        val viewModel = OnboardingViewModel(repository)
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+            }
+        }
+        waitFor("step one") { viewModel.state.value.step == 1 }
+        capture("wizard-before-skip-all")
+
+        composeRule.onNodeWithTag("onboarding-skip-all").performClick()
+        composeRule.waitUntil(10_000) { viewModel.state.value.finished }
+        assertNull(runBlocking(Dispatchers.IO) { repository.getLatestMonth() })
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 3. The dashboard with step 1 only.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun theDashboardIsUsableAfterStepOneAlone() {
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        capture("dashboard-after-step-1")
+
+        val state = viewModel.state.value
+        assertEquals(1, state.setup.doneCount)
+        assertEquals(5, state.setup.total)
+        assertEquals(0L, state.cashSpentPiastres)
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 4. «اقترح توزيع» sums to the salary, and a row edited by hand afterwards.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun suggestSplitLandsOnTheSalaryAndARowCanBeEdited() {
+        seedEnvelopes()
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+
+        val viewModel = OnboardingViewModel(repository)
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                OnboardingScreen(viewModel = viewModel, startStep = 2, onFinished = {})
+            }
+        }
+        waitFor("the envelopes") { viewModel.state.value.envelopes.isNotEmpty() }
+        capture("wizard-split-before-suggest")
+
+        composeRule.onNodeWithTag("onboarding-suggest").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1_000_000L, viewModel.state.value.allocatedPiastres)
+        capture("wizard-split-suggested")
+
+        // One row changed by hand afterwards: the sum follows, it is not re-balanced.
+        val first = viewModel.state.value.envelopes.first()
+        composeRule.onNodeWithTag("onboarding-envelope-${first.envelopeId}")
+            .performTextClearance()
+        composeRule.onNodeWithTag("onboarding-envelope-${first.envelopeId}")
+            .performTextInput("2,500")
+        composeRule.waitForIdle()
+        assertEquals(250_000L, viewModel.state.value.envelopes.first().amountPiastres)
+        capture("wizard-split-edited")
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 5 + 6. The setup checklist: partial, a row opening its step, dismissal, and done.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun theChecklistRowOpensItsStepAndTheCardCanBeDismissed() {
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        var openedStep = 0
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel, onOpenSetupStep = { openedStep = it }) }
+        waitForState { viewModel.state.value.hasMonth }
+        capture("checklist-partial")
+
+        composeRule.onNodeWithTag("setup-row-obligations").performClick()
+        assertEquals(3, openedStep)
+
+        composeRule.onNodeWithTag("setup-dismiss").performClick()
+        composeRule.waitForIdle()
+        capture("checklist-dismissed")
+        composeRule.onNodeWithTag("setup-checklist").assertDoesNotExist()
+    }
+
+    @Test
+    fun theChecklistCollapsesToASingleGreenLineWhenComplete() {
+        seedCompleteLedger()
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        assertEquals(5, viewModel.state.value.setup.doneCount)
+        capture("checklist-done")
+        composeRule.onNodeWithTag("setup-done").assertExists()
+        composeRule.onNodeWithTag("setup-checklist").assertDoesNotExist()
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 7. The month chip and the «الشهر» sheet.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun theMonthChipOpensTheSheetWithClosedMonthsAndTheNewMonthEntry() {
+        seedCompleteLedger()
+        val closed = seedMonth(salary = 900_000L, payday = 25, month = 11, year = 2026)
+        runBlocking(Dispatchers.IO) { repository.closeMonth(closed) }
+
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        composeRule.onNodeWithTag("month-chip").performClick()
+        composeRule.waitForIdle()
+        capture("month-sheet")
+
+        composeRule.onNodeWithTag("month-row-current").assertExists()
+        composeRule.onNodeWithTag("month-row-$closed").assertExists()
+        composeRule.onNodeWithTag("month-sheet-start-new").assertExists()
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 8. The payday banner: only after the payday has gone by, and only while the next month
+    //    does not exist yet.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun thePaydayBannerAppearsOnlyAfterThePaydayHasPassed() {
+        // Payday 1 November: the next payday (1 December) has gone by, and December does not exist.
+        seedMonth(salary = 1_000_000L, payday = 1, month = 11, year = 2026)
+        val afterPayday = dashboardViewModel()
+        composeRule.setContent { DashboardHost(afterPayday) }
+        waitForState { afterPayday.state.value.hasMonth }
+        assertTrue(afterPayday.state.value.paydayBannerVisible)
+        capture("payday-banner")
+        composeRule.onNodeWithTag("payday-banner").assertExists()
+    }
+
+    @Test
+    fun noBannerBeforeThePaydayArrives() {
+        // Payday 25 December, and today is before the 25th.
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        assertTrue(LocalDate.now().dayOfMonth < 25 || LocalDate.now().monthValue != 12)
+        assertFalse(viewModel.state.value.paydayBannerVisible)
+        capture("no-payday-banner")
+        composeRule.onNodeWithTag("payday-banner").assertDoesNotExist()
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 9. The honest empty state.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun theSpendingAreaSaysWhatToDoInsteadOfDrawingAnEmptyCard() {
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        composeRule.onNodeWithTag("spending-empty-ring").assertExists()
+        capture("spending-empty")
+    }
+
+    // ------------------------------------------------------------------------------------
+    // 10. An existing ledger opens on its own month, with no wizard in the way.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun anExistingLedgerOpensOnItsMonthWithoutTheWizard() {
+        seedCompleteLedger()
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        val state = viewModel.state.value
+        assertEquals(12, state.month)
+        assertEquals(2026, state.year)
+        capture("existing-ledger")
+        composeRule.onNodeWithTag("onboarding").assertDoesNotExist()
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Ledger fixtures
+    // ------------------------------------------------------------------------------------
+
+    private fun waitForState(condition: () -> Boolean) {
+        composeRule.waitUntil(10_000) { condition() }
+        assertTrue(condition())
+    }
+
+    private fun seedEnvelopes() = runBlocking(Dispatchers.IO) {
+        listOf("ظرف البيت", "ظرف الأكل", "ظرف المواصلات", "ظرف الطوارئ").forEach { name ->
+            repository.createEnvelope(name = name)
+        }
+    }
+
+    private fun seedMonth(salary: Long, payday: Int, month: Int, year: Int): Long =
+        runBlocking(Dispatchers.IO) {
+            repository.createMonth(
+                year = year,
+                month = month,
+                salaryPiastres = salary,
+                payday = payday,
+                copyFromPrevious = false
+            )
+        }
+
+    /** Salary, allocations, an active obligation, an installment and one expense: 5 of 5. */
+    private fun seedCompleteLedger(): Long = runBlocking(Dispatchers.IO) {
+        val monthId = repository.createMonth(
+            year = 2026,
+            month = 12,
+            salaryPiastres = 1_000_000L,
+            payday = 25,
+            copyFromPrevious = false
+        )
+        val envelopeId = repository.createEnvelope(name = "ظرف البيت")
+        val monthEnvelope = database.monthEnvelopeDao().getByMonth(monthId)
+            .firstOrNull { it.envelopeId == envelopeId }
+        if (monthEnvelope != null) {
+            repository.setEnvelopeAllocation(monthEnvelope.id, 400_000L)
+            repository.addEnvelopeEntry(
+                monthEnvelopeId = monthEnvelope.id,
+                description = "بقالة",
+                amountPiastres = 120_000L,
+                date = LocalDate.of(2026, 12, 14)
+            )
+        }
+        repository.createOnlineObligation(
+            name = "النت",
+            amountPiastres = 50_000L,
+            category = "بيت",
+            paymentTool = "فيزا"
+        )
+        repository.createInstallment(
+            name = "لابتوب",
+            amountPiastres = 100_000L,
+            months = 6,
+            paymentTool = "فيزا"
+        )
+        monthId
+    }
+}
