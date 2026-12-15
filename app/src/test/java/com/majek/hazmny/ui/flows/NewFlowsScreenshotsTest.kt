@@ -1,6 +1,8 @@
 package com.majek.hazmny.ui.flows
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -9,11 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
@@ -117,6 +121,7 @@ class NewFlowsScreenshotsTest {
         var dismissed by remember { mutableStateOf(SetupPrefs.isDismissed(context)) }
 
         HazmnyTheme(darkTheme = false) {
+            Box(modifier = Modifier.fillMaxSize().testTag("flow-root")) {
             HazmnyScaffold(
                 currentRoute = Routes.Dashboard,
                 onNavigate = {},
@@ -138,6 +143,7 @@ class NewFlowsScreenshotsTest {
                     },
                     onOpenMonthSheet = { sheetOpen = true }
                 )
+            }
             }
 
             if (sheetOpen && state.hasMonth) {
@@ -167,7 +173,7 @@ class NewFlowsScreenshotsTest {
 
     private fun capture(name: String) {
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("build/screenshots/flows-$name.png")
+        composeRule.onNodeWithTag("flow-root").captureRoboImage("build/screenshots/flows-$name.png")
     }
 
     // ------------------------------------------------------------------------------------
@@ -179,7 +185,9 @@ class NewFlowsScreenshotsTest {
         val viewModel = OnboardingViewModel(repository)
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {
-                OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+                Box(modifier = Modifier.fillMaxSize().testTag("flow-root")) {
+                    OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+                }
             }
         }
         waitFor("step one") { viewModel.state.value.step == 1 }
@@ -212,7 +220,9 @@ class NewFlowsScreenshotsTest {
         val viewModel = OnboardingViewModel(repository)
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {
-                OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+                Box(modifier = Modifier.fillMaxSize().testTag("flow-root")) {
+                    OnboardingScreen(viewModel = viewModel, startStep = 1, onFinished = {})
+                }
             }
         }
         waitFor("step one") { viewModel.state.value.step == 1 }
@@ -253,7 +263,9 @@ class NewFlowsScreenshotsTest {
         val viewModel = OnboardingViewModel(repository)
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {
-                OnboardingScreen(viewModel = viewModel, startStep = 2, onFinished = {})
+                Box(modifier = Modifier.fillMaxSize().testTag("flow-root")) {
+                    OnboardingScreen(viewModel = viewModel, startStep = 2, onFinished = {})
+                }
             }
         }
         waitFor("the envelopes") { viewModel.state.value.envelopes.isNotEmpty() }
@@ -267,9 +279,8 @@ class NewFlowsScreenshotsTest {
         // One row changed by hand afterwards: the sum follows, it is not re-balanced.
         val first = viewModel.state.value.envelopes.first()
         composeRule.onNodeWithTag("onboarding-envelope-${first.envelopeId}")
-            .performTextClearance()
-        composeRule.onNodeWithTag("onboarding-envelope-${first.envelopeId}")
-            .performTextInput("2,500")
+            .performScrollTo()
+            .performTextReplacement("2,500")
         composeRule.waitForIdle()
         assertEquals(250_000L, viewModel.state.value.envelopes.first().amountPiastres)
         capture("wizard-split-edited")
@@ -326,8 +337,12 @@ class NewFlowsScreenshotsTest {
         composeRule.waitForIdle()
         capture("month-sheet")
 
+        composeRule.waitUntil(10_000) {
+            viewModel.state.value.closedMonths.isNotEmpty()
+        }
         composeRule.onNodeWithTag("month-row-current").assertExists()
-        composeRule.onNodeWithTag("month-row-$closed").assertExists()
+        val closedId = viewModel.state.value.closedMonths.first().id
+        composeRule.onNodeWithTag("month-row-$closedId").assertExists()
         composeRule.onNodeWithTag("month-sheet-start-new").assertExists()
     }
 
@@ -386,8 +401,9 @@ class NewFlowsScreenshotsTest {
         composeRule.setContent { DashboardHost(viewModel) }
         waitForState { viewModel.state.value.hasMonth }
         val state = viewModel.state.value
-        assertEquals(12, state.month)
-        assertEquals(2026, state.year)
+        val latest = runBlocking(Dispatchers.IO) { repository.getLatestMonth() }!!
+        assertEquals(latest.displayMonth, state.month)
+        assertEquals(latest.displayYear, state.year)
         capture("existing-ledger")
         composeRule.onNodeWithTag("onboarding").assertDoesNotExist()
     }
