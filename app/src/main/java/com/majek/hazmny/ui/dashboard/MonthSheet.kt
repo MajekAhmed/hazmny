@@ -120,9 +120,9 @@ private fun PeriodLine(
         text = formatDayMonth(start, locale) + " – " + formatDayMonth(end, locale),
         style = MaterialTheme.typography.labelSmall,
         color = HazmnyColors.TextSecondary.copy(alpha = 0.75f),
-        // A line that starts with a digit resolves to LTR, which would push it to the wrong
-        // edge under an RTL name: the alignment is set, not left to the bidi algorithm.
-        textAlign = TextAlign.End,
+        // Start, not End: in an RTL layout End is the left edge, which is where this line
+        // kept landing instead of under its month name.
+        textAlign = TextAlign.Start,
         modifier = Modifier.fillMaxWidth().testTag(tag)
     )
 }
@@ -201,7 +201,7 @@ fun MonthSheet(
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End
+                    horizontalAlignment = Alignment.Start
                 ) {
                     Text(
                         text = formatMonthYear(currentMonth, currentYear, locale),
@@ -237,7 +237,7 @@ fun MonthSheet(
                     )
                     Column(
                         modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.End
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Text(
                             text = formatMonthYear(month.month, month.year, locale),
