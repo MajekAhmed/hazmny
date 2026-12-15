@@ -889,6 +889,8 @@ class LiveWalkthroughTest {
                 "شهر مقفول ولسه فيه «تعديل الظرف»",
                 rule.onAllNodesWithText("تعديل الظرف", substring = true).fetchSemanticsNodes().isEmpty()
             )
+            // الصورة هنا، قبل الرجوع للداشبورد، عشان تبان شاشة الظرف نفسها.
+            shot("journey-20-closed-envelope-screen")
             toDashboard()
         }
         step("journey-21-payday-passes-on-a-closed-month") {
@@ -908,7 +910,14 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
             rule.waitForIdle()
             tapText("ابدأ شهر جديد")
+            // شاشة الإعداد نفسها: زرها «ابدأ الشهر»، والداشبورد مافيهوش الزر ده.
             awaitText("ابدأ الشهر")
+            // نفس الاسم اللي الداشبورد هيعرضه بعد ما الشهر يبدأ: الشهر اللي الفلوس بتتصرف فيه.
+            awaitText("يناير 2027")
+            assertTrue(
+                "شاشة الإعداد لسه بتسمي الشهر «ديسمبر 2026» بينما الداشبورد بيسميه «يناير 2027»",
+                rule.onAllNodesWithText("ديسمبر 2026", substring = true).fetchSemanticsNodes().isEmpty()
+            )
         }
         step("journey-23-new-month-carries-the-split") {
             awaitText("نسخ من الشهر السابق")
