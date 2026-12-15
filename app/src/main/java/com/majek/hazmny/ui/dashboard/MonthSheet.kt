@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.ui.format.formatDayMonth
@@ -119,7 +120,10 @@ private fun PeriodLine(
         text = formatDayMonth(start, locale) + " – " + formatDayMonth(end, locale),
         style = MaterialTheme.typography.labelSmall,
         color = HazmnyColors.TextSecondary.copy(alpha = 0.75f),
-        modifier = Modifier.testTag(tag)
+        // A line that starts with a digit resolves to LTR, which would push it to the wrong
+        // edge under an RTL name: the alignment is set, not left to the bidi algorithm.
+        textAlign = TextAlign.End,
+        modifier = Modifier.fillMaxWidth().testTag(tag)
     )
 }
 
@@ -195,8 +199,10 @@ fun MonthSheet(
                         color = HazmnyColors.BlueAccent
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End
+                ) {
                     Text(
                         text = formatMonthYear(currentMonth, currentYear, locale),
                         style = MaterialTheme.typography.titleSmall,
@@ -229,8 +235,10 @@ fun MonthSheet(
                         tint = HazmnyColors.TextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End
+                    ) {
                         Text(
                             text = formatMonthYear(month.month, month.year, locale),
                             style = MaterialTheme.typography.titleSmall,
