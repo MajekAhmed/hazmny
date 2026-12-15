@@ -337,7 +337,9 @@ class NewFlowsScreenshotsTest {
         waitForState { viewModel.state.value.hasMonth }
         composeRule.onNodeWithTag("month-chip").performClick()
         composeRule.waitForIdle()
-        capture("month-sheet")
+        // The sheet is its own window, so it only appears in a whole-screen capture.
+        composeRule.onNodeWithTag("month-sheet").assertExists()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/flows-month-sheet.png")
 
         composeRule.waitUntil(10_000) {
             viewModel.state.value.closedMonths.isNotEmpty()
