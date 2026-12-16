@@ -832,6 +832,8 @@ class LiveWalkthroughTest {
         }
         step("backup-10-dialog-offers-a-safety-copy") {
             // The restore dialog has no undo, so it offers a copy of what is here now.
+            // الإعدادات lives on the dashboard's header, and step 09 left us inside a ظرف.
+            toDashboard()
             tapDescription("الإعدادات")
             awaitSettings()
             scrollSettingsTo("النسخة الاحتياطية")
