@@ -395,6 +395,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             manualAllocatedPiastres = monthEnvelope.allocatedAmount,
             month = month?.month ?: 1,
             year = month?.year ?: 2026,
+            labelMonth = month?.displayMonth ?: 1,
+            labelYear = month?.displayYear ?: 2026,
             isMonthClosed = month?.isClosed == true,
             kind = envelope?.kind ?: Envelope.KIND_ITEMS,
             items = items,
@@ -1283,8 +1285,15 @@ data class EnvelopeDetail(
     val color: String? = null,
     val allocatedPiastres: Long,
     val manualAllocatedPiastres: Long = 0L,
+    /** The cycle's first calendar month (the month it starts in). */
     val month: Int,
     val year: Int,
+    /**
+     * The month it is called by, which is the month the money is spent in: a cycle running
+     * 25 November to 24 December is «ديسمبر». Every header prints this one, never [month].
+     */
+    val labelMonth: Int = month,
+    val labelYear: Int = year,
     val isMonthClosed: Boolean = false,
     /** ببنود or متغير: what the detail screen is allowed to draw. */
     val kind: String = Envelope.KIND_ITEMS,

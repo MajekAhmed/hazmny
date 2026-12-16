@@ -45,8 +45,8 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                         SettingsEnvelopeRow(envelope.id, envelope.name, envelope.isActive)
                     },
                     hasMonth = month != null,
-                    month = month?.month ?: 1,
-                    year = month?.year ?: 2026,
+                    month = month?.displayMonth ?: 1,
+                    year = month?.displayYear ?: 2026,
                     isMonthClosed = month?.isClosed ?: false
                 )
             } catch (error: Exception) {

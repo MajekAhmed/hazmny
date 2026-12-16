@@ -54,8 +54,10 @@ class EnvelopeDetailViewModel(
                         templateId = detail.templateId,
                         iconKey = detail.icon,
                         colorKey = detail.color,
-                        month = detail.month,
-                        year = detail.year,
+                        // The header says what the month is called (the month it is spent in),
+                        // not the calendar month its cycle happens to start in.
+                        month = detail.labelMonth,
+                        year = detail.labelYear,
                         manualAllocatedPiastres = detail.manualAllocatedPiastres,
                         isMonthClosed = detail.isMonthClosed,
                         kind = detail.kind,

@@ -796,6 +796,8 @@ class LiveWalkthroughTest {
             toDashboard()
             awaitText("400")
             awaitText("9,600")
+            // الدورة 25 نوفمبر → 24 ديسمبر، فاسمها «ديسمبر» لأنها الشهر اللي الفلوس بتتصرف فيه.
+            awaitText("ديسمبر 2026")
         }
 
         var backup = ""
@@ -829,6 +831,12 @@ class LiveWalkthroughTest {
             awaitText("4,660.26")
             awaitText("بقالة")
             awaitText("خضار")
+            // نفس اسم الشهر اللي الداشبورد بيقوله، مش شهر بداية الدورة.
+            awaitText("ديسمبر 2026")
+            assertTrue(
+                "شاشة الظرف لسه بتسمّي الشهر «نوفمبر 2026» بينما الداشبورد بيقول «ديسمبر 2026»",
+                rule.onAllNodesWithText("نوفمبر 2026", substring = true).fetchSemanticsNodes().isEmpty()
+            )
         }
         step("backup-10-dialog-offers-a-safety-copy") {
             // The restore dialog has no undo, so it offers a copy of what is here now.
@@ -839,6 +847,8 @@ class LiveWalkthroughTest {
             scrollSettingsTo("النسخة الاحتياطية")
             tapText("استرجاع من نسخة احتياطية")
             awaitText("خد نسخة من الوضع الحالي الأول")
+            // كارت الشهر في الإعدادات بيكتب نفس الاسم كمان.
+            awaitText("ديسمبر 2026")
             // الصورة هنا والحوار مفتوح: الدليل هو الحوار نفسه مش شاشة الإعدادات اللي وراه.
             shot("backup-10-safety-copy-dialog")
             rule.onAllNodes(hasTestTag("restore-cancel")).onFirst().performClick()
