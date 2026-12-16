@@ -538,7 +538,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     savedCount += 1
                     // The home-screen widget is repainted now, not only when he leaves the app:
                     // a figure he just changed should never be stale on his home screen.
-                    com.majek.hazmny.ui.widget.MonthWidget.refresh(context)
+                    com.majek.hazmny.ui.widget.MonthWidget
+                        .refresh(LocalContext.current.applicationContext)
                 }
             )
         }
