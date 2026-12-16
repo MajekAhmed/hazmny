@@ -705,6 +705,18 @@ private fun TransactionsRoute(onOpenMonths: () -> Unit) {
         viewModel(factory = TransactionsViewModel.Factory(repository))
     val state by viewModel.state.collectAsState()
 
+    // A tab keeps its ViewModel, so it comes back with the month it loaded last time: starting
+    // a new month elsewhere left this screen's header and list a month behind. It re-reads on
+    // every return, without a spinner.
+    val transactionsLifecycle = LocalLifecycleOwner.current
+    DisposableEffect(transactionsLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        transactionsLifecycle.lifecycle.addObserver(observer)
+        onDispose { transactionsLifecycle.lifecycle.removeObserver(observer) }
+    }
+
     TransactionsScreen(
         state = state,
         onFilterChange = viewModel::setFilter,

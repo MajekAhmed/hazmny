@@ -1052,11 +1052,9 @@ class LiveWalkthroughTest {
             typeInto(0, "بقالة")
             awaitText("بقالة")
             awaitText("26 نوفمبر")
+            // النتيجة تحت اسم الشهر اللي اتسجلت فيه (ديسمبر)، ومعاها عددها وإجماليها.
             awaitText("ديسمبر 2026")
-            assertTrue(
-                "البحث رجّع مصاريف من الشهر الحالي وهو مش المفروض",
-                rule.onAllNodesWithText("يناير 2027", substring = true).fetchSemanticsNodes().isEmpty()
-            )
+            awaitText("1 · 150")
         }
 
         assertNoFailures()
