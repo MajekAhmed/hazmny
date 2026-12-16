@@ -18,8 +18,18 @@ data class TransactionRow(
     val amountPiastres: Long,
     val kind: TransactionKind,
     val iconKey: String? = null,
-    val colorKey: String? = null
+    val colorKey: String? = null,
+    /** The month this spend belongs to, printed as a header when the list spans months. */
+    val monthLabel: String = ""
 )
+
+/** One month's slice of the list, with its own total. */
+data class TransactionMonthGroup(
+    val label: String,
+    val rows: List<TransactionRow>
+) {
+    val totalPiastres: Long get() = rows.sumOf { it.amountPiastres }
+}
 
 /** Everything المعاملات draws. */
 data class TransactionsUiState(
@@ -49,6 +59,19 @@ data class TransactionsUiState(
         }
 
     val totalPiastres: Long get() = visibleRows.sumOf { it.amountPiastres }
+
+    /**
+     * [visibleRows] broken into months, newest first. A single-month list comes back as one
+     * group, so the screen draws the same way whether or not the rows span months.
+     */
+    val monthGroups: List<TransactionMonthGroup>
+        get() {
+            val groups = LinkedHashMap<String, MutableList<TransactionRow>>()
+            visibleRows.forEach { row ->
+                groups.getOrPut(row.monthLabel) { mutableListOf() }.add(row)
+            }
+            return groups.map { (label, rows) -> TransactionMonthGroup(label, rows) }
+        }
 
     /** True while he is looking for something and nothing matched it. */
     val noSearchResults: Boolean get() = query.isNotBlank() && visibleRows.isEmpty()

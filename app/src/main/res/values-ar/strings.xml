@@ -272,6 +272,7 @@
     <string name="settings_restore_confirm_title">استرجاع من نسخة احتياطية</string>
     <string name="settings_restore_confirm_body">ده هيستبدل كل الأظرف والبنود والدفعات اللي موجودة دلوقتي باللي في الملف. مفيش رجوع بعد كده.</string>
     <string name="settings_restore_confirm_action">استرجاع</string>
+    <string name="settings_restore_safety_copy">خد نسخة من الوضع الحالي الأول</string>
     <string name="dashboard_spending_by_envelope">توزيع المصروف على الأظرف</string>
     <string name="dashboard_total_spent">إجمالي الأظرف</string>
     <string name="dashboard_nothing_spent">لسه مفيش مصروف الشهر ده</string>

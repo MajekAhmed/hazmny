@@ -536,6 +536,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     showAddSheet = false
                     addSheetEnvelopeId = null
                     savedCount += 1
+                    // The home-screen widget is repainted now, not only when he leaves the app:
+                    // a figure he just changed should never be stale on his home screen.
+                    com.majek.hazmny.ui.widget.MonthWidget.refresh(context)
                 }
             )
         }
@@ -798,6 +801,7 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
     LaunchedEffect(state.savedMonthId) {
         if (state.savedMonthId != null) {
             viewModel.consumeSavedMonth()
+            com.majek.hazmny.ui.widget.MonthWidget.refresh(context)
             onMonthStarted()
         }
     }
@@ -938,7 +942,11 @@ private fun EnvelopeDetailRoute(
     // An entry saved from this screen's own button has to show up here, or the screen keeps
     // saying "مفيش عمليات" while the money has already been counted.
     LaunchedEffect(reloadKey) {
-        if (reloadKey > 0) viewModel.refresh()
+        if (reloadKey > 0) {
+            viewModel.refresh()
+            // A spend saved here changes the month's figures on the home-screen widget too.
+            com.majek.hazmny.ui.widget.MonthWidget.refresh(context)
+        }
     }
 
     // A month can be closed in الإعدادات while this screen is still in the back stack: on the

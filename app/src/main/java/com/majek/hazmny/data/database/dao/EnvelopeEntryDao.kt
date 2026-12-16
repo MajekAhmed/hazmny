@@ -40,6 +40,24 @@ interface EnvelopeEntryDao {
     )
     suspend fun getActivityForMonth(monthId: Long): List<ActivityRow>
 
+    /** Every spend in every month, newest first: البحث runs over the whole history. */
+    @Query(
+        """
+        SELECT e.id AS id, e.description AS description, e.amount AS amountPiastres,
+               e.date AS date, env.name AS envelopeName, 0 AS isExtra, 0 AS isOnline,
+               m.id AS monthId, COALESCE(m.label_month, m.month) AS labelMonth,
+               COALESCE(m.label_year, m.year) AS labelYear
+        FROM EnvelopeEntry e
+        INNER JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+        INNER JOIN Envelope env ON env.id = me.envelope_id
+        INNER JOIN Month m ON m.id = me.month_id
+        WHERE e.deleted_at IS NULL
+        ORDER BY e.date DESC, e.id DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getActivityAll(limit: Int): List<DatedActivityRow>
+
     @Query("SELECT * FROM EnvelopeEntry WHERE id = :id")
     suspend fun getById(id: Long): EnvelopeEntry?
 

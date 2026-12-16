@@ -54,8 +54,10 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
     private suspend fun buildState(): TransactionsUiState {
         val month = repository.getLatestMonth()
             ?: return TransactionsUiState(isLoading = false, hasMonth = false)
-        // The whole month, not the dashboard's handful: this screen is the list.
-        val activity = repository.getRecentActivity(month.id, limit = 500)
+        // Every month, not just this one: a word typed today has to find an expense from a
+        // month that closed months ago. Each row carries its own month for the headers.
+        val activity = repository.getAllActivity(limit = 1000)
+        val locale = Locale("ar")
         return TransactionsUiState(
             isLoading = false,
             hasMonth = true,
@@ -76,7 +78,12 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
                         it.isOnline -> TransactionKind.Online
                         it.isExtra -> TransactionKind.Extra
                         else -> TransactionKind.Envelope
-                    }
+                    },
+                    monthLabel = com.majek.hazmny.ui.format.formatMonthYear(
+                        it.labelMonth,
+                        it.labelYear,
+                        locale
+                    )
                 )
             }
         )

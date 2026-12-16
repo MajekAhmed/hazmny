@@ -91,6 +91,24 @@ interface MonthOnlinePaymentDao {
     )
     suspend fun getActivityForMonth(monthId: Long): List<ActivityRow>
 
+    /** Every online bill paid in any month, newest first. */
+    @Query(
+        """
+        SELECT p.id AS id, o.name AS description, p.amount_paid AS amountPiastres,
+               COALESCE(p.paid_date, p.created_at) AS date, CAST(NULL AS TEXT) AS envelopeName,
+               1 AS isExtra, 1 AS isOnline,
+               m.id AS monthId, COALESCE(m.label_month, m.month) AS labelMonth,
+               COALESCE(m.label_year, m.year) AS labelYear
+        FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        INNER JOIN Month m ON m.id = p.month_id
+        WHERE p.is_paid = 1
+        ORDER BY date DESC, p.id DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getActivityAll(limit: Int): List<DatedActivityRow>
+
     /**
      * Every row, including the ones hidden from the screens, for the backup file: a copy
      * that leaves out a deleted row would restore a different app than the one he had.

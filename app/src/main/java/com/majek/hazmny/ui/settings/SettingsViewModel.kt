@@ -140,7 +140,8 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                         stream.write(json.toByteArray())
                     } ?: error("مش قادر أكتب الملف")
                 }
-                "تم تصدير النسخة الاحتياطية"
+                val inside = BackupSummary.describe(DatabaseBackup.counts(json))
+                if (inside.isEmpty()) "تم تصدير النسخة الاحتياطية (فاضية)" else "اتصدّرت النسخة: $inside"
             } catch (error: Exception) {
                 "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
             }
@@ -162,7 +163,7 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                 )
                 val uri = withContext(Dispatchers.IO) {
                     val dir = java.io.File(context.cacheDir, "backups").apply { mkdirs() }
-                    val file = java.io.File(dir, "hazmny-backup-${LocalDate.now()}.json")
+                    val file = java.io.File(dir, BackupSummary.fileName(LocalDate.now()))
                     file.writeText(json)
                     androidx.core.content.FileProvider.getUriForFile(
                         context,
@@ -179,7 +180,47 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                     android.content.Intent.createChooser(send, null)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
-                "النسخة جاهزة للمشاركة"
+                val inside = BackupSummary.describe(DatabaseBackup.counts(json))
+                if (inside.isEmpty()) "النسخة جاهزة للمشاركة (فاضية)" else "النسخة جاهزة للمشاركة: $inside"
+            } catch (error: Exception) {
+                "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
+            }
+            _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
+    /**
+     * A copy of what is on the phone right now, shared before a restore replaces it. The
+     * restore dialog offers it because a restore has no undo of its own.
+     */
+    fun shareSafetyCopy(context: android.content.Context) {
+        viewModelScope.launch {
+            val message = try {
+                val json = repository.exportBackup(
+                    appVersion = BuildConfig.VERSION_NAME,
+                    createdAt = LocalDateTime.now().toString()
+                )
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.cacheDir, "backups").apply { mkdirs() }
+                    val file = java.io.File(dir, BackupSummary.fileName(LocalDate.now()))
+                    file.writeText(json)
+                    androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                }
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    android.content.Intent.createChooser(send, null)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                val inside = BackupSummary.describe(DatabaseBackup.counts(json))
+                "نسخة الوضع الحالي جاهزة: $inside — احتفظ بها قبل ما تسترجع"
             } catch (error: Exception) {
                 "فشل التصدير: ${error.message ?: error.javaClass.simpleName}"
             }
@@ -257,11 +298,19 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                 }
                 val report = repository.restoreBackup(json)
                 refresh()
-                if (report.migrated) {
-                    "تم استرجاع النسخة الاحتياطية وترقيتها من إصدار ${report.fromVersion} لإصدار ${report.toVersion}"
+                val inside = BackupSummary.describe(report.rowCounts)
+                val what = if (inside.isEmpty()) "النسخة كانت فاضية" else "رجع: $inside"
+                val upgraded = if (report.migrated) {
+                    " · الملف من إصدار ${report.fromVersion} واترقّى لإصدار ${report.toVersion}"
                 } else {
-                    "تم استرجاع النسخة الاحتياطية"
+                    ""
                 }
+                val skipped = if (report.skippedTables.isEmpty()) {
+                    ""
+                } else {
+                    " · جداول مش في التطبيق ده واتخطّت: ${report.skippedTables.size}"
+                }
+                "$what$upgraded$skipped"
             } catch (error: Exception) {
                 "فشل الاسترجاع: ${error.message ?: error.javaClass.simpleName}"
             }

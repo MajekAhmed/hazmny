@@ -38,6 +38,22 @@ interface ExtraExpenseDao {
     )
     suspend fun getActivityForMonth(monthId: Long): List<ActivityRow>
 
+    /** Every extra expense in every month, newest first. */
+    @Query(
+        """
+        SELECT x.id AS id, x.description AS description, x.amount AS amountPiastres,
+               x.date AS date, CAST(NULL AS TEXT) AS envelopeName, 1 AS isExtra, 0 AS isOnline,
+               m.id AS monthId, COALESCE(m.label_month, m.month) AS labelMonth,
+               COALESCE(m.label_year, m.year) AS labelYear
+        FROM ExtraExpense x
+        INNER JOIN Month m ON m.id = x.month_id
+        WHERE x.deleted_at IS NULL
+        ORDER BY x.date DESC, x.id DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getActivityAll(limit: Int): List<DatedActivityRow>
+
     @Query("SELECT * FROM ExtraExpense WHERE id = :id")
     suspend fun getById(id: Long): ExtraExpense?
 

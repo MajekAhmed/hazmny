@@ -145,8 +145,15 @@ fun TransactionsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
                 ) {
-                    items(state.visibleRows, key = { "${it.kind}-${it.id}" }) { row ->
-                        TransactionRowCard(row = row, dayFormat = dayFormat)
+                    state.monthGroups.forEach { group ->
+                        // الشهر header with its own total, so a result from a closed month is
+                        // never mistaken for one from the month he is in.
+                        item(key = "month-" + group.label) {
+                            MonthHeaderRow(group = group)
+                        }
+                        items(group.rows, key = { "${it.kind}-${it.id}" }) { row ->
+                            TransactionRowCard(row = row, dayFormat = dayFormat)
+                        }
                     }
                 }
             }
@@ -187,6 +194,29 @@ private fun FilterChips(selected: TransactionFilter, onSelect: (TransactionFilte
                 )
             }
         }
+    }
+}
+
+/** The month's name over its rows, with what those rows add up to. */
+@Composable
+private fun MonthHeaderRow(group: TransactionMonthGroup) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = HazmnySpacing.sm, bottom = HazmnySpacing.xxs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = group.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = HazmnyColors.TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${group.rows.size} · " + formatPiastres(group.totalPiastres),
+            style = MaterialTheme.typography.labelMedium,
+            color = HazmnyColors.TextSecondary
+        )
     }
 }
 

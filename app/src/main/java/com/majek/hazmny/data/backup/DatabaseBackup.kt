@@ -23,9 +23,25 @@ object DatabaseBackup {
         val fromVersion: Int,
         val toVersion: Int,
         val skippedTables: List<String> = emptyList(),
-        val droppedColumns: Map<String, List<String>> = emptyMap()
+        val droppedColumns: Map<String, List<String>> = emptyMap(),
+        /** How many rows of each table came back, so the screen can say what was restored. */
+        val rowCounts: Map<String, Int> = emptyMap()
     ) {
         val migrated: Boolean get() = fromVersion != toVersion
+    }
+
+    /**
+     * What a backup file holds, table by table, without writing anything: the export message
+     * uses it to say «فيه كذا شهر وكذا عملية» instead of «تم التصدير».
+     */
+    fun counts(json: String): Map<String, Int> {
+        val tables = JSONObject(json).optJSONObject("tables") ?: return emptyMap()
+        val counts = mutableMapOf<String, Int>()
+        tables.keys().forEach { table ->
+            val rows = tables.optJSONArray(table) ?: return@forEach
+            if (rows.length() > 0) counts[table] = rows.length()
+        }
+        return counts
     }
 
     /**
@@ -83,6 +99,7 @@ object DatabaseBackup {
 
         val skippedTables = mutableListOf<String>()
         val droppedColumns = mutableMapOf<String, List<String>>()
+        val rowCounts = mutableMapOf<String, Int>()
         val columns = present.associateWith { columnsOf(db, it) }
 
         // Every row is checked before a single write. A refused restore must leave the
@@ -103,6 +120,7 @@ object DatabaseBackup {
                 }
                 val allowed = columns.getValue(table)
                 val rows = tables.getJSONArray(table)
+                if (rows.length() > 0) rowCounts[table] = rows.length()
                 for (index in 0 until rows.length()) {
                     val row = rows.getJSONObject(index)
                     val dropped = row.keys().asSequence().filter { it !in allowed.map(Column::name) }.toList()
@@ -123,7 +141,8 @@ object DatabaseBackup {
             fromVersion = backupVersion,
             toVersion = db.version,
             skippedTables = skippedTables,
-            droppedColumns = droppedColumns
+            droppedColumns = droppedColumns,
+            rowCounts = rowCounts
         )
     }
 

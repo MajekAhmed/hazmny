@@ -1,5 +1,6 @@
 package com.majek.hazmny.ui.settings
 
+import com.majek.hazmny.data.backup.BackupSummary
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -95,6 +96,7 @@ fun SettingsScreen(
     notificationsEnabled: Boolean = true,
     onNotificationsChange: (Boolean) -> Unit = {},
     onShareBackup: () -> Unit = {},
+    onShareSafetyCopy: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {},
     onAskCloseMonth: () -> Unit = {},
     // Opening a month is something he starts: the dashboard only offers it when there is
@@ -748,7 +750,11 @@ internal fun NameDialog(initial: String, onDismiss: () -> Unit, onSave: (String)
 
 /** Restoring throws away what is there now, so it asks first. */
 @Composable
-internal fun RestoreConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun RestoreConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onSafetyCopy: () -> Unit = {}
+) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -769,6 +775,20 @@ internal fun RestoreConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) 
                     color = HazmnyColors.TextSecondary
                 )
                 Spacer(Modifier.height(10.dp))
+                // A restore has no undo, so the dialog offers the one thing that does: a copy
+                // of what is on the phone right now, shared somewhere he keeps it.
+                TextButton(
+                    onClick = onSafetyCopy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("restore-safety-copy")
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_restore_safety_copy),
+                        color = HazmnyColors.BlueAccent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -1085,6 +1105,7 @@ fun SettingsRouteContent(
     onOpenAppLock: () -> Unit = {},
     onOpenMonthSetup: () -> Unit = {},
     onShareBackup: () -> Unit = {},
+    onShareSafetyCopy: () -> Unit = {},
     onShareMonthSummary: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1174,13 +1195,13 @@ fun SettingsRouteContent(
             }
         },
         onShareBackup = { viewModel.shareBackup(context) },
+        onShareSafetyCopy = { viewModel.shareSafetyCopy(context) },
         onShareMonthSummary = { viewModel.shareMonthSummary(context) },
         onAskCloseMonth = viewModel::askToCloseMonth,
         onDismissCloseConfirm = viewModel::dismissCloseConfirm,
         onCloseMonth = viewModel::closeMonth,
         onExportBackup = {
-            val stamp = java.time.LocalDate.now().toString()
-            exportLauncher.launch("hazmny-backup-$stamp.json")
+            exportLauncher.launch(BackupSummary.fileName(java.time.LocalDate.now()))
         },
         onImportBackup = { confirmRestore = true },
         profileName = profileName,
@@ -1216,7 +1237,8 @@ fun SettingsRouteContent(
             onConfirm = {
                 confirmRestore = false
                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-            }
+            },
+            onSafetyCopy = onShareSafetyCopy
         )
     }
 }

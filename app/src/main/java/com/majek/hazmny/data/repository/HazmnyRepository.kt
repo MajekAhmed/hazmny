@@ -5,6 +5,7 @@ import com.majek.hazmny.data.backup.DatabaseBackup
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.ActivityRow
+import com.majek.hazmny.data.database.dao.DatedActivityRow
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
 import com.majek.hazmny.data.database.dao.EnvelopeItemDao
 import com.majek.hazmny.data.database.dao.ExtraExpenseDao
@@ -1029,6 +1030,19 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 monthOnlinePaymentDao.getActivityForMonth(monthId)
             )
             .sortedWith(compareByDescending<ActivityRow> { it.date }.thenByDescending { it.id })
+            .take(limit)
+
+    /**
+     * Every spend in every month, newest first: what البحث reads so a word typed today can
+     * find an expense from a month that closed long ago.
+     */
+    suspend fun getAllActivity(limit: Int = 1000): List<DatedActivityRow> =
+        (
+            envelopeEntryDao.getActivityAll(limit) +
+                extraExpenseDao.getActivityAll(limit) +
+                monthOnlinePaymentDao.getActivityAll(limit)
+            )
+            .sortedWith(compareByDescending<DatedActivityRow> { it.date }.thenByDescending { it.id })
             .take(limit)
 
     // ==================== Backup ====================
