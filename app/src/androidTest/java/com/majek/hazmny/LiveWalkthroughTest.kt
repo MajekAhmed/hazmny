@@ -839,6 +839,8 @@ class LiveWalkthroughTest {
             scrollSettingsTo("النسخة الاحتياطية")
             tapText("استرجاع من نسخة احتياطية")
             awaitText("خد نسخة من الوضع الحالي الأول")
+            // الصورة هنا والحوار مفتوح: الدليل هو الحوار نفسه مش شاشة الإعدادات اللي وراه.
+            shot("backup-10-safety-copy-dialog")
             rule.onAllNodes(hasTestTag("restore-cancel")).onFirst().performClick()
         }
 
