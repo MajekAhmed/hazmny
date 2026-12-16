@@ -331,6 +331,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
         }
     }
     var savedCount by remember { mutableIntStateOf(0) }
+    // Held here, outside every lambda, because the widget refresh runs from a callback that
+    // is not itself composable.
+    val widgetContext = LocalContext.current.applicationContext
 
     // A screen can name the bar from its own data; leaving it clears the name again, so a
     // stale envelope name cannot follow him onto another screen.
@@ -538,8 +541,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     savedCount += 1
                     // The home-screen widget is repainted now, not only when he leaves the app:
                     // a figure he just changed should never be stale on his home screen.
-                    com.majek.hazmny.ui.widget.MonthWidget
-                        .refresh(LocalContext.current.applicationContext)
+                    com.majek.hazmny.ui.widget.MonthWidget.refresh(widgetContext)
                 }
             )
         }
