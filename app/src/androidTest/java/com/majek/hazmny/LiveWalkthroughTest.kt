@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.majek.hazmny.theme.HazmnyActivity
 import com.majek.hazmny.ui.splash.SPLASH_TAG
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
@@ -33,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import java.io.FileOutputStream
 
 /**
@@ -730,6 +732,117 @@ class LiveWalkthroughTest {
         awaitText("يوم القبض")
     }
 
+    /** A fresh install without reinstalling: rows, preferences and the open database all go. */
+    private fun wipeAppData() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        com.majek.hazmny.data.repository.HazmnyRepository.destroyInstance()
+        com.majek.hazmny.data.database.AppDatabase.destroyInstance()
+        ctx.deleteDatabase("hazmny_database")
+        ctx.deleteDatabase("hazmny_database-wal")
+        ctx.deleteDatabase("hazmny_database-shm")
+        ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+    }
+
+    private fun repository(): com.majek.hazmny.data.repository.HazmnyRepository {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        return com.majek.hazmny.data.repository.HazmnyRepository
+            .getInstance(com.majek.hazmny.data.database.AppDatabase.getDatabase(ctx))
+    }
+
+    /**
+     * البند الأول من العشرة: النسخة الاحتياطية. The month is built through the wizard, the
+     * backup is written by the same code the settings screen calls, the app is wiped, and the
+     * numbers have to come back exactly.
+     */
+    @Test
+    fun z_backupJourney() {
+        wipeAppData()
+
+        step("backup-01-first-run-empty") { awaitText("لا توجد بيانات") }
+        step("backup-02-wizard") {
+            tapText("إضافة شهر")
+            awaitText("الراتب ويوم القبض")
+            typeInto(0, "10000")
+            tapText("25")
+            tapText("التالي")
+            awaitText("وزّع الأظرف")
+            tapText("اقترح توزيع")
+            tapText("التالي")
+            awaitText("الالتزامات الشهرية")
+            tapText("التالي")
+            awaitText("الأقساط")
+            tapText("يلا نشوف التطبيق")
+        }
+        step("backup-03-expense-150") {
+            tab("الأظرف")
+            tapText("ظرف البيت")
+            tapDescription("إضافة مصروف")
+            typeInto(0, "150")
+            runCatching { typeInto(1, "بقالة") }
+            tapAction("حفظ")
+            awaitText("4,910.26")
+        }
+        step("backup-04-expense-250") {
+            tapDescription("إضافة مصروف")
+            typeInto(0, "250")
+            runCatching { typeInto(1, "خضار") }
+            tapAction("حفظ")
+            awaitText("4,660.26")
+        }
+        step("backup-05-numbers-before") {
+            toDashboard()
+            awaitText("400")
+            awaitText("9,600")
+        }
+
+        var backup = ""
+        step("backup-06-export") {
+            backup = runBlocking {
+                repository().exportBackup(appVersion = "test", createdAt = "2026-12-16T00:00:00")
+            }
+            assertTrue("النسخة مالهاش شهور", backup.contains("\"Month\""))
+            assertTrue("النسخة مالهاش عمليات", backup.contains("\"EnvelopeEntry\""))
+            assertTrue("النسخة مالهاش بنود الأظرف", backup.contains("\"MonthEnvelope\""))
+        }
+
+        step("backup-07-wipe") {
+            wipeAppData()
+            awaitText("لا توجد بيانات")
+        }
+        step("backup-08-restore") {
+            val report = runBlocking { repository().restoreBackup(backup) }
+            assertEquals("الشهور اللي رجعت", 1, report.rowCounts["Month"] ?: 0)
+            assertEquals("العمليات اللي رجعت", 2, report.rowCounts["EnvelopeEntry"] ?: 0)
+            assertEquals("الأظرف اللي رجعت", 5, report.rowCounts["MonthEnvelope"] ?: 0)
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
+        }
+        step("backup-09-numbers-after") {
+            awaitText("400")
+            awaitText("9,600")
+            tab("الأظرف")
+            tapText("ظرف البيت")
+            awaitText("4,660.26")
+            awaitText("بقالة")
+            awaitText("خضار")
+        }
+        step("backup-10-dialog-offers-a-safety-copy") {
+            // The restore dialog has no undo, so it offers a copy of what is here now.
+            tapDescription("الإعدادات")
+            awaitSettings()
+            scrollSettingsTo("النسخة الاحتياطية")
+            tapText("استرجاع من نسخة احتياطية")
+            awaitText("خد نسخة من الوضع الحالي الأول")
+            rule.onAllNodes(hasTestTag("restore-cancel")).onFirst().performClick()
+        }
+
+        assertNoFailures()
+    }
+
     /** Moves the emulator clock, rebuilds the activity so the app re-reads "today". */
     private fun setDay(spec: String, what: String) {
         assertTrue("البيئة مش بتسمح بتغيير ساعة الجهاز ($what)", setDeviceDate(spec))
@@ -740,18 +853,9 @@ class LiveWalkthroughTest {
 
     @Test
     fun zz_monthJourney() {
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        com.majek.hazmny.data.repository.HazmnyRepository.destroyInstance()
-        com.majek.hazmny.data.database.AppDatabase.destroyInstance()
-        ctx.deleteDatabase("hazmny_database")
-        ctx.deleteDatabase("hazmny_database-wal")
-        ctx.deleteDatabase("hazmny_database-shm")
-        ctx.getSharedPreferences("hazmny_prefs", android.content.Context.MODE_PRIVATE)
-            .edit().clear().commit()
         // 26 نوفمبر: أول يوم في شهر بيبدأ يوم قبض 25، فالمصاريف اللي جاية توزّع على الشهر كله.
         assertTrue("البيئة مش بتسمح بتغيير ساعة الجهاز (بداية الشهر)", setDeviceDate("112610002026.00"))
-        rule.activityRule.scenario.recreate()
-        awaitSplashGone()
+        wipeAppData()
 
         step("journey-01-first-run-empty") { awaitText("لا توجد بيانات") }
         step("journey-02-open-wizard") { tapText("إضافة شهر") }
@@ -934,6 +1038,20 @@ class LiveWalkthroughTest {
             assertTrue(
                 "بانر «يوم القبض عدّى» لسه ظاهر بعد ما بدأنا الشهر الجديد",
                 rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
+            )
+        }
+        step("journey-24-search-reaches-the-closed-month") {
+            // إحنا دلوقتي في يناير 2027، ومصروف «بقالة» اتسجل في نوفمبر. البحث لازم يلاقيه،
+            // وتحت اسم الشهر القديم مش تحت الشهر اللي إحنا فيه.
+            tab("التاريخ")
+            awaitText("السجل الكامل")
+            typeInto(0, "بقالة")
+            awaitText("بقالة")
+            awaitText("26 نوفمبر")
+            awaitText("ديسمبر 2026")
+            assertTrue(
+                "البحث رجّع مصاريف من الشهر الحالي وهو مش المفروض",
+                rule.onAllNodesWithText("يناير 2027", substring = true).fetchSemanticsNodes().isEmpty()
             )
         }
 
