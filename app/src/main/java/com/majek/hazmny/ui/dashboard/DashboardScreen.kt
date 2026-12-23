@@ -611,8 +611,6 @@ private fun SpendingDonut(
     }
 }
 
-/** آخر الحركات: the newest spends, under the donut. */
-@Composable
 /**
  * كارت المشتريات: what went on the card this month, how much of its ceiling is left, and the
  * bills that are due on it. A card he has not set up says so instead of drawing a limit.
@@ -731,6 +729,8 @@ private fun CardStrip(state: DashboardUiState, onOpenCard: () -> Unit = {}) {
     }
 }
 
+/** آخر الحركات: the newest spends, under the donut. */
+@Composable
 private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
     Column(
         modifier = Modifier
