@@ -562,11 +562,62 @@ class LiveWalkthroughTest {
             scrollSettingsTo("إعداد الشهر")
             openRow("إعداد الشهر", "شهر جديد")
             awaitText("شهر جديد")
+        }
+
+        // 11a. الأظرف بتتضاف وتتحذف من جوه إعداد الشهر نفسه، والأرقام اللي اتكتبت بتفضل
+        // مكانها. قبل كده كان لازم يسيب الشاشة ويضيف الظرف من تبويب الأظرف.
+        step("month-setup-envelope-add") {
+            rule.onNodeWithTag("month-setup-add-envelope").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag("month-envelope-name").performTextReplacement("ظرف اختبار")
+            rule.onNodeWithTag("month-envelope-save").performClick()
+            rule.waitForIdle()
+            val names = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().map { it.name }
+            }
+            check(names.contains("ظرف اختبار")) { "الظرف الجديد مش في الداتابيز: $names" }
+            awaitText("ظرف اختبار")
+        }
+
+        step("month-setup-envelope-delete") {
+            tapText("ظرف اختبار")
+            rule.waitForIdle()
+            rule.onNodeWithTag("month-envelope-delete").performClick()
+            rule.waitForIdle()
+            val names = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().map { it.name }
+            }
+            check(!names.contains("ظرف اختبار")) { "الظرف اتحذف من الشاشة بس لسه شغال: $names" }
+        }
+
+        step("month-setup-leave") {
             // Back to the dashboard before the next step. home() looks for the word
             // الرئيسية, which the bar shows on every screen, so it stops here; the home
             // tab is what actually leaves the month form.
             tab("الرئيسية")
             awaitText("متبقي الشهر")
+        }
+
+        // 11b. يوم القبض بقى أي يوم من 1 لـ31، وبيقدر يصلّح بيه الشهر اللي هو فيه.
+        step("settings-payday-edit") {
+            tapDescription("الإعدادات")
+            awaitSettings()
+            scrollSettingsTo("يوم القبض")
+            val before = kotlinx.coroutines.runBlocking {
+                repository().getLatestMonth()?.salaryDay
+            } ?: error("مفيش شهر مفتوح")
+            rule.onNodeWithTag("settings-payday").performClick()
+            rule.waitForIdle()
+            shot("payday-dialog-open")
+            rule.onNodeWithTag("payday-plus").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag("payday-save").performClick()
+            rule.waitForIdle()
+            val after = kotlinx.coroutines.runBlocking {
+                repository().getLatestMonth()?.salaryDay
+            }
+            val expected = if (before == 31) 1 else before + 1
+            check(after == expected) { "يوم القبض بعد الحفظ $after، والمتوقع $expected" }
         }
 
         // 12. Reports, reached from the dashboard.
@@ -1121,6 +1172,35 @@ class LiveWalkthroughTest {
             )
         }
 
+        // 21b. الإشعار اللي بيوصله يوم القبض: الشهر مقفول ومفيش شهر جديد، فالإشعار مستحق.
+        // الريسيفر هو اللي المنبه بينده عليه، فبينده هنا مباشرة والإشعار بيتقرا من النظام.
+        step("journey-21b-payday-notice-arrives") {
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                ctx.packageName,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            )
+            val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+            manager.cancelAll()
+            val noticeId = com.majek.hazmny.data.reminder.PaydayReminders.CHANNEL_ID.hashCode()
+            ctx.sendBroadcast(
+                android.content.Intent(
+                    ctx,
+                    com.majek.hazmny.data.reminder.PaydayReminderReceiver::class.java
+                )
+            )
+            val deadline = System.currentTimeMillis() + 20_000
+            var seen = false
+            while (System.currentTimeMillis() < deadline && !seen) {
+                seen = manager.activeNotifications.any { it.id == noticeId }
+                if (!seen) Thread.sleep(300)
+            }
+            assertTrue(
+                "إشعار يوم القبض ما وصلش، والشهر مقفول ومفيش شهر جديد — يعني الإشعار مش بييجي في الحالة دي",
+                seen
+            )
+        }
+
         // ---------- الشهر الجديد ----------
         step("journey-22-start-new-month") {
             rule.waitUntil(8_000) {
@@ -1151,6 +1231,25 @@ class LiveWalkthroughTest {
                 rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
             )
         }
+        // 23b. الشهر الجديد بدأ، فالمنبه اللي بعده لسه قدّام: الإشعار مش بييجي قبل يوم القبض.
+        step("journey-23b-payday-notice-waits") {
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+            manager.cancelAll()
+            val noticeId = com.majek.hazmny.data.reminder.PaydayReminders.CHANNEL_ID.hashCode()
+            ctx.sendBroadcast(
+                android.content.Intent(
+                    ctx,
+                    com.majek.hazmny.data.reminder.PaydayReminderReceiver::class.java
+                )
+            )
+            Thread.sleep(4_000)
+            assertTrue(
+                "إشعار يوم القبض وصل والشهر الجديد لسه بادئ — يعني بييجي قبل يوم القبض",
+                manager.activeNotifications.none { it.id == noticeId }
+            )
+        }
+
         step("journey-24-search-reaches-the-closed-month") {
             // إحنا دلوقتي في يناير 2027، ومصروف «بقالة» اتسجل في نوفمبر. البحث لازم يلاقيه،
             // وتحت اسم الشهر القديم مش تحت الشهر اللي إحنا فيه.
