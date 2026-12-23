@@ -21,7 +21,9 @@ data class MonthSetupUiState(
     val isEnvelopeSheetOpen: Boolean = false,
     val editingEnvelopeId: Long? = null,
     val envelopeNameText: String = "",
-    val envelopeNameError: Boolean = false
+    val envelopeNameError: Boolean = false,
+    /** A save is in flight: a second tap on حفظ must not make a second envelope. */
+    val isEnvelopeSaving: Boolean = false
 ) {
     val salaryPiastres: Long get() = parsePiastres(salaryText)
 

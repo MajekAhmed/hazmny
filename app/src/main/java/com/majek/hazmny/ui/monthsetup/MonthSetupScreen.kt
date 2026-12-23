@@ -294,6 +294,7 @@ private fun MonthSetupContent(
                     name = state.envelopeNameText,
                     isEditing = state.editingEnvelopeId != null,
                     hasError = state.envelopeNameError,
+                    isSaving = state.isEnvelopeSaving,
                     onNameChange = onEnvelopeNameChange,
                     onSave = onSaveEnvelope,
                     onDelete = {
@@ -463,6 +464,7 @@ private fun EnvelopeNameDialog(
     name: String,
     isEditing: Boolean,
     hasError: Boolean,
+    isSaving: Boolean = false,
     onNameChange: (String) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -542,6 +544,7 @@ private fun EnvelopeNameDialog(
                 }
                 TextButton(
                     onClick = onSave,
+                    enabled = !isSaving,
                     modifier = Modifier.testTag("month-envelope-save")
                 ) {
                     Text(

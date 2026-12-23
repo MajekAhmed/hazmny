@@ -137,11 +137,15 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
      */
     fun saveEnvelope() {
         val current = _state.value
+        // A tap that lands while the first save is still writing used to make a second
+        // envelope with the same name.
+        if (current.isEnvelopeSaving) return
         val name = current.envelopeNameText.trim()
         if (name.isEmpty()) {
             _state.value = current.copy(envelopeNameError = true)
             return
         }
+        _state.value = current.copy(isEnvelopeSaving = true)
         viewModelScope.launch {
             try {
                 val typed = current.envelopes.associate { it.envelopeId to it.amountText }
@@ -156,10 +160,14 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
                     envelopes = reloadRows(typed),
                     isEnvelopeSheetOpen = false,
                     editingEnvelopeId = null,
-                    envelopeNameError = false
+                    envelopeNameError = false,
+                    isEnvelopeSaving = false
                 )
             } catch (error: Exception) {
-                _state.value = _state.value.copy(envelopeNameError = true)
+                _state.value = _state.value.copy(
+                    envelopeNameError = true,
+                    isEnvelopeSaving = false
+                )
             }
         }
     }

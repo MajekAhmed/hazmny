@@ -309,7 +309,15 @@ class LiveWalkthroughTest {
         rule.waitUntil(8_000) {
             rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+        // A tap that lands mid-transition is refused outright ("Failed to inject touch
+        // input"), so the screen is given a moment to settle and the tap is tried twice.
+        settle()
+        runCatching {
+            rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+        }.onFailure {
+            settle(800)
+            rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+        }
         rule.waitForIdle()
     }
 
@@ -567,6 +575,13 @@ class LiveWalkthroughTest {
         // 11a. الأظرف بتتضاف وتتحذف من جوه إعداد الشهر نفسه، والأرقام اللي اتكتبت بتفضل
         // مكانها. قبل كده كان لازم يسيب الشاشة ويضيف الظرف من تبويب الأظرف.
         step("month-setup-envelope-add") {
+            // Anything left from an earlier attempt goes first, so the count below is about
+            // this add and nothing else.
+            kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes()
+                    .filter { it.name == "ظرف اختبار" }
+                    .forEach { repository().deleteEnvelope(it.id) }
+            }
             rule.onNodeWithTag("month-setup-add-envelope").performClick()
             rule.waitForIdle()
             rule.onNodeWithTag("month-envelope-name").performTextReplacement("ظرف اختبار")
@@ -581,7 +596,9 @@ class LiveWalkthroughTest {
                 if (names.contains("ظرف اختبار")) break
                 Thread.sleep(200)
             }
-            check(names.contains("ظرف اختبار")) { "الظرف الجديد مش في الداتابيز: $names" }
+            check(names.count { it == "ظرف اختبار" } == 1) {
+                "المفروض ظرف واحد بالاسم ده، والموجود: ${names.count { it == "ظرف اختبار" }} — $names"
+            }
             awaitText("ظرف اختبار")
         }
 
