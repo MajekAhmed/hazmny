@@ -604,20 +604,13 @@ class LiveWalkthroughTest {
             // مش شاشة الظرف. «تم» بيرجّع الوضع العادي الأول.
             runCatching { tapText("تم") }
             rule.waitForIdle()
-            // A ببنود envelope is the one whose مخصص comes from its بنود, so a new بند is the
-            // only thing that can move its card. A spending envelope would never show it.
-            tapDescription("إضافة ظرف")
-            rule.waitForIdle()
-            awaitText("اسم الظرف")
-            typeInto(0, "ظرف بنود ٩٩")
-            runCatching { tapText("ببنود") }
-            rule.waitForIdle()
-            tapAction("حفظ")
-            rule.waitForIdle()
-            scrollEnvelopesTo("ظرف بنود ٩٩")
-            awaitText("ظرف بنود ٩٩")
+            // A ببنود envelope: its مخصص comes from its بنود, so a new بند is the only thing
+            // that can move its card. A zero-amount envelope he just created stays غير مفعّل
+            // and cannot be opened, so the step uses one that already holds بنود.
+            scrollEnvelopesTo("ظرف التعليم")
+            awaitText("ظرف التعليم")
             settle()
-            tapText("ظرف بنود ٩٩")
+            tapText("ظرف التعليم")
             rule.waitForIdle()
             awaitText("إضافة بند")
             tapText("إضافة بند")
@@ -630,9 +623,10 @@ class LiveWalkthroughTest {
             back()
             rule.waitForIdle()
             awaitText("تعديل")
-            scrollEnvelopesTo("ظرف بنود ٩٩")
+            // 700 كان مخصص الظرف من بنوده، و12,345 الجديد لازم يظهر على الكارت.
+            scrollEnvelopesTo("ظرف التعليم")
             rule.waitUntil(8_000) {
-                rule.onAllNodesWithText("12,345", substring = true).fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodesWithText("13,045", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
         }
 
@@ -946,6 +940,12 @@ class LiveWalkthroughTest {
         // The dashboard keeps its scroll position, so coming back from a screen further down
         // left the top of it - the greeting, the payday line - out of the tree entirely.
         runCatching { rule.onNodeWithTag("dashboard-list").performScrollToIndex(0) }
+        rule.waitForIdle()
+        // The setup card pushes the four cells below the fold, where a lazy list never
+        // composes them. Closing it is the same tap he makes, and then the figures are there.
+        runCatching {
+            rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
+        }
         rule.waitForIdle()
         awaitText("يوم القبض")
     }
@@ -1565,6 +1565,13 @@ class LiveWalkthroughTest {
         step("shots-04-add-sheet") {
             toDashboard()
             tapDescription("إضافة مصروف")
+            rule.waitForIdle()
+            // The payment row sits under the amount and the envelope picker, so the sheet
+            // has to be scrolled to it before it exists in the tree.
+            runCatching {
+                rule.onNodeWithTag("add-sheet")
+                    .performScrollToNode(hasText("طريقة الدفع", substring = true))
+            }
             rule.waitForIdle()
             awaitText("طريقة الدفع")
             settle()

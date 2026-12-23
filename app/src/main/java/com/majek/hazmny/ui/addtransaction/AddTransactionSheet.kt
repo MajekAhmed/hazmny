@@ -133,6 +133,7 @@ fun AddTransactionSheetContent(
             // The sheet grew a payment-method row; on a short screen the save button must
             // stay reachable instead of being pushed below the fold.
             .verticalScroll(rememberScrollState())
+            .testTag("add-sheet")
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(SurfaceWhite)
             .padding(horizontal = HazmnySpacing.md)
