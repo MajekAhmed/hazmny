@@ -10,6 +10,7 @@ import com.majek.hazmny.data.backup.BackupSummary
 import com.majek.hazmny.data.backup.DatabaseBackup
 import com.majek.hazmny.R
 import com.majek.hazmny.data.PaydayCalendar
+import com.majek.hazmny.data.prefs.ProfileStore
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.components.PendingUndo
 import kotlinx.coroutines.Job
@@ -294,7 +295,7 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
     }
 
     /** Puts a backup file back, replacing everything that is there now. */
-    fun importBackup(resolver: ContentResolver, uri: Uri) {
+    fun importBackup(context: android.content.Context, resolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {
             val message = try {
                 val json = withContext(Dispatchers.IO) {
@@ -302,6 +303,9 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                         ?: error("مش قادر أقرا الملف")
                 }
                 val report = repository.restoreBackup(json)
+                // His name and photo travel inside the file; put them back on the phone
+                // before anything redraws the header.
+                runCatching { ProfileStore.restoreFromDatabase(context, repository) }
                 refresh()
                 val inside = BackupSummary.describe(report.rowCounts)
                 val what = if (inside.isEmpty()) "النسخة كانت فاضية" else "رجع: $inside"
@@ -320,6 +324,21 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                 "فشل الاسترجاع: ${error.message ?: error.javaClass.simpleName}"
             }
             _state.value = _state.value.copy(backupMessage = message)
+        }
+    }
+
+    /** His name, typed in الإعدادات: on the phone for the header, and in the data for the backup. */
+    fun saveProfileName(context: android.content.Context, name: String) {
+        com.majek.hazmny.data.prefs.ProfilePrefs.writeName(context, name)
+        viewModelScope.launch {
+            runCatching { ProfileStore.mirrorIntoDatabase(context, repository) }
+        }
+    }
+
+    /** A new photo was copied into the app's folder; mirror it into the data too. */
+    fun avatarChanged(context: android.content.Context) {
+        viewModelScope.launch {
+            runCatching { ProfileStore.mirrorIntoDatabase(context, repository) }
         }
     }
 

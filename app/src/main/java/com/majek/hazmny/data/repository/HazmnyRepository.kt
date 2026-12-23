@@ -55,6 +55,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     private val extraExpenseDao: ExtraExpenseDao = appDatabase.extraExpenseDao()
     private val incomeSourceDao: IncomeSourceDao = appDatabase.incomeSourceDao()
     private val monthIncomeDao: MonthIncomeDao = appDatabase.monthIncomeDao()
+    private val profileDao = appDatabase.profileDao()
     private val legacyImportDao: LegacyImportDao = appDatabase.legacyImportDao()
 
     // ==================== Months ====================
@@ -842,6 +843,23 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     // ==================== Online obligations ====================
 
     suspend fun getOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getAll()
+
+    // ==================== His own details ====================
+
+    suspend fun getProfile(): com.majek.hazmny.data.database.entities.Profile? =
+        profileDao.get()
+
+    /** Writes the one profile row. The backup carries it, so a restore brings it back. */
+    suspend fun saveProfile(name: String, avatarBase64: String?, updatedAt: Long = System.currentTimeMillis()) {
+        profileDao.save(
+            com.majek.hazmny.data.database.entities.Profile(
+                id = 1,
+                name = name.trim(),
+                avatarBase64 = avatarBase64,
+                updatedAt = updatedAt
+            )
+        )
+    }
 
     /**
      * What is still owed on installments, counted in months from today.

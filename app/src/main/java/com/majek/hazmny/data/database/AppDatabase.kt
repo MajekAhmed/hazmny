@@ -11,6 +11,7 @@ import androidx.room.TypeConverters
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
 import com.majek.hazmny.data.database.dao.EnvelopeItemDao
+import com.majek.hazmny.data.database.dao.ProfileDao
 import com.majek.hazmny.data.database.dao.ExtraExpenseDao
 import com.majek.hazmny.data.database.dao.IncomeSourceDao
 import com.majek.hazmny.data.database.dao.LegacyImportDao
@@ -31,6 +32,7 @@ import com.majek.hazmny.data.database.entities.Month
 import com.majek.hazmny.data.database.entities.MonthEnvelope
 import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import com.majek.hazmny.data.database.entities.OnlineObligation
+import com.majek.hazmny.data.database.entities.Profile
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -49,9 +51,10 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
         EnvelopeItem::class,
         ExtraExpense::class,
         IncomeSource::class,
-        MonthIncome::class
+        MonthIncome::class,
+        Profile::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(HazmnyTypeConverters::class)
@@ -78,6 +81,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun monthIncomeDao(): MonthIncomeDao
 
     abstract fun legacyImportDao(): LegacyImportDao
+
+    abstract fun profileDao(): ProfileDao
 
     companion object {
         private const val DATABASE_NAME = "hazmny_database"
@@ -255,6 +260,23 @@ abstract class AppDatabase : RoomDatabase() {
          * months get a label from PaydayCalendar, and that label stays put when the month closes.
          */
         /**
+         * v11 -> v12: his own name and photo become part of the data, so the backup carries
+         * them the way it carries a month or an envelope.
+         */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `Profile` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`avatar_base64` TEXT, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
+        /**
          * v10 -> v11: every spend can say how it was paid.
          *
          * Old rows stay null on purpose - nothing is guessed about money already recorded.
@@ -413,7 +435,8 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+                    MIGRATION_11_12
                 )
                 .build()
 

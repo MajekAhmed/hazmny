@@ -37,6 +37,8 @@ class HazmnyApp : Application() {
                 if (BuildConfig.DEBUG) {
                     repository.seedDemoDataIfEmpty()
                 }
+                // His name and photo go into the data once, so a backup carries them.
+                com.majek.hazmny.data.prefs.ProfileStore.seedIfMissing(this@HazmnyApp, repository)
             } catch (error: Throwable) {
                 // Loudly, and without taking the app down: the note goes on screen.
                 CrashLog.write(this@HazmnyApp, error)

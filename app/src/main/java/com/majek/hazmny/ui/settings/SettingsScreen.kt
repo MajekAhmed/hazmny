@@ -1319,6 +1319,7 @@ fun SettingsRouteContent(
                     }
                     com.majek.hazmny.data.prefs.ProfilePrefs.writeAvatarPath(context, file.absolutePath)
                 }
+                viewModel.avatarChanged(context)
                 hasPhoto = true
             }
         }
@@ -1329,7 +1330,7 @@ fun SettingsRouteContent(
     ) { uri -> if (uri != null) viewModel.exportBackup(context.contentResolver, uri) }
     val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.importBackup(context.contentResolver, uri) }
+    ) { uri -> if (uri != null) viewModel.importBackup(context, context.contentResolver, uri) }
     var confirmRestore by remember { mutableStateOf(false) }
     var notificationsEnabled by remember {
         mutableStateOf(com.majek.hazmny.data.prefs.NotificationPrefs.isEnabled(context))
@@ -1452,7 +1453,7 @@ fun SettingsRouteContent(
             initial = profileName,
             onDismiss = { showNameDialog = false },
             onSave = { typed ->
-                com.majek.hazmny.data.prefs.ProfilePrefs.writeName(context, typed)
+                viewModel.saveProfileName(context, typed)
                 profileName = typed.trim()
                 showNameDialog = false
             }

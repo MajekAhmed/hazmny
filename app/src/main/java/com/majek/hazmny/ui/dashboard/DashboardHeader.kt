@@ -91,15 +91,17 @@ fun DashboardHeader(onSettings: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                // No name, so the app names itself: the real artwork, the same file عن التطبيق
-                // and the lock screen use, on a white disc so the navy in the drawing keeps its
-                // contrast against the header.
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.logo_mascot_hd),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.size(32.dp)
-                )
+                // No photo: his own first letter, and an empty disc when he has not given a
+                // name either. Nothing here stands in for him with the app's own mark.
+                val monogram = com.majek.hazmny.data.prefs.ProfilePrefs.monogram(context)
+                if (monogram.isNotEmpty()) {
+                    Text(
+                        text = monogram,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = com.majek.hazmny.theme.NavyPrimary
+                    )
+                }
             }
         }
         Spacer(Modifier.width(HazmnySpacing.sm))
