@@ -405,4 +405,8 @@
     <string name="dashboard_kpi_spend">Spent this month</string>
     <string name="dashboard_kpi_spend_percent">%1$d%%</string>
     <string name="dashboard_kpi_spend_caption">%1$s of %2$s</string>
+    <string name="payment_method_label">How it was paid (optional)</string>
+    <string name="payment_method_cash">Cash</string>
+    <string name="payment_method_online">Online</string>
+    <string name="payment_method_card">Credit card</string>
 </resources>

@@ -416,4 +416,8 @@
     <string name="dashboard_kpi_spend">مصروف الشهر</string>
     <string name="dashboard_kpi_spend_percent">%1$d%%</string>
     <string name="dashboard_kpi_spend_caption">%1$s من %2$s</string>
+    <string name="payment_method_label">طريقة الدفع (اختياري)</string>
+    <string name="payment_method_cash">كاش</string>
+    <string name="payment_method_online">أونلاين</string>
+    <string name="payment_method_card">كارت المشتريات</string>
 </resources>

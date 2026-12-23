@@ -107,7 +107,8 @@ class PaymentMethodMigrationTest {
             .build()
         try {
             val db = database.openHelper.readableDatabase
-            listOf("EnvelopeEntry", "ExtraExpense", "MonthOnlinePayment").forEach { table ->
+            listOf("EnvelopeEntry", "ExtraExpense", "MonthOnlinePayment", "EnvelopeItem")
+                .forEach { table ->
                 db.query("SELECT `payment_method` FROM `$table`").use { cursor: Cursor ->
                     assertEquals("$table must keep its row", 1, cursor.count)
                     cursor.moveToFirst()

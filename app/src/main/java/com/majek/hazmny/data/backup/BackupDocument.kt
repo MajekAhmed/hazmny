@@ -123,6 +123,7 @@ object BackupDocument {
                                     put("colorKey", item.colorKey ?: JSONObject.NULL)
                                     put("isPaid", item.isPaid)
                                     put("paidDate", item.paidDate.dateOrNull())
+                                    put("paymentMethod", item.paymentMethod ?: JSONObject.NULL)
                                     put("sortOrder", item.sortOrder)
                                 }
                             })

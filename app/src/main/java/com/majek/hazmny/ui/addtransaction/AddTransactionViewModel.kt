@@ -105,6 +105,15 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         _state.value = _state.value.copy(descriptionText = value, showError = false)
     }
 
+    /**
+     * Picks how this spend was paid. Tapping the chosen one again clears it: the sheet never
+     * keeps a method he did not pick for this spend.
+     */
+    fun selectPaymentMethod(value: String) {
+        val next = if (_state.value.paymentMethod == value) null else value
+        _state.value = _state.value.copy(paymentMethod = next, showError = false)
+    }
+
     fun save() {
         val current = _state.value
         // A closed month is read-only. The sheet hides its fields, but a stale state must
@@ -134,18 +143,22 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
                         _state.value = _state.value.copy(isSaving = false, hasMonth = false)
                         return@launch
                     }
-                    repository.addExtraExpense(month.id, description, amount)
+                    repository.addExtraExpense(
+                        month.id, description, amount, paymentMethod = current.paymentMethod
+                    )
                 } else {
                     repository.addEnvelopeEntry(
                         monthEnvelopeId = requireNotNull(current.selectedEnvelopeId),
                         description = description,
-                        amountPiastres = amount
+                        amountPiastres = amount,
+                        paymentMethod = current.paymentMethod
                     )
                 }
                 _state.value = _state.value.copy(
                     isSaving = false,
                     amountText = "",
                     descriptionText = "",
+                    paymentMethod = null,
                     savedCount = _state.value.savedCount + 1
                 )
                 load()

@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,9 +47,11 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.majek.hazmny.R
+import com.majek.hazmny.data.PaymentMethod
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.theme.HazmnySpacing
 import com.majek.hazmny.theme.SurfaceWhite
 import com.majek.hazmny.ui.format.formatPiastres
@@ -95,6 +98,7 @@ fun AddTransactionRoute(
             onDescriptionChange = viewModel::onDescriptionChange,
             onTargetChange = viewModel::setTarget,
             onEnvelopeSelect = viewModel::selectEnvelope,
+            onPaymentMethodSelect = viewModel::selectPaymentMethod,
             onSave = viewModel::save,
             onDismiss = onDismiss
         )
@@ -114,6 +118,7 @@ fun AddTransactionSheetContent(
     onDescriptionChange: (String) -> Unit,
     onTargetChange: (AddTarget) -> Unit,
     onEnvelopeSelect: (Long) -> Unit,
+    onPaymentMethodSelect: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -251,6 +256,30 @@ fun AddTransactionSheetContent(
                 }
             }
         }
+        // How it was paid. Optional on purpose: a spend he does not label is recorded the
+        // way it always was, and nothing is guessed for him.
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Text(
+            text = stringResource(R.string.payment_method_label),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = HazmnyColors.TextPrimary
+        )
+        Spacer(Modifier.height(HazmnySpacing.xs))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+        ) {
+            PaymentMethod.ALL.forEach { method ->
+                PaymentMethodPill(
+                    label = stringResource(paymentMethodLabel(method)),
+                    isSelected = state.paymentMethod == method,
+                    accent = paymentMethodAccent(method),
+                    onClick = { onPaymentMethodSelect(method) },
+                    modifier = Modifier.testTag("payment-$method")
+                )
+            }
+        }
         if (state.showError) {
             Spacer(Modifier.height(HazmnySpacing.xs))
             Text(
@@ -279,6 +308,43 @@ fun AddTransactionSheetContent(
                 color = SurfaceWhite
             )
         }
+    }
+}
+
+/** The three ways a spend leaves his pocket, in the order he reads them. */
+private fun paymentMethodLabel(method: String): Int = when (method) {
+    PaymentMethod.CASH -> R.string.payment_method_cash
+    PaymentMethod.ONLINE -> R.string.payment_method_online
+    else -> R.string.payment_method_card
+}
+
+private fun paymentMethodAccent(method: String): Color = when (method) {
+    PaymentMethod.CASH -> HazmnyHues.Green.base
+    PaymentMethod.ONLINE -> HazmnyHues.Blue.base
+    else -> HazmnyHues.Violet.base
+}
+
+@Composable
+private fun PaymentMethodPill(
+    label: String,
+    isSelected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (isSelected) accent.copy(alpha = 0.14f) else HazmnyColors.AppBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected) accent else HazmnyColors.TextSecondary
+        )
     }
 }
 

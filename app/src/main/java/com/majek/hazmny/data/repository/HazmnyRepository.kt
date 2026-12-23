@@ -448,7 +448,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeId: Long,
         name: String,
         amountPiastres: Long,
-        isPaid: Boolean = false
+        isPaid: Boolean = false,
+        paymentMethod: String? = null
     ): Long {
         require(amountPiastres >= 0) { "item amount cannot be negative" }
         val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId)
@@ -462,6 +463,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 amount = amountPiastres,
                 isPaid = isPaid,
                 paidDate = if (isPaid) LocalDate.now() else null,
+                paymentMethod = PaymentMethod.normalize(paymentMethod),
                 sortOrder = order
             )
         )

@@ -264,6 +264,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `EnvelopeEntry` ADD COLUMN `payment_method` TEXT")
                 db.execSQL("ALTER TABLE `ExtraExpense` ADD COLUMN `payment_method` TEXT")
                 db.execSQL("ALTER TABLE `MonthOnlinePayment` ADD COLUMN `payment_method` TEXT")
+                db.execSQL("ALTER TABLE `EnvelopeItem` ADD COLUMN `payment_method` TEXT")
             }
         }
 

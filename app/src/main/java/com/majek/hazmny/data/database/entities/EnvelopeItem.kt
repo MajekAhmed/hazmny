@@ -45,6 +45,9 @@ data class EnvelopeItem(
     val isPaid: Boolean = false,
     @ColumnInfo(name = "paid_date")
     val paidDate: LocalDate? = null,
+    /** PaymentMethod.CASH / ONLINE / CARD, or null when he has not said. */
+    @ColumnInfo(name = "payment_method")
+    val paymentMethod: String? = null,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at")

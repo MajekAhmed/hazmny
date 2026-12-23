@@ -22,6 +22,8 @@ data class AddTransactionUiState(
     val selectedEnvelopeId: Long? = null,
     val amountText: String = "",
     val descriptionText: String = "",
+    /** PaymentMethod.CASH / ONLINE / CARD, or null while he has not said. */
+    val paymentMethod: String? = null,
     val showError: Boolean = false,
     /** The reason behind [showError], when there is one to show. */
     val errorDetail: String? = null,
