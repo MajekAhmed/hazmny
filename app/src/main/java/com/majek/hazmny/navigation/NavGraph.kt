@@ -1051,11 +1051,18 @@ private fun PlaceholderScreen(@StringRes titleRes: Int, icon: ImageVector) {
     }
 }
 
-/** Navigate between bottom-bar tabs without stacking duplicates. */
+/**
+ * Navigate between bottom-bar tabs without stacking duplicates.
+ *
+ * The tabs used to navigate with `saveState`/`restoreState` on the start destination, and on
+ * one screen — the month screen opened from السجل الكامل — the tap did nothing at all: the bar
+ * was there, the callback fired, and the app stayed put. Popping back to the start destination
+ * and pushing the tab plainly always lands somewhere, which matters more than remembering a
+ * list's scroll position.
+ */
 private fun androidx.navigation.NavHostController.navigateToTab(route: String) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(graph.findStartDestination().id) { inclusive = false }
         launchSingleTop = true
-        restoreState = true
     }
 }
