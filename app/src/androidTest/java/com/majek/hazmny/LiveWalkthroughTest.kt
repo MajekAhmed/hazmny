@@ -1523,7 +1523,7 @@ class LiveWalkthroughTest {
         step("shots-03-envelopes-tab") {
             // The shape he chose, whatever a capture test left behind in the debug pref.
             com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.write(
-                ctx,
+                InstrumentationRegistry.getInstrumentation().targetContext,
                 com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.ListCardAndHeader
             )
             tab("الأظرف")
