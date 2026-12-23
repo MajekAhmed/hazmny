@@ -12,13 +12,22 @@ import java.util.Locale
  * display string here. Latin digits are used on purpose: the owner's sheet and
  * the approved design both show 8,500 rather than ٨٬٥٠٠.
  */
-private val moneyFormat = DecimalFormat("#,##0.##", DecimalFormatSymbols(Locale.US))
+private val wholeFormat = DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US))
 
-/** 850_000 piastres -> "8,500" (no currency suffix; the UI adds it). */
-fun formatPiastres(piastres: Long): String = moneyFormat.format(piastres / 100.0)
+private val centsFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.US))
+
+/**
+ * One shape for every amount in the app: whole pounds carry no decimals ("10,000"), and
+ * anything with piastres always carries both ("1,325.30"). The old pattern dropped a
+ * trailing zero, so «1,325.3» sat next to «5,060.26» in the same list and read as a
+ * different kind of number.
+ */
+fun formatPiastres(piastres: Long): String =
+    if (piastres % 100L == 0L) wholeFormat.format(piastres / 100L)
+    else centsFormat.format(piastres / 100.0)
 
 /** Plain counts and day numbers, always Latin digits ("5", not "٥"). */
-fun formatNumber(value: Int): String = moneyFormat.format(value)
+fun formatNumber(value: Int): String = wholeFormat.format(value)
 
 /** "نوفمبر 2026" in Arabic, "November 2026" in English. */
 fun formatMonthYear(month: Int, year: Int, locale: Locale): String {

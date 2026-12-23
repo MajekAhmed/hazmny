@@ -41,9 +41,9 @@ data class EnvelopeAllocationUi(
     val amountPiastres: Long get() = parsePiastres(amountText)
 }
 
-/** Paydays are 21..31 and 1: the month runs from the payday to the day before the next one. */
+/** Paydays are any day 1..31: the month runs from the payday to the day before the next one. */
 val PAYDAY_OPTIONS: List<Int> = PaydayCalendar.OPTIONS
-const val MIN_PAYDAY = 21
+const val MIN_PAYDAY = 1
 const val MAX_PAYDAY = 31
 
 /**

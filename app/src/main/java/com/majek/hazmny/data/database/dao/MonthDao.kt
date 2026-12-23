@@ -52,4 +52,14 @@ interface MonthDao {
 
     @Query("UPDATE Month SET salary_amount = :salary, salary_day = :payday, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateSalary(id: Long, salary: Long, payday: Int, updatedAt: LocalDate)
+
+    /** The payday moved, so the month's start moved and its name is written again with it. */
+    @Query(
+        """
+        UPDATE Month
+        SET salary_day = :payday, label_month = :labelMonth, label_year = :labelYear, updated_at = :updatedAt
+        WHERE id = :id
+        """
+    )
+    suspend fun updatePayday(id: Long, payday: Int, labelMonth: Int, labelYear: Int, updatedAt: LocalDate)
 }

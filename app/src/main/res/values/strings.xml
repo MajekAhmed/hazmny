@@ -195,7 +195,10 @@
 <string name="settings_manage_obligations_hint">On the bills screen</string>
 <string name="settings_month_setup_hint">Open a new month, and copy the last one\'s split</string>
 <string name="settings_month">The month</string>
-<string name="settings_close_month">Close the month</string>
+<string name="settings_payday">Payday</string>
+    <string name="settings_payday_hint">Sets where the month starts and what it is called</string>
+    <string name="settings_payday_dialog_body">The month runs from the payday to the day before it in the next month. Moving it moves the month's start and its name with it.</string>
+    <string name="settings_close_month">Close the month</string>
 <string name="settings_month_open_hint">Open, you can still change it</string>
 <string name="settings_close_confirm_title">Close the month?</string>
 <string name="settings_close_confirm_body">After closing, the month is read-only: nothing can be added or changed in it. Sure?</string>
@@ -291,6 +294,7 @@
     <string name="transactions_filter_extras">Extra</string>
     <string name="transactions_total">Total</string>
     <string name="transactions_full_history">Full history</string>
+    <string name="transactions_search_title">Search results</string>
     <string name="transactions_empty">Nothing here yet</string>
     <string name="transactions_no_month">No month yet</string>
     <string name="transactions_error">Could not load the transactions</string>

@@ -21,6 +21,10 @@ data class SettingsUiState(
     val month: Int = 1,
     val year: Int = 2026,
     val isMonthClosed: Boolean = false,
+    /** The day he was paid on in the month he is in: it moves the month's start and its name. */
+    val payday: Int = 25,
+    val isPaydayOpen: Boolean = false,
+    val paydayDraft: Int = 25,
     // The envelope sheet.
     val isSheetOpen: Boolean = false,
     val editingEnvelopeId: Long? = null,

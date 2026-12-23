@@ -233,7 +233,7 @@ class LedgerUpgradeV14Test {
 
     @Test
     fun everyDateOfAYearFallsInExactlyOneMonth() {
-        for (payday in listOf(21, 25, 28, 30, 31, 1)) {
+        for (payday in (1..31).toList()) {
             var day = LocalDate.of(2026, 1, 1)
             val last = LocalDate.of(2026, 12, 31)
             while (!day.isAfter(last)) {
@@ -271,7 +271,7 @@ class LedgerUpgradeV14Test {
 
     @Test
     fun consecutiveMonthsLeaveNoGapAndNoOverlap() {
-        for (payday in listOf(21, 25, 28, 30, 31, 1)) {
+        for (payday in (1..31).toList()) {
             var cursor = YearMonth.of(2025, 1)
             repeat(36) {
                 val start = PaydayCalendar.startOf(cursor.year, cursor.monthValue, payday)

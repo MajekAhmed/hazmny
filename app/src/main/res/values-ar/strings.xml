@@ -206,7 +206,10 @@
 <string name="settings_manage_obligations_hint">من شاشة الأون لاين</string>
 <string name="settings_month_setup_hint">افتح شهر جديد، وتقدر تنسخ توزيع الشهر اللي فات</string>
 <string name="settings_month">الشهر</string>
-<string name="settings_close_month">إغلاق الشهر</string>
+<string name="settings_payday">يوم القبض</string>
+    <string name="settings_payday_hint">بيحدد بداية الشهر واسمه</string>
+    <string name="settings_payday_dialog_body">الشهر بيمشي من يوم القبض لليوم اللي قبله في الشهر اللي بعده. لو غيّرته، بداية الشهر واسمه بيتغيّروا معاه.</string>
+    <string name="settings_close_month">إغلاق الشهر</string>
 <string name="settings_month_open_hint">مفتوح، تقدر تعدل فيه</string>
 <string name="settings_close_confirm_title">إغلاق الشهر؟</string>
 <string name="settings_close_confirm_body">بعد الإغلاق الشهر بيبقى للقراءة فقط ومش هتقدر تضيف أو تعدل فيه. متأكد؟</string>
@@ -302,6 +305,7 @@
     <string name="transactions_filter_extras">إضافي</string>
     <string name="transactions_total">الإجمالي</string>
     <string name="transactions_full_history">السجل الكامل</string>
+    <string name="transactions_search_title">نتائج البحث</string>
     <string name="transactions_empty">لا يوجد شيء هنا بعد</string>
     <string name="transactions_no_month">لا يوجد شهر بعد</string>
     <string name="transactions_error">تعذّر تحميل المعاملات</string>

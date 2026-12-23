@@ -147,11 +147,16 @@ fun EnvelopesScreen(
                 else -> LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
+                        // The FAB's band is kept out of the scrolling area itself, not only
+                        // out of the content: with three cards the list is shorter than the
+                        // screen, and a content padding at the end cannot lift them off a
+                        // button pinned to the bottom. The last card used to sit under it.
+                        .padding(bottom = FabInsets.Size + FabInsets.Gap + FabInsets.Margin)
                         .testTag("envelopes-list"),
                     contentPadding = PaddingValues(
                         start = FabInsets.Margin,
                         end = FabInsets.Margin,
-                        bottom = FabInsets.ListBottomPadding
+                        bottom = FabInsets.Margin
                     ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {

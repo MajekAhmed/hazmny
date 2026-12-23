@@ -85,7 +85,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         copyFromPrevious: Boolean = true
     ): Long {
         require(salaryPiastres > 0) { "salary must be positive" }
-        require(PaydayCalendar.isValid(payday)) { "payday must be 21..31 or 1" }
+        require(PaydayCalendar.isValid(payday)) { "payday must be 1..31" }
         require(month in 1..12) { "month must be between 1 and 12" }
 
         monthDao.getByMonthYear(month, year)?.let { return it.id }
@@ -176,8 +176,25 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun updateSalary(monthId: Long, salaryPiastres: Long, payday: Int) {
         require(salaryPiastres > 0) { "salary must be positive" }
-        require(PaydayCalendar.isValid(payday)) { "payday must be 21..31 or 1" }
+        require(PaydayCalendar.isValid(payday)) { "payday must be 1..31" }
         monthDao.updateSalary(monthId, salaryPiastres, payday, LocalDate.now())
+    }
+
+    /**
+     * Moves the payday of the month he is in. He could not set the day he was really paid on
+     * while the app only accepted 21..31 and the 1st, so the running month may carry a day that
+     * is not his; this is where he fixes it.
+     *
+     * The month's name is decided by the same rule as ever - the month the money is spent in -
+     * and it is recomputed here because the start moved with the day. Only this month is
+     * touched: a closed month keeps the title it went out with.
+     */
+    suspend fun updatePayday(monthId: Long, payday: Int) {
+        require(PaydayCalendar.isValid(payday)) { "payday must be 1..31" }
+        val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
+        require(!month.isClosed) { "a closed month keeps its payday" }
+        val label = PaydayCalendar.labelOf(month.year, month.month, payday)
+        monthDao.updatePayday(monthId, payday, label.monthValue, label.year, LocalDate.now())
     }
 
     /** Aggregated numbers the dashboard needs, in piastres. */

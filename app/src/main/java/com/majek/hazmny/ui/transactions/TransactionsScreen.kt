@@ -92,7 +92,13 @@ fun TransactionsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = state.monthLabel,
+                    // Searching reaches past the month he is in, so the month's name there
+                    // would claim the results are its own. It says what the list is instead.
+                    text = if (state.query.isNotBlank()) {
+                        stringResource(R.string.transactions_search_title)
+                    } else {
+                        state.monthLabel
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     color = HazmnyColors.TextPrimary,
                     modifier = Modifier.weight(1f)
@@ -145,11 +151,15 @@ fun TransactionsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
                 ) {
+                    // One month's rows are already named by the title and summed by
+                    // الإجمالي above, so the header is drawn only when the rows really span
+                    // months (a search reaching a closed one).
+                    val showMonthHeaders = state.monthGroups.size > 1
                     state.monthGroups.forEach { group ->
-                        // الشهر header with its own total, so a result from a closed month is
-                        // never mistaken for one from the month he is in.
-                        item(key = "month-" + group.label) {
-                            MonthHeaderRow(group = group)
+                        if (showMonthHeaders) {
+                            item(key = "month-" + group.label) {
+                                MonthHeaderRow(group = group)
+                            }
                         }
                         items(group.rows, key = { "${it.kind}-${it.id}" }) { row ->
                             TransactionRowCard(row = row, dayFormat = dayFormat)

@@ -9,6 +9,7 @@ import com.majek.hazmny.BuildConfig
 import com.majek.hazmny.data.backup.BackupSummary
 import com.majek.hazmny.data.backup.DatabaseBackup
 import com.majek.hazmny.R
+import com.majek.hazmny.data.PaydayCalendar
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.components.PendingUndo
 import kotlinx.coroutines.Job
@@ -47,7 +48,9 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                     hasMonth = month != null,
                     month = month?.displayMonth ?: 1,
                     year = month?.displayYear ?: 2026,
-                    isMonthClosed = month?.isClosed ?: false
+                    isMonthClosed = month?.isClosed ?: false,
+                    payday = month?.salaryDay ?: PaydayCalendar.DEFAULT,
+                    paydayDraft = month?.salaryDay ?: PaydayCalendar.DEFAULT
                 )
             } catch (error: Exception) {
                 _state.value.copy(isLoading = false, hasError = true)
@@ -354,6 +357,45 @@ class SettingsViewModel(private val repository: HazmnyRepository) : ViewModel() 
                 refresh()
             } catch (error: Exception) {
                 _state.value = _state.value.copy(hasError = true)
+            }
+        }
+    }
+
+    // ==================== يوم القبض ====================
+
+    /**
+     * The day he is really paid on. It is asked for here, on the month he is in, because the
+     * range used to stop at the 21st: whoever was paid earlier had no way to say so, and the
+     * month kept a start and a name that were never his.
+     */
+    fun openPayday() {
+        val current = _state.value
+        if (!current.hasMonth || current.isMonthClosed) return
+        _state.value = current.copy(isPaydayOpen = true, paydayDraft = current.payday)
+    }
+
+    fun dismissPayday() {
+        _state.value = _state.value.copy(isPaydayOpen = false)
+    }
+
+    /** Steps through the real days, so 31 is followed by 1 rather than clamped at 31. */
+    fun stepPayday(delta: Int) {
+        val options = PaydayCalendar.OPTIONS
+        val current = options.indexOf(_state.value.paydayDraft).takeIf { it >= 0 } ?: 0
+        val next = Math.floorMod(current + delta, options.size)
+        _state.value = _state.value.copy(paydayDraft = options[next])
+    }
+
+    fun savePayday() {
+        val draft = _state.value.paydayDraft
+        viewModelScope.launch {
+            try {
+                val latest = repository.getLatestMonth()
+                if (latest != null) repository.updatePayday(latest.id, draft)
+                _state.value = _state.value.copy(isPaydayOpen = false)
+                refresh()
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(isPaydayOpen = false, hasError = true)
             }
         }
     }

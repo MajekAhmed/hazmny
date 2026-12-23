@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.settings
 
 import com.majek.hazmny.data.backup.BackupSummary
+import com.majek.hazmny.ui.format.formatNumber
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,6 +103,10 @@ fun SettingsScreen(
     // Opening a month is something he starts: the dashboard only offers it when there is
     // no month at all, which left a month already open with no way to open the next one.
     onOpenMonthSetup: () -> Unit = {},
+    onOpenPayday: () -> Unit = {},
+    onDismissPayday: () -> Unit = {},
+    onStepPayday: (Int) -> Unit = {},
+    onSavePayday: () -> Unit = {},
     onDismissCloseConfirm: () -> Unit = {},
     onCloseMonth: () -> Unit = {},
     onExportBackup: () -> Unit = {},
@@ -569,6 +574,43 @@ fun SettingsScreen(
                     }
                 }
             }
+            // The day he is really paid on. He could not say it while the range started at
+            // the 21st, so the month he is in may still carry a day that is not his.
+            if (state.hasMonth && !state.isMonthClosed) {
+                item {
+                    SectionCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onOpenPayday)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("settings-payday"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_payday),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = HazmnyColors.TextPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_payday_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HazmnyColors.TextSecondary
+                                )
+                            }
+                            Text(
+                                text = formatNumber(state.payday),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HazmnyColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 SectionCard {
                     Row(
@@ -619,6 +661,17 @@ fun SettingsScreen(
                 CloseMonthConfirmCard(
                     onDismiss = onDismissCloseConfirm,
                     onConfirm = onCloseMonth
+                )
+            }
+        }
+
+        if (state.isPaydayOpen) {
+            Dialog(onDismissRequest = onDismissPayday) {
+                PaydayDialog(
+                    payday = state.paydayDraft,
+                    onDismiss = onDismissPayday,
+                    onStep = onStepPayday,
+                    onSave = onSavePayday
                 )
             }
         }
@@ -694,6 +747,106 @@ fun CloseMonthConfirmCard(
                     Text(
                         text = stringResource(R.string.settings_close_month),
                         color = HazmnyColors.RedAlert,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The payday of the month he is in, moved a day at a time. The month runs from the payday to
+ * the day before the next one, so this moves its start and, with it, the name it goes by.
+ */
+@Composable
+fun PaydayDialog(
+    payday: Int,
+    onDismiss: () -> Unit,
+    onStep: (Int) -> Unit,
+    onSave: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+        color = HazmnyColors.SurfaceWhite,
+        shadowElevation = 10.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = 20.dp,
+                bottom = 6.dp
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.settings_payday),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_payday_dialog_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { onStep(-1) },
+                    modifier = Modifier.testTag("payday-minus")
+                ) {
+                    Text(
+                        text = "−",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = HazmnyColors.NavyPrimary
+                    )
+                }
+                Text(
+                    text = formatNumber(payday),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = HazmnyColors.TextPrimary,
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp)
+                        .testTag("payday-value")
+                )
+                TextButton(
+                    onClick = { onStep(1) },
+                    modifier = Modifier.testTag("payday-plus")
+                ) {
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = HazmnyColors.NavyPrimary
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+                TextButton(
+                    onClick = onSave,
+                    modifier = Modifier.testTag("payday-save")
+                ) {
+                    Text(
+                        text = stringResource(R.string.save),
+                        color = HazmnyColors.NavyPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1170,6 +1323,10 @@ fun SettingsRouteContent(
         onOpenOnline = onOpenOnline,
         onOpenIncome = onOpenIncome,
         onOpenMonthSetup = onOpenMonthSetup,
+        onOpenPayday = viewModel::openPayday,
+        onDismissPayday = viewModel::dismissPayday,
+        onStepPayday = viewModel::stepPayday,
+        onSavePayday = viewModel::savePayday,
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,

@@ -11,8 +11,9 @@ import java.time.temporal.ChronoUnit
  * calendar month: someone paid on the 25th budgets the 25th to the 24th. The month carries the
  * calendar month its payday falls in, so «ديسمبر» with payday 25 is 25 Dec → 24 Jan.
  *
- * Payday 1 is the plain calendar month, and paydays run 21…31 and 1. A payday that a short month
- * does not have (31 in April) lands on that month's last day instead of overflowing into the next.
+ * The payday is any day he was actually paid on, 1…31; payday 1 is the plain calendar month.
+ * A payday that a short month does not have (31 in April) lands on that month's last day instead
+ * of overflowing into the next.
  */
 object PaydayCalendar {
 
@@ -47,12 +48,12 @@ object PaydayCalendar {
             }
         }
 
-    /** The days a payday can be, in the order the picker shows them. */
-    val OPTIONS: List<Int> = (21..31).toList() + 1
+    /** The days a payday can be, in the order the picker shows them: 1 to 31. */
+    val OPTIONS: List<Int> = (1..31).toList()
 
     const val DEFAULT: Int = 25
 
-    fun isValid(payday: Int): Boolean = payday in 21..31 || payday == 1
+    fun isValid(payday: Int): Boolean = payday in 1..31
 
     fun validOrDefault(payday: Int): Int = if (isValid(payday)) payday else DEFAULT
 

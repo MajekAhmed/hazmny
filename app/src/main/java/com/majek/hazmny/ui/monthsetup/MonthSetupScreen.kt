@@ -311,7 +311,7 @@ private fun PaydayCard(state: MonthSetupUiState, onPaydayStep: (Int) -> Unit) {
             text = stringResource(
                 R.string.payday_range,
                 formatNumber(PAYDAY_OPTIONS.first()),
-                formatNumber(PAYDAY_OPTIONS[PAYDAY_OPTIONS.size - 2])
+                formatNumber(PAYDAY_OPTIONS.last())
             ),
             style = MaterialTheme.typography.labelSmall,
             color = HazmnyColors.TextSecondary
