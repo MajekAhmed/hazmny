@@ -66,6 +66,9 @@
     <string name="add_envelope">إضافة ظرف</string>
     <string name="edit_envelope">تعديل الظرف</string>
     <string name="envelope_name">اسم الظرف</string>
+    <string name="envelope_rename">تعديل الظرف</string>
+    <string name="envelope_name_required">اكتب اسم الظرف</string>
+    <string name="month_setup_no_envelopes">مفيش أظرف لسه — أضف ظرف عشان توزّع عليه.</string>
     <string name="envelope_icon">الأيقونة</string>
     <string name="envelope_color">اللون</string>
     <string name="delete_envelope">حذف الظرف</string>
@@ -73,7 +76,6 @@
     <string name="restore">استعادة</string>
     <string name="move_up">أعلى</string>
     <string name="move_down">أسفل</string>
-    <string name="envelope_name_required">الاسم مطلوب</string>
     <string name="items_title">البنود</string>
     <string name="item_add">إضافة بند</string>
     <string name="item_name">اسم البند</string>
@@ -161,7 +163,13 @@
     <string name="widget_remaining_label">الباقي من الشهر</string>
     <string name="widget_spent">المصروف %1$s</string>
     <string name="notifications_title">الإشعارات</string>
-    <string name="notifications_hint">تذكيرات الالتزامات اللي أنت ظابطها</string>
+    <string name="settings_payday_notice">إشعار يوم القبض</string>
+    <string name="settings_payday_notice_hint">إشعار يوم ما الشهر يخلص، ويفتح لك شهر جديد</string>
+    <string name="payday_channel">إشعار يوم القبض</string>
+    <string name="payday_channel_description">إشعار يوم بداية الشهر الجديد، عشان تفتح شهر جديد</string>
+    <string name="payday_notice_title">خلص الشهر — تبدأ شهر جديد؟</string>
+    <string name="payday_notice_body">شهر %1$s خلص. افتح حزمني وابدأ الشهر الجديد.</string>
+    <string name="notifications_hint">تذكيرات الالتزامات وإشعار يوم القبض</string>
     <string name="lock_settings_title">قفل التطبيق</string>
     <string name="lock_settings_hint">أربع أرقام بتتطلب أول ما التطبيق يفتح</string>
     <string name="lock_pin_label">الرقم السري</string>

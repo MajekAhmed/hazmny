@@ -106,6 +106,90 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
         )
     }
 
+    // ==================== الأظرف ====================
+
+    /** Opens the sheet on an envelope, or on a new one when [envelopeId] is null. */
+    fun openEnvelopeSheet(envelopeId: Long? = null) {
+        val row = _state.value.envelopes.firstOrNull { it.envelopeId == envelopeId }
+        _state.value = _state.value.copy(
+            isEnvelopeSheetOpen = true,
+            editingEnvelopeId = envelopeId,
+            envelopeNameText = row?.name ?: "",
+            envelopeNameError = false
+        )
+    }
+
+    fun dismissEnvelopeSheet() {
+        _state.value = _state.value.copy(
+            isEnvelopeSheetOpen = false,
+            editingEnvelopeId = null,
+            envelopeNameError = false
+        )
+    }
+
+    fun onEnvelopeNameChange(text: String) {
+        _state.value = _state.value.copy(envelopeNameText = text, envelopeNameError = false)
+    }
+
+    /**
+     * Adds an envelope or renames one without leaving إعداد الشهر. The amounts he already typed
+     * stay exactly where they are: only the list of envelopes changes under them.
+     */
+    fun saveEnvelope() {
+        val current = _state.value
+        val name = current.envelopeNameText.trim()
+        if (name.isEmpty()) {
+            _state.value = current.copy(envelopeNameError = true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val typed = current.envelopes.associate { it.envelopeId to it.amountText }
+                val editing = current.editingEnvelopeId
+                if (editing == null) {
+                    // It belongs to the month being set up, not to the one that is open.
+                    repository.createEnvelope(name, attachToOpenMonth = false)
+                } else {
+                    repository.renameEnvelope(editing, name)
+                }
+                _state.value = _state.value.copy(
+                    envelopes = reloadRows(typed),
+                    isEnvelopeSheetOpen = false,
+                    editingEnvelopeId = null,
+                    envelopeNameError = false
+                )
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(envelopeNameError = true)
+            }
+        }
+    }
+
+    /** Takes an envelope out of the month being set up. The history keeps pointing at it. */
+    fun deleteEnvelope(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.deleteEnvelope(id)
+                _state.value = _state.value.copy(
+                    envelopes = _state.value.envelopes.filterNot { it.envelopeId == id },
+                    isEnvelopeSheetOpen = false,
+                    editingEnvelopeId = null
+                )
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(envelopeNameError = true)
+            }
+        }
+    }
+
+    /** The active envelopes, with whatever he had already typed for each of them. */
+    private suspend fun reloadRows(typed: Map<Long, String>): List<EnvelopeAllocationUi> =
+        repository.getActiveEnvelopes().map { envelope ->
+            EnvelopeAllocationUi(
+                envelopeId = envelope.id,
+                name = envelope.name,
+                amountText = typed[envelope.id] ?: ""
+            )
+        }
+
     /** Fills every envelope with what it had last month. */
     fun copyPreviousSettings() {
         _state.value = _state.value.copy(

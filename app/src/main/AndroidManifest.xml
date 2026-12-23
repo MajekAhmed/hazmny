@@ -39,6 +39,11 @@
             android:name=".data.reminder.ReminderReceiver"
             android:exported="false" />
 
+        <!-- يوم القبض: إشعار يوم ما الشهر يخلص ويفتح له شهر جديد. -->
+        <receiver
+            android:name=".data.reminder.PaydayReminderReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".data.reminder.ReminderBootReceiver"
             android:exported="false">

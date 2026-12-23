@@ -12,6 +12,7 @@ object NotificationPrefs {
 
     private const val FILE = "hazmny_prefs"
     private const val KEY = "notifications_enabled"
+    private const val KEY_PAYDAY = "payday_notice_enabled"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -21,6 +22,21 @@ object NotificationPrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY, enabled)
+            .apply()
+    }
+
+    /**
+     * The payday notice has its own switch under the master one: a bill reminder and «الشهر خلص»
+     * are different kinds of news, and one of them can be silenced without losing the other.
+     */
+    fun isPaydayEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PAYDAY, true)
+
+    fun setPaydayEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PAYDAY, enabled)
             .apply()
     }
 }

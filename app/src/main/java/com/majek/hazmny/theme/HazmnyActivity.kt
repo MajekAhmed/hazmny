@@ -29,6 +29,7 @@ import com.majek.hazmny.navigation.HazmnyNavHost
 import com.majek.hazmny.ui.lock.LockScreen
 import com.majek.hazmny.ui.splash.HazmnySplashScreen
 import com.majek.hazmny.ui.splash.rememberAnimationsEnabled
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** The launcher shortcut's action: open the app on إضافة حركة. */
@@ -50,11 +51,17 @@ class HazmnyActivity : ComponentActivity() {
     /** Bumped when the app is opened from the launcher's quick-add shortcut. */
     private val quickAddSignal = mutableIntStateOf(0)
 
+    /** Bumped when the payday notice is tapped: الرئيسية opens on the sheet that starts a month. */
+    private val monthSheetSignal = mutableIntStateOf(0)
+
     override fun onStop() {
         super.onStop()
         // He just left the app, so the home-screen widget is repainted from the same
         // figures he was looking at.
         com.majek.hazmny.ui.widget.MonthWidget.refresh(this)
+        // The month he is in may have changed while he was here (a month opened, one closed,
+        // a payday moved), so the payday notice is reconciled from the database as he leaves.
+        syncPaydayNotice()
         if (AppLock.isEnabled(this)) {
             LockSession.unlocked = false
             locked.value = true
@@ -77,11 +84,44 @@ class HazmnyActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.action == ACTION_QUICK_ADD) quickAddSignal.intValue += 1
+        if (intent.getBooleanExtra(
+                com.majek.hazmny.data.reminder.PaydayReminders.EXTRA_OPEN_MONTH_SHEET,
+                false
+            )
+        ) {
+            monthSheetSignal.intValue += 1
+        }
+    }
+
+    /**
+     * Books or drops the payday notice from what the database says right now. It is read here
+     * rather than remembered, so every way into and out of the app ends in the same state.
+     */
+    private fun syncPaydayNotice() {
+        val app = applicationContext
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        ).launch {
+            runCatching {
+                val repository = com.majek.hazmny.data.repository.HazmnyRepository.getInstance(
+                    com.majek.hazmny.data.database.AppDatabase.getDatabase(app)
+                )
+                com.majek.hazmny.data.reminder.PaydayBook.sync(app, repository)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent?.action == ACTION_QUICK_ADD) quickAddSignal.intValue += 1
+        if (intent?.getBooleanExtra(
+                com.majek.hazmny.data.reminder.PaydayReminders.EXTRA_OPEN_MONTH_SHEET,
+                false
+            ) == true
+        ) {
+            monthSheetSignal.intValue += 1
+        }
+        syncPaydayNotice()
 
         // The last run ended in a crash: show its note before any Compose is built.
         if (CrashLog.read(this) != null) {
@@ -129,7 +169,10 @@ class HazmnyActivity : ComponentActivity() {
                     // of the two, not their sum. Nothing behind the lock is composed at all.
                     Box(modifier = Modifier.fillMaxSize()) {
                     if (!locked.value) {
-                        HazmnyNavHost(quickAddSignal = quickAddSignal.intValue)
+                        HazmnyNavHost(
+                            quickAddSignal = quickAddSignal.intValue,
+                            openMonthSheetSignal = monthSheetSignal.intValue
+                        )
                     }
                     if (showSplash) {
                         HazmnySplashScreen(

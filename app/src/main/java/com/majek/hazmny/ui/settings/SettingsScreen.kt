@@ -95,6 +95,8 @@ fun SettingsScreen(
     fontScale: Float = 1f,
     onFontScaleChange: (Float) -> Unit = {},
     notificationsEnabled: Boolean = true,
+    paydayNoticeEnabled: Boolean = true,
+    onPaydayNoticeChange: (Boolean) -> Unit = {},
     onNotificationsChange: (Boolean) -> Unit = {},
     onShareBackup: () -> Unit = {},
     onShareSafetyCopy: () -> Unit = {},
@@ -320,6 +322,40 @@ fun SettingsScreen(
                             checked = notificationsEnabled,
                             onCheckedChange = onNotificationsChange
                         )
+                    }
+                    // «الشهر خلص» is not a bill reminder, so it has its own switch under the
+                    // master one and its own channel in the phone's settings.
+                    if (notificationsEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(HazmnyColors.BarEdge.copy(alpha = 0.5f))
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("settings-payday-notice"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_payday_notice),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = HazmnyColors.TextPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_payday_notice_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HazmnyColors.TextSecondary
+                                )
+                            }
+                            Switch(
+                                checked = paydayNoticeEnabled,
+                                onCheckedChange = onPaydayNoticeChange
+                            )
+                        }
                     }
                 }
             }
@@ -1298,6 +1334,22 @@ fun SettingsRouteContent(
     var notificationsEnabled by remember {
         mutableStateOf(com.majek.hazmny.data.prefs.NotificationPrefs.isEnabled(context))
     }
+    var paydayNoticeEnabled by remember {
+        mutableStateOf(com.majek.hazmny.data.prefs.NotificationPrefs.isPaydayEnabled(context))
+    }
+    // The phone only shows a notification once he has allowed it, so the switch asks the first
+    // time it is turned on. Refusing keeps the app quiet and leaves the switch where he put it.
+    val askNotifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) {
+        scope.launch {
+            runCatching {
+                val repository = com.majek.hazmny.data.repository.HazmnyRepository
+                    .getInstance(com.majek.hazmny.data.database.AppDatabase.getDatabase(context))
+                com.majek.hazmny.data.reminder.PaydayBook.sync(context, repository)
+            }
+        }
+    }
     var fontScale by remember { mutableStateOf(FontScalePrefs.read(context)) }
 
     SettingsScreen(
@@ -1348,6 +1400,24 @@ fun SettingsRouteContent(
                     val repository = com.majek.hazmny.data.repository.HazmnyRepository
                         .getInstance(com.majek.hazmny.data.database.AppDatabase.getDatabase(context))
                     ReminderBook.sync(context, repository.getOnlineObligations())
+                    com.majek.hazmny.data.reminder.PaydayBook.sync(context, repository)
+                }
+            }
+        },
+        paydayNoticeEnabled = paydayNoticeEnabled,
+        onPaydayNoticeChange = { enabled ->
+            NotificationPrefs.setPaydayEnabled(context, enabled)
+            paydayNoticeEnabled = enabled
+            if (enabled &&
+                !com.majek.hazmny.data.reminder.PaydayReminders.canNotify(context)
+            ) {
+                askNotifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            scope.launch {
+                runCatching {
+                    val repository = com.majek.hazmny.data.repository.HazmnyRepository
+                        .getInstance(com.majek.hazmny.data.database.AppDatabase.getDatabase(context))
+                    com.majek.hazmny.data.reminder.PaydayBook.sync(context, repository)
                 }
             }
         },

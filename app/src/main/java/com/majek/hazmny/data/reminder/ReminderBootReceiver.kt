@@ -24,6 +24,8 @@ class ReminderBootReceiver : BroadcastReceiver() {
             try {
                 val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(app))
                 ReminderBook.sync(app, repository.getOnlineObligations())
+                // The payday notice is one alarm of its own, booked from the month he is in.
+                PaydayBook.sync(app, repository)
             } catch (error: Exception) {
                 // A reminder that cannot be booked again is not worth crashing the boot for.
             } finally {

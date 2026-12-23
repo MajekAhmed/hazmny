@@ -548,7 +548,13 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         name: String,
         icon: String? = null,
         color: String? = null,
-        kind: String = Envelope.KIND_ITEMS
+        kind: String = Envelope.KIND_ITEMS,
+        /**
+         * False while he is setting up the month that is not open yet: the envelope belongs to
+         * that month, and joining the open one would put a card he never allocated into a month
+         * he already lived. The month being set up picks it up when it is created.
+         */
+        attachToOpenMonth: Boolean = true
     ): Long {
         val clean = validEnvelopeName(name)
         require(Envelope.isValidKind(kind)) { "unknown envelope kind" }
@@ -558,7 +564,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             val id = envelopeDao.insert(
                 Envelope(name = clean, icon = icon, color = color, kind = kind, sortOrder = order)
             )
-            joinOpenMonth(id, now)
+            if (attachToOpenMonth) joinOpenMonth(id, now)
             id
         }
     }
@@ -770,6 +776,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 updatedAt = LocalDate.now()
             )
         )
+    }
+
+    /** Renames an envelope without touching its icon, its colour or whether it is stopped. */
+    suspend fun renameEnvelope(id: Long, name: String) {
+        val current = requireNotNull(envelopeDao.getById(id)) { "envelope not found" }
+        envelopeDao.update(current.copy(name = validEnvelopeName(name), updatedAt = LocalDate.now()))
     }
 
     /** Soft delete: financial history keeps pointing at the envelope. */

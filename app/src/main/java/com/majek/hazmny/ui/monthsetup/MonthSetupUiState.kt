@@ -16,7 +16,12 @@ data class MonthSetupUiState(
     val envelopes: List<EnvelopeAllocationUi> = emptyList(),
     val isSaving: Boolean = false,
     val savedMonthId: Long? = null,
-    val showSalaryError: Boolean = false
+    val showSalaryError: Boolean = false,
+    // Adding or renaming an envelope without leaving the month he is setting up.
+    val isEnvelopeSheetOpen: Boolean = false,
+    val editingEnvelopeId: Long? = null,
+    val envelopeNameText: String = "",
+    val envelopeNameError: Boolean = false
 ) {
     val salaryPiastres: Long get() = parsePiastres(salaryText)
 

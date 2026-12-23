@@ -310,7 +310,7 @@ fun HazmnyScaffold(
 }
 
 @Composable
-fun HazmnyNavHost(quickAddSignal: Int = 0) {
+fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -388,7 +388,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0) {
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
-                    refreshKey = savedCount
+                    refreshKey = savedCount,
+                    openMonthSheetSignal = openMonthSheetSignal
                 )
             }
             composable(Routes.MonthSetup) {
@@ -560,7 +561,8 @@ private fun DashboardRoute(
     onRecordFirstExpense: () -> Unit = {},
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
-    refreshKey: Int = 0
+    refreshKey: Int = 0,
+    openMonthSheetSignal: Int = 0
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -590,6 +592,11 @@ private fun DashboardRoute(
     // Closing the setup card is the one piece of it that is not in the database.
     var setupDismissed by remember { mutableStateOf(SetupPrefs.isDismissed(context)) }
     var showMonthSheet by remember { mutableStateOf(false) }
+
+    // The payday notice asks about the new month, so its tap lands on the sheet that starts one.
+    LaunchedEffect(openMonthSheetSignal) {
+        if (openMonthSheetSignal > 0) showMonthSheet = true
+    }
 
     DashboardScreen(
         state = state.copy(setup = state.setup.copy(dismissed = setupDismissed)),
@@ -830,7 +837,13 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
         onAllocationChange = viewModel::onAllocationChange,
         onCopyPrevious = viewModel::copyPreviousSettings,
         onStartMonth = viewModel::startMonth,
-        onRetry = viewModel::load
+        onRetry = viewModel::load,
+        onAddEnvelope = { viewModel.openEnvelopeSheet(null) },
+        onEditEnvelope = { id -> viewModel.openEnvelopeSheet(id) },
+        onEnvelopeNameChange = viewModel::onEnvelopeNameChange,
+        onSaveEnvelope = viewModel::saveEnvelope,
+        onDeleteEnvelope = viewModel::deleteEnvelope,
+        onDismissEnvelopeSheet = viewModel::dismissEnvelopeSheet
     )
 }
 

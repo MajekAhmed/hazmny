@@ -66,6 +66,8 @@
     <string name="done">Done</string>
     <string name="add_envelope">Add envelope</string>
     <string name="edit_envelope">Edit envelope</string>
+    <string name="envelope_rename">Edit envelope</string>
+    <string name="month_setup_no_envelopes">No envelopes yet — add one to put money into.</string>
     <string name="envelope_name">Name</string>
     <string name="envelope_icon">Icon</string>
     <string name="envelope_color">Colour</string>
@@ -150,7 +152,13 @@
     <string name="widget_remaining_label">Left this month</string>
     <string name="widget_spent">Spent %1$s</string>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_hint">The reminders you set for your bills</string>
+    <string name="settings_payday_notice">Payday notice</string>
+    <string name="settings_payday_notice_hint">A notice on the day the month ends, to open a new one</string>
+    <string name="payday_channel">Payday notice</string>
+    <string name="payday_channel_description">A notice on the day the new month starts</string>
+    <string name="payday_notice_title">The month is over — start a new one?</string>
+    <string name="payday_notice_body">%1$s is over. Open حزمني and start the new month.</string>
+    <string name="notifications_hint">Your bill reminders and the payday notice</string>
     <string name="lock_settings_title">App lock</string>
     <string name="lock_settings_hint">Four digits asked for when the app opens</string>
     <string name="lock_pin_label">PIN</string>

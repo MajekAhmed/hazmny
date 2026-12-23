@@ -2,6 +2,7 @@ package com.majek.hazmny.ui.monthsetup
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
@@ -36,12 +38,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.majek.hazmny.R
 import com.majek.hazmny.theme.BlueAccent
 import com.majek.hazmny.theme.HazmnyColors
@@ -71,7 +75,13 @@ fun MonthSetupScreen(
     onStartMonth: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    locale: Locale = Locale.getDefault()
+    locale: Locale = Locale.getDefault(),
+    onAddEnvelope: () -> Unit = {},
+    onEditEnvelope: (Long) -> Unit = {},
+    onEnvelopeNameChange: (String) -> Unit = {},
+    onSaveEnvelope: () -> Unit = {},
+    onDeleteEnvelope: (Long) -> Unit = {},
+    onDismissEnvelopeSheet: () -> Unit = {}
 ) {
     when {
         state.isLoading -> Column(
@@ -110,7 +120,13 @@ fun MonthSetupScreen(
             onCopyPrevious = onCopyPrevious,
             onStartMonth = onStartMonth,
             locale = locale,
-            modifier = modifier
+            modifier = modifier,
+            onAddEnvelope = onAddEnvelope,
+            onEditEnvelope = onEditEnvelope,
+            onEnvelopeNameChange = onEnvelopeNameChange,
+            onSaveEnvelope = onSaveEnvelope,
+            onDeleteEnvelope = onDeleteEnvelope,
+            onDismissEnvelopeSheet = onDismissEnvelopeSheet
         )
     }
 }
@@ -125,7 +141,13 @@ private fun MonthSetupContent(
     onCopyPrevious: () -> Unit,
     onStartMonth: () -> Unit,
     locale: Locale,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddEnvelope: () -> Unit = {},
+    onEditEnvelope: (Long) -> Unit = {},
+    onEnvelopeNameChange: (String) -> Unit = {},
+    onSaveEnvelope: () -> Unit = {},
+    onDeleteEnvelope: (Long) -> Unit = {},
+    onDismissEnvelopeSheet: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -209,11 +231,41 @@ private fun MonthSetupContent(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        // The envelopes themselves are managed here too: he is deciding what this month's
+        // money goes into, and being sent to another screen to add one is a detour that also
+        // loses whatever he had already typed.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = onAddEnvelope,
+                modifier = Modifier.testTag("month-setup-add-envelope")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = BlueAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.add_envelope),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BlueAccent
+                )
+            }
+        }
+        if (state.envelopes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.month_setup_no_envelopes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         state.envelopes.forEach { envelope ->
             AllocationRow(
                 envelope = envelope,
-                onAmountChange = { text -> onAllocationChange(envelope.envelopeId, text) }
+                onAmountChange = { text -> onAllocationChange(envelope.envelopeId, text) },
+                onEdit = { onEditEnvelope(envelope.envelopeId) }
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -235,6 +287,22 @@ private fun MonthSetupContent(
             onClick = onStartMonth
         )
         Spacer(Modifier.height(24.dp))
+
+        if (state.isEnvelopeSheetOpen) {
+            Dialog(onDismissRequest = onDismissEnvelopeSheet) {
+                EnvelopeNameDialog(
+                    name = state.envelopeNameText,
+                    isEditing = state.editingEnvelopeId != null,
+                    hasError = state.envelopeNameError,
+                    onNameChange = onEnvelopeNameChange,
+                    onSave = onSaveEnvelope,
+                    onDelete = {
+                        state.editingEnvelopeId?.let(onDeleteEnvelope)
+                    },
+                    onDismiss = onDismissEnvelopeSheet
+                )
+            }
+        }
     }
 }
 
@@ -346,7 +414,11 @@ private fun StepButton(icon: ImageVector, enabled: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun AllocationRow(envelope: EnvelopeAllocationUi, onAmountChange: (String) -> Unit) {
+private fun AllocationRow(
+    envelope: EnvelopeAllocationUi,
+    onAmountChange: (String) -> Unit,
+    onEdit: () -> Unit = {}
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -358,7 +430,11 @@ private fun AllocationRow(envelope: EnvelopeAllocationUi, onAmountChange: (Strin
         Text(
             text = envelope.name,
             style = MaterialTheme.typography.titleLarge,
-            color = HazmnyColors.TextPrimary
+            color = HazmnyColors.TextPrimary,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onEdit)
+                .padding(vertical = 4.dp, horizontal = 2.dp)
         )
         Spacer(Modifier.weight(1f))
         TextField(
@@ -378,6 +454,104 @@ private fun AllocationRow(envelope: EnvelopeAllocationUi, onAmountChange: (Strin
                 )
             }
         )
+    }
+}
+
+/** Adding an envelope, or renaming one, without leaving the month he is setting up. */
+@Composable
+private fun EnvelopeNameDialog(
+    name: String,
+    isEditing: Boolean,
+    hasError: Boolean,
+    onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+        color = SurfaceWhite,
+        shadowElevation = 10.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = 20.dp,
+                bottom = 6.dp
+            )
+        ) {
+            Text(
+                text = stringResource(
+                    if (isEditing) R.string.envelope_rename else R.string.add_envelope
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                value = name,
+                onValueChange = onNameChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("month-envelope-name"),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.envelope_name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HazmnyColors.TextSecondary
+                    )
+                },
+                colors = moneyFieldColors()
+            )
+            if (hasError) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.envelope_name_required),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RedAlert
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isEditing) {
+                    TextButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("month-envelope-delete")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.delete),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = RedAlert
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+                TextButton(
+                    onClick = onSave,
+                    modifier = Modifier.testTag("month-envelope-save")
+                ) {
+                    Text(
+                        text = stringResource(R.string.save),
+                        color = NavyPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
     }
 }
 
