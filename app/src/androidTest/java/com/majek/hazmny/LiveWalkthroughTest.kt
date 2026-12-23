@@ -943,7 +943,28 @@ class LiveWalkthroughTest {
      */
     private fun toDashboard() {
         tab("الرئيسية")
+        // The dashboard keeps its scroll position, so coming back from a screen further down
+        // left the top of it - the greeting, the payday line - out of the tree entirely.
+        runCatching { rule.onNodeWithTag("dashboard-list").performScrollToIndex(0) }
+        rule.waitForIdle()
         awaitText("يوم القبض")
+    }
+
+    /**
+     * Scrolls the dashboard to a figure that sits under the setup card.
+     *
+     * The four cells and the legend are below the fold while the checklist is up, and a
+     * LazyColumn does not compose what it does not show, so a wait for «400» timed out even
+     * though the figure was on the screen he would have scrolled to.
+     */
+    private fun scrollDashboardTo(text: String) {
+        runCatching {
+            rule.onNodeWithTag("dashboard-list").performScrollToIndex(0)
+            rule.waitForIdle()
+            rule.onNodeWithTag("dashboard-list")
+                .performScrollToNode(hasText(text, substring = true))
+            rule.waitForIdle()
+        }
     }
 
     /**
@@ -1105,7 +1126,9 @@ class LiveWalkthroughTest {
         }
         step("backup-05-numbers-before") {
             toDashboard()
+            scrollDashboardTo("400")
             awaitText("400")
+            scrollDashboardTo("9,600")
             awaitText("9,600")
             // الدورة 25 نوفمبر → 24 ديسمبر، فاسمها «ديسمبر» لأنها الشهر اللي الفلوس بتتصرف فيه.
             awaitText("ديسمبر 2026")
@@ -1240,6 +1263,7 @@ class LiveWalkthroughTest {
         step("journey-07-dashboard-after-wizard") {
             awaitText("يوم القبض")
             awaitText("10,000")
+            scrollDashboardTo("من 10,000 مخصص")
             awaitText("من 10,000 مخصص")
         }
 
@@ -1287,7 +1311,9 @@ class LiveWalkthroughTest {
         step("journey-15-dashboard-totals") {
             toDashboard()
             // 150 + 250 + 100 على ثلاث أيام، و10,000 - 500 = 9,500 لسه في الأظرف.
+            scrollDashboardTo("500")
             awaitText("500")
+            scrollDashboardTo("9,500")
             awaitText("9,500")
         }
         step("journey-16-month-sheet") {
