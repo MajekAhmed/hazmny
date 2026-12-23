@@ -81,6 +81,32 @@ import java.util.Locale
  * remaining balance, the spent bar and the three states the owner approved:
  * normal, over budget (red) and zero allocation (غير مفعّل).
  */
+/**
+ * How «إضافة ظرف» is drawn on the tab. Three shapes were drawn so he can pick one; the shipped
+ * build draws [Floating] until he chooses, and the debug build can draw any of them so each can
+ * be photographed on the emulator.
+ */
+enum class EnvelopeAddStyle { Floating, ListCard, HeaderIcon, WideButton }
+
+/** Debug-only: which shape the tab draws, so the alternatives can be captured on the device. */
+object EnvelopeAddStylePrefs {
+    private const val FILE = "hazmny_debug_ui"
+    private const val KEY = "envelope_add_style"
+
+    fun read(context: android.content.Context): EnvelopeAddStyle {
+        val stored = context.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+            .getString(KEY, null)
+        return EnvelopeAddStyle.values().firstOrNull { it.name == stored } ?: EnvelopeAddStyle.Floating
+    }
+
+    fun write(context: android.content.Context, style: EnvelopeAddStyle) {
+        context.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY, style.name)
+            .apply()
+    }
+}
+
 @Composable
 fun EnvelopesScreen(
     state: EnvelopesUiState,
@@ -101,7 +127,8 @@ fun EnvelopesScreen(
     onAmountChange: (String) -> Unit = {},
     onSaveTemplate: () -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    addStyle: EnvelopeAddStyle = EnvelopeAddStyle.Floating
 ) {
     Box(
         modifier = modifier
@@ -112,7 +139,9 @@ fun EnvelopesScreen(
             EnvelopesHeader(
                 state = state,
                 locale = locale,
-                onToggleEditMode = onToggleEditMode
+                onToggleEditMode = onToggleEditMode,
+                addStyle = addStyle,
+                onOpenAddSheet = onOpenAddSheet
             )
 
             when {
@@ -176,6 +205,34 @@ fun EnvelopesScreen(
                             )
                         }
                     }
+                    if (addStyle == EnvelopeAddStyle.ListCard && !state.isEditMode) {
+                        item(key = "add-envelope-card") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(SurfaceWhite)
+                                    .border(1.dp, HazmnyColors.BarEdge, RoundedCornerShape(18.dp))
+                                    .clickable(onClick = onOpenAddSheet)
+                                    .padding(vertical = 16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = HazmnyColors.BlueAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.add_envelope),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = HazmnyColors.BlueAccent
+                                )
+                            }
+                        }
+                    }
                     items(state.envelopes, key = { it.monthEnvelopeId }) { envelope ->
                         EnvelopeCard(
                             envelope = envelope,
@@ -233,7 +290,7 @@ fun EnvelopesScreen(
         // Bottom-start in the design: in RTL that is the left corner. In edit mode
         // the list carries its own إضافة ظرف pill, so the FAB would duplicate it
         // and cover the last card.
-        if (!state.isEditMode) {
+        if (!state.isEditMode && addStyle == EnvelopeAddStyle.Floating) {
             // + adds an envelope. It used to open شهر جديد, which read as "the app took
             // me somewhere else" the moment he tried to add one.
             FloatingActionButton(
@@ -248,6 +305,25 @@ fun EnvelopesScreen(
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = stringResource(R.string.add_envelope)
+                )
+            }
+        }
+        if (!state.isEditMode && addStyle == EnvelopeAddStyle.WideButton) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = FabInsets.Margin, vertical = FabInsets.Margin)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(HazmnyColors.NavyPrimary)
+                    .clickable(onClick = onOpenAddSheet)
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.add_envelope),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
                 )
             }
         }
@@ -584,7 +660,9 @@ internal fun EnvelopeEditSheetSurface(
 private fun EnvelopesHeader(
     state: EnvelopesUiState,
     locale: Locale,
-    onToggleEditMode: () -> Unit
+    onToggleEditMode: () -> Unit,
+    addStyle: EnvelopeAddStyle = EnvelopeAddStyle.Floating,
+    onOpenAddSheet: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -600,6 +678,24 @@ private fun EnvelopesHeader(
                 color = HazmnyColors.TextPrimary
             )
             Spacer(Modifier.weight(1f))
+            if (state.hasMonth && addStyle == EnvelopeAddStyle.HeaderIcon && !state.isEditMode) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(HazmnyColors.OnlineLight)
+                        .clickable(onClick = onOpenAddSheet),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.add_envelope),
+                        tint = HazmnyColors.NavyPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+            }
             if (state.hasMonth) {
                 TextButton(onClick = onToggleEditMode) {
                     Text(

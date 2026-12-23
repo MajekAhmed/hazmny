@@ -861,9 +861,27 @@ private fun EnvelopesRoute(
     val viewModel: EnvelopesViewModel = viewModel(factory = EnvelopesViewModel.Factory(repository))
     val state by viewModel.state.collectAsState()
 
+    // The tab keeps its ViewModel while he is inside an envelope, so a بند he adds or deletes
+    // there never reached the cards: they kept the figure from before. Coming back re-reads.
+    val tabLifecycle = LocalLifecycleOwner.current
+    DisposableEffect(tabLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSilently()
+        }
+        tabLifecycle.lifecycle.addObserver(observer)
+        onDispose { tabLifecycle.lifecycle.removeObserver(observer) }
+    }
+
     EnvelopesScreen(
         state = state,
         locale = locale,
+        // Debug builds can draw the three other shapes so they can be photographed; the
+        // shipped build keeps the floating button until he picks one.
+        addStyle = if (com.majek.hazmny.BuildConfig.DEBUG) {
+            com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.read(context)
+        } else {
+            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.Floating
+        },
         onEnvelopeClick = onEnvelopeClick,
         onAddMonth = onAddMonth,
         onRetry = viewModel::refresh,

@@ -22,9 +22,17 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
         refresh()
     }
 
-    fun refresh() {
+    fun refresh() = load(showSpinner = true)
+
+    /** The same read without the spinner: used when he comes back to a screen already drawn. */
+    fun refreshSilently() = load(showSpinner = false)
+
+    private fun load(showSpinner: Boolean) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true, hasError = false)
+            _state.value = _state.value.copy(
+                isLoading = showSpinner && _state.value.envelopes.isEmpty(),
+                hasError = false
+            )
             _state.value = try {
                 val month = repository.getLatestMonth()
                 if (month == null) {
@@ -44,7 +52,13 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                         year = month.displayYear,
                         previousMonth = previous?.month,
                         previousYear = previous?.year,
-                        envelopes = repository.getEnvelopeBalances(month.id).map { row ->
+                        // A deleted envelope is deleted: the month row survives (the money
+                        // it held is history) but the card has no business on the tab. Its
+                        // restore lives in الإعدادات, next to the other stopped envelopes.
+                        // Without this filter حذف الظرف looked like it did nothing at all.
+                        envelopes = repository.getEnvelopeBalances(month.id)
+                            .filterNot { it.isStopped }
+                            .map { row ->
                             EnvelopeRow(
                                 monthEnvelopeId = row.monthEnvelopeId,
                                 name = row.name,
