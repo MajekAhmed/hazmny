@@ -211,7 +211,7 @@ fun EnvelopesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(SurfaceWhite)
+                                    .background(HazmnyColors.SurfaceWhite)
                                     .border(1.dp, HazmnyColors.BarEdge, RoundedCornerShape(18.dp))
                                     .clickable(onClick = onOpenAddSheet)
                                     .padding(vertical = 16.dp),
