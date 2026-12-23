@@ -610,8 +610,7 @@ class LiveWalkthroughTest {
             scrollEnvelopesTo("ظرف التعليم")
             awaitText("ظرف التعليم")
             settle()
-            tapText("ظرف التعليم")
-            rule.waitForIdle()
+            openRow("ظرف التعليم", "إضافة بند")
             awaitText("إضافة بند")
             tapText("إضافة بند")
             rule.waitForIdle()
@@ -1126,9 +1125,9 @@ class LiveWalkthroughTest {
         }
         step("backup-05-numbers-before") {
             toDashboard()
-            scrollDashboardTo("400")
+            scrollDashboardTo("مصروف الشهر")
             awaitText("400")
-            scrollDashboardTo("9,600")
+            scrollDashboardTo("من 10,000 مخصص")
             awaitText("9,600")
             // الدورة 25 نوفمبر → 24 ديسمبر، فاسمها «ديسمبر» لأنها الشهر اللي الفلوس بتتصرف فيه.
             awaitText("ديسمبر 2026")
@@ -1311,12 +1310,16 @@ class LiveWalkthroughTest {
         step("journey-15-dashboard-totals") {
             toDashboard()
             // 150 + 250 + 100 على ثلاث أيام، و10,000 - 500 = 9,500 لسه في الأظرف.
-            scrollDashboardTo("500")
+            // «500» وحدها مكرّرة (مبلغ حركة، ونص الخلية)، وperformScrollToNode بيرفض
+            // أكتر من عنصر واحد. بنسكرول بعنوان الخلية، وبعدين نستنى الرقم.
+            scrollDashboardTo("مصروف الشهر")
             awaitText("500")
-            scrollDashboardTo("9,500")
+            scrollDashboardTo("من 10,000 مخصص")
             awaitText("9,500")
         }
         step("journey-16-month-sheet") {
+            runCatching { rule.onNodeWithTag("dashboard-list").performScrollToIndex(0) }
+            rule.waitForIdle()
             rule.waitUntil(8_000) {
                 rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
             }
@@ -1564,6 +1567,7 @@ class LiveWalkthroughTest {
 
         step("shots-04-add-sheet") {
             toDashboard()
+            settle()
             tapDescription("إضافة مصروف")
             rule.waitForIdle()
             // The payment row sits under the amount and the envelope picker, so the sheet
