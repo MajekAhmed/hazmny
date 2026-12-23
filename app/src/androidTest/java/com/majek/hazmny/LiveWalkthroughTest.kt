@@ -555,20 +555,25 @@ class LiveWalkthroughTest {
         step("envelope-delete-from-the-tab") {
             tapText("تعديل")
             rule.waitForIdle()
-            awaitText("ظرف ١٦")
-            tapText("ظرف ١٦")
+            // نسخة البروب: بنحذف أول كارت ظاهر بدل ظرف جديد تحت الشاشة، عشان الخطوة توصل
+            // للحذف نفسه مش تتوقف عند السكرول.
+            val victim = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().first().name
+            }
+            awaitText(victim)
+            tapText(victim)
             rule.waitForIdle()
             awaitText("حذف الظرف")
             tapText("حذف الظرف")
             rule.waitForIdle()
             // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
             rule.waitUntil(10_000) {
-                rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
+                rule.onAllNodesWithText(victim, substring = true).fetchSemanticsNodes().isEmpty()
             }
             val active = kotlinx.coroutines.runBlocking {
                 repository().getActiveEnvelopes().map { it.name }
             }
-            check(active.none { it == "ظرف ١٦" }) { "«ظرف ١٦» لسه نشط بعد الحذف: $active" }
+            check(active.none { it == victim }) { "«$victim» لسه نشط بعد الحذف: $active" }
         }
 
         step("item-total-reaches-the-card") {
