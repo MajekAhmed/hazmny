@@ -69,11 +69,15 @@ class PaymentMethodTest {
             repository.getExtraExpenses(monthId).single().paymentMethod
         )
 
-        // The label is a label: the month's own figures are the same as before it existed.
+        // The label is a label: the month's own figures move only by the money that was
+        // spent, never by how it was paid.
         val after = repository.getMonthSummary(monthId)
-        assertEquals(before.remaining, after.remaining)
-        assertEquals(85_000L, after.cashSpent)
-        assertEquals(30_000L, after.extraSpent)
+        assertEquals(before.cashSpent + 85_000L, after.cashSpent)
+        assertEquals(before.extraSpent + 30_000L, after.extraSpent)
+        assertEquals(
+            after.income - after.onlineDue - after.cashAllocated - after.extraSpent,
+            after.remaining
+        )
 
         // And the backup file carries it, so a restore does not lose it.
         val json = JSONObject(BackupDocument.build(repository.backupSnapshot()))

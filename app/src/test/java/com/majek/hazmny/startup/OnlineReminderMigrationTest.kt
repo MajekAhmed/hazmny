@@ -75,11 +75,14 @@ class OnlineReminderMigrationTest {
         raw.close()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
+            .addMigrations(
+                AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10,
+                AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12
+            )
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(10, db.version)
+            assertEquals(12, db.version)
 
             db.query("SELECT `name`, `reminder_at` FROM `OnlineObligation` WHERE `id` = 1").use { cursor ->
                 assertTrue(cursor.moveToFirst())
