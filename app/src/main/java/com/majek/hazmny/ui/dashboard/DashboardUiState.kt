@@ -25,6 +25,10 @@ data class DashboardUiState(
     val remainingPiastres: Long = 0L,
     val extraSpentPiastres: Long = 0L,
     val envelopes: List<EnvelopeBalanceUi> = emptyList(),
+
+    /** What is still owed on installments, and how many of them are running. */
+    val installmentsOutstandingPiastres: Long = 0L,
+    val installmentsCount: Int = 0,
     /** The month's newest spends, envelope spends and extra expenses together. */
     val recent: List<RecentActivityUi> = emptyList(),
     /**

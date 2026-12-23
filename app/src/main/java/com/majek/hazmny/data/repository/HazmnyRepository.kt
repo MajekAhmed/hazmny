@@ -842,6 +842,33 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getAll()
 
     /**
+     * What is still owed on installments, counted in months from today.
+     *
+     * The monthly figure is the obligation's amount; the months left are the ones from this
+     * month to its end date inclusive. An installment that ended already owes nothing.
+     */
+    suspend fun getInstallmentsOutstanding(today: LocalDate = LocalDate.now()): InstallmentsOutstanding {
+        val running = onlineObligationDao.getActive().filter { it.endDate != null }
+        val lastDate = running.mapNotNull { it.endDate }.maxOrNull()
+        val total = running.sumOf { obligation ->
+            val end = obligation.endDate ?: return@sumOf 0L
+            val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
+                today.withDayOfMonth(1),
+                end.withDayOfMonth(1)
+            ) + 1
+            if (monthsLeft <= 0L) 0L else obligation.amount * monthsLeft
+        }
+        return InstallmentsOutstanding(
+            totalPiastres = total,
+            count = running.count { obligation ->
+                val end = obligation.endDate ?: return@count false
+                !end.isBefore(today.withDayOfMonth(1))
+            },
+            lastDate = lastDate
+        )
+    }
+
+    /**
      * Creates an obligation and its row for the open month in one step, so it
      * appears where he can mark it paid. Editing it later only changes the
      * template: a month that already recorded an amount keeps that snapshot.

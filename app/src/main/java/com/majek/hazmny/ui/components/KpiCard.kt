@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.sp
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyElevation
@@ -49,6 +51,8 @@ fun KpiCard(
     caption: String? = null,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     showChevron: Boolean = true,
+    /** How full this figure is, 0..1; null draws no line. */
+    progress: Float? = null,
     onClick: (() -> Unit)? = null
 ) {
     Column(
@@ -98,8 +102,28 @@ fun KpiCard(
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,
-                color = HazmnyColors.TextSecondary
+                color = HazmnyColors.TextSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
+        }
+        if (progress != null) {
+            Spacer(Modifier.height(6.dp()))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp())
+                    .clip(RoundedCornerShape(50))
+                    .background(HazmnyColors.AppBackground)
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(accent)
+                )
+            }
         }
     }
 }

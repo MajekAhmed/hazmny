@@ -73,6 +73,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         // never disagree about last month.
         val previousSpend = repository.getPreviousEnvelopeSpend(month.id)?.spentByEnvelope
         val recent = repository.getRecentActivity(month.id)
+        val installments = repository.getInstallmentsOutstanding()
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
@@ -114,6 +115,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             remainingPiastres = summary.remaining,
             extraSpentPiastres = summary.extraSpent,
             envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
+            installmentsOutstandingPiastres = installments.totalPiastres,
+            installmentsCount = installments.count,
             setup = setup,
             paydayBannerVisible = banner,
             daysSincePayday = ChronoUnit.DAYS.between(nextStart, today).toInt(),

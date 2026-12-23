@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -181,7 +182,7 @@ private fun DashboardContent(
                 )
             }
         }
-        item { SalaryCard(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
+        item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         if (state.setup.visible) {
             item {
                 SetupChecklistCard(
@@ -213,171 +214,164 @@ private fun DashboardContent(
     }
 }
 
-/** The navy salary card: month, salary, payday line and a spending bar. */
+/**
+ * What is actually his to spend, and where the salary went.
+ *
+ * He approved this shape on 23 December: one figure for المتاح للصرف, then the bar that
+ * splits the salary into its four parts and the legend that names each part. The month
+ * chip stays at the top of it, because it is the way into the months behind this one.
+ */
 @Composable
-private fun SalaryCard(state: DashboardUiState, locale: Locale, onOpenMonthSheet: () -> Unit = {}) {
-    val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
-    val progress = if (state.incomePiastres > 0L) {
-        (spent.toFloat() / state.incomePiastres.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
+private fun AvailableHero(
+    state: DashboardUiState,
+    locale: Locale,
+    onOpenMonthSheet: () -> Unit = {}
+) {
+    val shape = RoundedCornerShape(HazmnyRadii.sheet)
+    val salary = state.incomePiastres.coerceAtLeast(0L)
+    val available = state.remainingPiastres.coerceAtLeast(0L)
+    val freePercent = if (salary > 0L) ((available * 100) / salary).toInt() else 0
 
-    val heroShape = RoundedCornerShape(HazmnyRadii.sheet)
+    // Four parts of one salary. Each one is a figure the app already computes; the bar
+    // only shows how they sit next to each other.
+    val parts = listOf(
+        Triple(
+            HazmnyHues.Navy.base,
+            stringResource(R.string.dashboard_legend_envelopes),
+            state.cashAllocatedPiastres.coerceAtLeast(0L)
+        ),
+        Triple(
+            HazmnyHues.Blue.base,
+            stringResource(R.string.dashboard_legend_online),
+            state.onlineDuePiastres.coerceAtLeast(0L)
+        ),
+        Triple(
+            HazmnyHues.Orange.base,
+            stringResource(R.string.dashboard_legend_extra),
+            state.extraSpentPiastres.coerceAtLeast(0L)
+        ),
+        Triple(
+            HazmnyHues.Green.base,
+            stringResource(R.string.dashboard_legend_available),
+            available
+        )
+    )
+    val total = parts.sumOf { it.third }.coerceAtLeast(1L)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // The hero is the one card that leaves the surface.
-            .shadow(HazmnyElevation.raised, heroShape)
-            .clip(heroShape)
-            // The gradient, then a soft light behind the illustration so the card has a
-            // near side and a far side instead of one flat navy.
-            .drawBehind {
-                drawRect(HazmnyStyle.AnchorGradient)
-                val r = size.minDimension * 0.95f
-                val c = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.45f)
-                drawCircle(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(
-                            androidx.compose.ui.graphics.Color(0x3DFFFFFF),
-                            androidx.compose.ui.graphics.Color(0x00FFFFFF)
-                        ),
-                        center = c,
-                        radius = r
-                    ),
-                    radius = r,
-                    center = c
-                )
-            }
-            .padding(HazmnySpacing.lg)
+            .shadow(HazmnyElevation.raised, shape)
+            .clip(shape)
+            .background(SurfaceWhite)
+            .padding(horizontal = HazmnySpacing.lg, vertical = HazmnySpacing.md)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-        // The month alone. Income will have more than one source, so naming the figure
-        // a salary would be wrong the moment the second source exists.
-        // The month is a chip, not a label: it opens the months behind this one and the way to
-        // the next one.
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.12f))
-                .clickable(onClickLabel = "الشهر") { onOpenMonthSheet() }
-                .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
-                .testTag("month-chip"),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = SurfaceWhite.copy(alpha = 0.85f),
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(4.dp))
+            // The month is a chip, not a label: it opens the months behind this one.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(HazmnyColors.AppBackground)
+                    .clickable(onClickLabel = "الشهر") { onOpenMonthSheet() }
+                    .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)
+                    .testTag("month-chip"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = HazmnyColors.TextSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = com.majek.hazmny.ui.format.formatMonthYear(state.month, state.year, locale),
+                    color = HazmnyColors.TextSecondary,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Spacer(Modifier.weight(1f))
             Text(
-                text = com.majek.hazmny.ui.format.formatMonthYear(state.month, state.year, locale),
-                color = SurfaceWhite.copy(alpha = 0.9f),
-                style = MaterialTheme.typography.bodyMedium
+                text = stringResource(R.string.dashboard_available_label),
+                color = HazmnyColors.TextSecondary,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.End
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(HazmnySpacing.sm))
         Row(verticalAlignment = Alignment.Bottom) {
             MoneyText(
-                text = formatPiastres(state.incomePiastres),
+                text = formatPiastres(available),
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
                 ),
-                color = SurfaceWhite
+                color = HazmnyColors.TextPrimary
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.currency_egp),
-                color = SurfaceWhite.copy(alpha = 0.85f),
+                color = HazmnyColors.TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 6.dp)
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(SurfaceWhite.copy(alpha = 0.18f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.dashboard_spent_pill,
-                        (progress * 100).toInt().toString()
-                    ),
-                    color = SurfaceWhite,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            // The figure alone: the salary is already the big number above, so the
-            // "from 8,500" wording only made this line wrap beside the pill.
-            MoneyText(
-                text = formatPiastres(spent),
-                style = MaterialTheme.typography.labelMedium,
-                color = SurfaceWhite
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.currency_egp),
-                color = SurfaceWhite.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        // المتبقي across the envelopes, inside the text block: the two remaining
-        // figures are different numbers and each label says which is which.
         Text(
             text = stringResource(
-                R.string.dashboard_envelopes_remaining,
-                formatPiastres(state.envelopesRemainingPiastres),
-                stringResource(R.string.currency_egp)
+                R.string.dashboard_available_caption,
+                formatPiastres(salary),
+                freePercent
             ),
-            color = SurfaceWhite.copy(alpha = 0.9f),
-            style = MaterialTheme.typography.labelMedium
-        )
-        }
-        Spacer(Modifier.width(12.dp))
-        // The hero's illustration: 128dp, in the card's far corner, and the card
-        // supplies the shadow and the gradient behind it.
-        Image(
-            painter = painterResource(R.drawable.hazmny_hero_3d),
-            contentDescription = null,
-            modifier = Modifier.size(128.dp)
-        )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(
-                R.string.dashboard_payday_line,
-                state.payday.toString(),
-                formatPiastres(state.remainingPiastres),
-                stringResource(R.string.currency_egp)
-            ),
-            color = SurfaceWhite.copy(alpha = 0.75f),
+            color = HazmnyColors.TextSecondary,
             style = MaterialTheme.typography.labelSmall
         )
-        Spacer(Modifier.height(12.dp))
-        Box(
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(10.dp)
                 .clip(CircleShape)
-                .background(SurfaceWhite.copy(alpha = 0.25f))
+                .background(HazmnyColors.AppBackground)
+                .testTag("available-bar")
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(SurfaceWhite)
-            )
+            parts.forEach { part ->
+                if (part.third > 0L) {
+                    Box(
+                        modifier = Modifier
+                            .weight(part.third.toFloat() / total.toFloat())
+                            .fillMaxHeight()
+                            .background(part.first)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        // Two to a line: four labels on one line ellipsized on a 360dp phone.
+        parts.chunked(2).forEach { rowParts ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.md)
+            ) {
+                rowParts.forEach { part ->
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(part.first)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "${part.second} ${formatPiastres(part.third)}",
+                            color = HazmnyColors.TextSecondary,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -675,36 +669,76 @@ private fun SummaryCounters(
     locale: Locale,
     onOpenExtra: () -> Unit = {}
 ) {
-    // The hero already carries what is left of the month, so this row never repeats it.
     val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
-    Column {
+    val income = state.incomePiastres.coerceAtLeast(1L)
+    val allocated = state.cashAllocatedPiastres.coerceAtLeast(0L)
+    val due = state.onlineDuePiastres.coerceAtLeast(0L)
+    val envelopeProgress = if (allocated > 0L) {
+        (state.cashSpentPiastres.toFloat() / allocated.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val cardsProgress = if (due > 0L) {
+        (state.onlinePaidPiastres.toFloat() / due.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val spentProgress = (spent.toFloat() / income.toFloat()).coerceIn(0f, 1f)
+    val spentPercent = (spentProgress * 100).toInt()
+
+    Column(verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
             KpiCard(
-                label = stringResource(R.string.dashboard_spent_label),
-                amount = formatPiastres(spent),
-                tint = HazmnyHues.Orange.tint,
-                accent = HazmnyHues.Orange.base,
-                icon = Icons.Rounded.Payments,
+                label = stringResource(R.string.dashboard_kpi_envelopes),
+                amount = formatPiastres(state.envelopesRemainingPiastres),
+                caption = stringResource(
+                    R.string.dashboard_kpi_envelopes_caption,
+                    formatPiastres(allocated)
+                ),
+                tint = HazmnyHues.Navy.tint,
+                accent = HazmnyHues.Navy.base,
+                progress = envelopeProgress,
+                showChevron = false,
                 modifier = Modifier.weight(1f)
             )
             KpiCard(
-                label = stringResource(R.string.cash),
-                amount = formatPiastres(state.cashAllocatedPiastres),
-                tint = HazmnyHues.Green.tint,
-                accent = HazmnyHues.Green.base,
-                icon = Icons.Rounded.AccountBalanceWallet,
-                modifier = Modifier.weight(1f)
-            )
-            KpiCard(
-                label = stringResource(R.string.online),
-                amount = formatPiastres(state.onlineDuePiastres),
+                label = stringResource(R.string.dashboard_kpi_cards),
+                amount = formatPiastres(due),
+                caption = stringResource(
+                    R.string.dashboard_kpi_cards_caption,
+                    formatPiastres(state.onlinePaidPiastres)
+                ),
                 tint = HazmnyHues.Blue.tint,
                 accent = HazmnyHues.Blue.base,
-                icon = Icons.Rounded.ShoppingCart,
+                progress = cardsProgress,
+                showChevron = false,
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(Modifier.height(HazmnySpacing.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+            KpiCard(
+                label = stringResource(R.string.dashboard_kpi_installments),
+                amount = formatPiastres(state.installmentsOutstandingPiastres),
+                caption = stringResource(
+                    R.string.dashboard_kpi_installments_caption,
+                    state.installmentsCount
+                ),
+                tint = HazmnyHues.Violet.tint,
+                accent = HazmnyHues.Violet.base,
+                showChevron = false,
+                modifier = Modifier.weight(1f)
+            )
+            KpiCard(
+                label = stringResource(R.string.dashboard_kpi_spend),
+                amount = stringResource(R.string.dashboard_kpi_spend_percent, spentPercent),
+                caption = stringResource(
+                    R.string.dashboard_kpi_spend_caption,
+                    formatPiastres(spent),
+                    formatPiastres(state.incomePiastres)
+                ),
+                tint = HazmnyHues.Orange.tint,
+                accent = HazmnyHues.Orange.base,
+                progress = spentProgress,
+                showChevron = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
         // مصروف إضافي used to be reached through the remaining card; it keeps its way in.
         Text(
             text = stringResource(R.string.dashboard_extras_link),
