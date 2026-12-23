@@ -305,7 +305,9 @@ private fun GooeyNavBarContent(
                         .offset {
                             IntOffset(
                                 x = (width / 2f - button / 2f).roundToInt(),
-                                y = (barTop - button * 0.42f).roundToInt()
+                                // Above the bar, not on it: parked half-in it covered the
+                                // tab label underneath, which is what he saw on the phone.
+                                y = (barTop - button + with(density) { 6.dp.toPx() }).roundToInt()
                             )
                         }
                         .size(with(density) { 56.dp })
