@@ -347,6 +347,22 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
+    /** The month that came before this one, if it was ever opened. */
+    suspend fun getPreviousMonth(monthId: Long): Month? {
+        val month = monthDao.getById(monthId) ?: return null
+        return monthDao.getPreviousMonth(month.month, month.year)
+    }
+
+    /**
+     * Everything a month spent: inside the envelopes, outside them, and the bills he marked
+     * paid. The same sum the dashboard and the widget call «المنصرف», so the comparison line
+     * and the figure above it can never disagree.
+     */
+    suspend fun getMonthSpentTotal(monthId: Long): Long {
+        val summary = getMonthSummary(monthId)
+        return summary.cashSpent + summary.extraSpent + summary.onlinePaid
+    }
+
     /** One month's spend, oldest first, for التقارير's chart. */
     data class MonthlySpend(
         val year: Int,

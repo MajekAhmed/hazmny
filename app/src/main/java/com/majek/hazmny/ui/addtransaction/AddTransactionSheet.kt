@@ -21,19 +21,26 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,13 +58,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.majek.hazmny.R
 import com.majek.hazmny.data.PaymentMethod
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.prefs.PrefsAddSheetDefaults
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.theme.HazmnySpacing
 import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatDayMonth
 import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.preview.PreviewMonth
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Locale
 import com.majek.hazmny.ui.style.paymentMethodAccent
 import com.majek.hazmny.ui.style.paymentMethodLabel
 
@@ -73,8 +86,9 @@ fun AddTransactionRoute(
     val repository = remember {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
     }
+    val defaults = remember(context) { PrefsAddSheetDefaults(context) }
     val viewModel: AddTransactionViewModel =
-        viewModel(factory = AddTransactionViewModel.Factory(repository))
+        viewModel(factory = AddTransactionViewModel.Factory(repository, defaults))
     val state by viewModel.state.collectAsState()
 
     // The envelope is applied on every open rather than only when the ViewModel is created.
@@ -103,6 +117,8 @@ fun AddTransactionRoute(
             onTargetChange = viewModel::setTarget,
             onEnvelopeSelect = viewModel::selectEnvelope,
             onPaymentMethodSelect = viewModel::selectPaymentMethod,
+            onDateChoice = viewModel::selectDateChoice,
+            onDatePicked = viewModel::pickDate,
             onSave = viewModel::save,
             onDismiss = onDismiss
         )
@@ -114,7 +130,7 @@ fun AddTransactionRoute(
  * sheet writes an envelope entry or an extra expense, which is the whole point of one
  * add action instead of two screens.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AddTransactionSheetContent(
     state: AddTransactionUiState,
@@ -123,6 +139,8 @@ fun AddTransactionSheetContent(
     onTargetChange: (AddTarget) -> Unit,
     onEnvelopeSelect: (Long) -> Unit,
     onPaymentMethodSelect: (String) -> Unit,
+    onDateChoice: (DateChoice) -> Unit = {},
+    onDatePicked: (LocalDate) -> Unit = {},
     onSave: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -220,6 +238,19 @@ fun AddTransactionSheetContent(
                 color = HazmnyColors.TextSecondary
             )
         }
+        // «45+30» -> = 75, so he sees what will be saved before he saves it.
+        state.amountPreviewPiastres?.let { preview ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    R.string.add_transaction_amount_equals,
+                    formatPiastres(preview)
+                ),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = HazmnyColors.NavyPrimary
+            )
+        }
         Spacer(Modifier.height(HazmnySpacing.sm))
         TextField(
             value = state.descriptionText,
@@ -286,6 +317,76 @@ fun AddTransactionSheetContent(
                     onClick = { onPaymentMethodSelect(method) },
                     modifier = Modifier.testTag("payment-$method")
                 )
+            }
+        }
+        // أي يوم الحركة بتاعته: النهاردة، امبارح، أو يوم اختاره بنفسه.
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Text(
+            text = stringResource(R.string.add_transaction_date_label),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = HazmnyColors.TextPrimary
+        )
+        Spacer(Modifier.height(HazmnySpacing.xs))
+        var showDatePicker by remember { mutableStateOf(false) }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+        ) {
+            DatePill(
+                text = stringResource(R.string.add_transaction_date_today),
+                isSelected = state.dateChoice == DateChoice.TODAY,
+                onClick = { onDateChoice(DateChoice.TODAY) }
+            )
+            DatePill(
+                text = stringResource(R.string.add_transaction_date_yesterday),
+                isSelected = state.dateChoice == DateChoice.YESTERDAY,
+                enabled = state.canPickYesterday,
+                onClick = { onDateChoice(DateChoice.YESTERDAY) }
+            )
+            DatePill(
+                text = if (state.dateChoice == DateChoice.PICKED) {
+                    formatDayMonth(state.chosenDate, Locale.forLanguageTag("ar"))
+                } else {
+                    stringResource(R.string.add_transaction_date_pick)
+                },
+                isSelected = state.dateChoice == DateChoice.PICKED,
+                onClick = { showDatePicker = true }
+            )
+        }
+        if (showDatePicker) {
+            val pickerState = rememberDatePickerState(
+                initialSelectedDateMillis = state.chosenDate
+                    .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                        val date = Instant.ofEpochMilli(utcTimeMillis)
+                            .atZone(ZoneOffset.UTC).toLocalDate()
+                        return !date.isAfter(state.today) && !date.isBefore(state.monthStart)
+                    }
+                }
+            )
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            onDatePicked(
+                                Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                            )
+                        }
+                        showDatePicker = false
+                    }) {
+                        Text(stringResource(R.string.add_transaction_date_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text(stringResource(R.string.add_transaction_close))
+                    }
+                }
+            ) {
+                DatePicker(state = pickerState)
             }
         }
         if (state.showError) {
@@ -357,6 +458,35 @@ private fun TargetPill(text: String, isSelected: Boolean, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = if (isSelected) SurfaceWhite else HazmnyColors.TextSecondary
+        )
+    }
+}
+
+@Composable
+private fun DatePill(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(
+                if (isSelected) HazmnyColors.NavyPrimary else HazmnyColors.AppBackground
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = when {
+                isSelected -> SurfaceWhite
+                !enabled -> HazmnyColors.TextSecondary.copy(alpha = 0.4f)
+                else -> HazmnyColors.TextSecondary
+            }
         )
     }
 }

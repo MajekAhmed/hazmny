@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** The launcher shortcut's action: open the app on إضافة حركة. */
-private const val ACTION_QUICK_ADD = "com.majek.hazmny.action.QUICK_ADD"
+private const val ACTION_QUICK_ADD = com.majek.hazmny.ui.widget.QuickAdd.ACTION
 
 /**
  * Single activity that hosts the whole Compose tree.

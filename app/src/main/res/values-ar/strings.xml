@@ -185,6 +185,7 @@
     <string name="reminder_channel_description">تنبيه في الميعاد اللي تختاره لالتزام أونلاين</string>
     <string name="reminder_title">تذكير بسداد %1$s</string>
     <string name="reminder_body_no_amount">افتح حزمني تشوف المبلغ</string>
+    <string name="widget_add">+ إضافة مصروف</string>
     <string name="widget_locked_hint">دوس تفتح</string>
     <string name="obligation_reminder">تذكير</string>
     <string name="obligation_reminder_hint">تنبيه في الميعاد اللي تختاره</string>
@@ -286,6 +287,9 @@
     <string name="settings_restore_safety_copy">خد نسخة من الوضع الحالي الأول</string>
     <string name="dashboard_spending_by_envelope">توزيع المصروف على الأظرف</string>
     <string name="dashboard_total_spent">إجمالي الأظرف</string>
+    <string name="dashboard_comparison_less">أقل من الشهر اللي فات بـ%1$s</string>
+    <string name="dashboard_comparison_more">أكتر من الشهر اللي فات بـ%1$s</string>
+    <string name="dashboard_comparison_same">زي الشهر اللي فات</string>
     <string name="dashboard_nothing_spent">لسه مفيش مصروف الشهر ده</string>
     <string name="dashboard_recent">آخر الحركات</string>
     <string name="dashboard_extra_label">مصروف إضافي</string>
@@ -343,6 +347,12 @@
     <string name="add_transaction_error">اكتب المبلغ والوصف</string>
     <string name="add_transaction_closed">الشهر مقفول</string>
     <string name="add_transaction_remaining">متبقي %1$s</string>
+    <string name="add_transaction_amount_equals">= %1$s</string>
+    <string name="add_transaction_date_label">الحركة بتاعة إمتى</string>
+    <string name="add_transaction_date_today">النهاردة</string>
+    <string name="add_transaction_date_yesterday">امبارح</string>
+    <string name="add_transaction_date_pick">تاريخ تاني</string>
+    <string name="add_transaction_date_confirm">تمام</string>
     <string name="income_title">مصادر الدخل</string>
     <string name="income_total">إجمالي الدخل</string>
     <string name="income_currency">ج.م</string>

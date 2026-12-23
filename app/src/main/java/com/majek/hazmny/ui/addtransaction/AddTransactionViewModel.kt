@@ -3,8 +3,11 @@ package com.majek.hazmny.ui.addtransaction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.data.PaydayCalendar
 import com.majek.hazmny.data.crash.CrashLog
+import com.majek.hazmny.data.prefs.AddSheetDefaults
 import com.majek.hazmny.data.repository.HazmnyRepository
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +18,10 @@ import kotlinx.coroutines.launch
  * an extra expense. Both are the repository's existing writes, so the totals a screen shows
  * afterwards are the same sums they always were.
  */
-class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewModel() {
+class AddTransactionViewModel(
+    private val repository: HazmnyRepository,
+    private val defaults: AddSheetDefaults = AddSheetDefaults.None
+) : ViewModel() {
 
     private val _state = MutableStateFlow(AddTransactionUiState())
     val state: StateFlow<AddTransactionUiState> = _state.asStateFlow()
@@ -52,8 +58,13 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
                     hasMonth = true,
                     isMonthClosed = month.isClosed,
                     envelopes = choices,
+                    monthStart = PaydayCalendar.startOf(month.month, month.year, month.salaryDay),
+                    // Opens on the envelope and the payment method he used last, so a spend
+                    // he records the same way every day takes no choosing at all.
                     selectedEnvelopeId = _state.value.selectedEnvelopeId
-                        ?: choices.firstOrNull()?.monthEnvelopeId
+                        ?: resolveInitialEnvelope(choices, defaults.lastEnvelopeName())
+                            ?.monthEnvelopeId,
+                    paymentMethod = _state.value.paymentMethod ?: defaults.lastPaymentMethod()
                 )
             } catch (error: Exception) {
                 _state.value.copy(isLoading = false, showError = true, errorDetail = CrashLog.describe(error))
@@ -109,6 +120,25 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
      * Picks how this spend was paid. Tapping the chosen one again clears it: the sheet never
      * keeps a method he did not pick for this spend.
      */
+    fun selectDateChoice(choice: DateChoice) {
+        _state.value = _state.value.copy(dateChoice = choice, showError = false)
+    }
+
+    /** A day he picked himself. It never leaves the open month's own window. */
+    fun pickDate(date: LocalDate) {
+        val current = _state.value
+        val safe = when {
+            date.isAfter(current.today) -> current.today
+            date.isBefore(current.monthStart) -> current.monthStart
+            else -> date
+        }
+        _state.value = current.copy(
+            dateChoice = DateChoice.PICKED,
+            pickedDate = safe,
+            showError = false
+        )
+    }
+
     fun selectPaymentMethod(value: String) {
         val next = if (_state.value.paymentMethod == value) null else value
         _state.value = _state.value.copy(paymentMethod = next, showError = false)
@@ -137,6 +167,7 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
                     _state.value = _state.value.copy(isSaving = false, isMonthClosed = true)
                     return@launch
                 }
+                val date = current.chosenDate
                 if (current.target == AddTarget.Extra) {
                     val month = repository.getLatestMonth()
                     if (month == null) {
@@ -144,21 +175,34 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
                         return@launch
                     }
                     repository.addExtraExpense(
-                        month.id, description, amount, paymentMethod = current.paymentMethod
+                        month.id, description, amount, date = date,
+                        paymentMethod = current.paymentMethod
                     )
                 } else {
                     repository.addEnvelopeEntry(
                         monthEnvelopeId = requireNotNull(current.selectedEnvelopeId),
                         description = description,
                         amountPiastres = amount,
+                        date = date,
                         paymentMethod = current.paymentMethod
                     )
                 }
+                // Remembered only after the write landed, so a failed save teaches nothing.
+                defaults.remember(
+                    envelopeName = if (current.target == AddTarget.Envelope) {
+                        current.selectedEnvelope?.name
+                    } else {
+                        defaults.lastEnvelopeName()
+                    },
+                    paymentMethod = current.paymentMethod
+                )
                 _state.value = _state.value.copy(
                     isSaving = false,
                     amountText = "",
                     descriptionText = "",
                     paymentMethod = null,
+                    dateChoice = DateChoice.TODAY,
+                    pickedDate = null,
                     savedCount = _state.value.savedCount + 1
                 )
                 load()
@@ -172,10 +216,13 @@ class AddTransactionViewModel(private val repository: HazmnyRepository) : ViewMo
         }
     }
 
-    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: HazmnyRepository,
+        private val defaults: AddSheetDefaults = AddSheetDefaults.None
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return AddTransactionViewModel(repository) as T
+            return AddTransactionViewModel(repository, defaults) as T
         }
     }
 }

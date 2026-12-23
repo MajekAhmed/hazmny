@@ -72,6 +72,14 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         // The same comparison الأظرف shows, so a tile and the envelope's own card can
         // never disagree about last month.
         val previousSpend = repository.getPreviousEnvelopeSpend(month.id)?.spentByEnvelope
+        // The comparison line under the ring: this month against the one before, same sum
+        // the المصروف figure uses.
+        val previousMonth = repository.getPreviousMonth(month.id)
+        val previousSpentTotal = previousMonth?.let { repository.getMonthSpentTotal(it.id) }
+        val comparison = MonthComparison.percentChange(
+            current = summary.cashSpent + summary.extraSpent + summary.onlinePaid,
+            previous = previousSpentTotal
+        )
         val recent = repository.getRecentActivity(month.id)
         val installments = repository.getInstallmentsOutstanding()
         val cards = repository.getCards()
@@ -118,6 +126,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             cashSpentPiastres = summary.cashSpent,
             remainingPiastres = summary.remaining,
             extraSpentPiastres = summary.extraSpent,
+            comparisonPercent = comparison,
             envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
             installmentsOutstandingPiastres = installments.totalPiastres,
             installmentsCount = installments.count,

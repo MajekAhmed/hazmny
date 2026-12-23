@@ -87,6 +87,8 @@ object MonthWidget {
                 context.getString(R.string.widget_spent, formatPiastres(figures.spentPiastres))
             )
             setOnClickPendingIntent(R.id.widget_root, openApp(context))
+            // «+» على الودجت: نفس اختصار الشاشة الرئيسية، بيفتح شيت الإضافة على طول.
+            setOnClickPendingIntent(R.id.widget_add, quickAdd(context))
         }
 
     /** Reads the latest month and paints every widget on the home screen. */
@@ -122,6 +124,16 @@ object MonthWidget {
             .withDecimalStyle(DecimalStyle.STANDARD)
             .format(YearMonth.of(year, month))
     }
+
+    /** Opens حزمني straight on شيت الإضافة, the same way the launcher shortcut does. */
+    private fun quickAdd(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        1,
+        Intent(context, HazmnyActivity::class.java)
+            .setAction(QuickAdd.ACTION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
         context,

@@ -24,6 +24,11 @@ data class DashboardUiState(
     val cashSpentPiastres: Long = 0L,
     val remainingPiastres: Long = 0L,
     val extraSpentPiastres: Long = 0L,
+    /**
+     * How this month's spending compares with the month before, in percent. Null when there
+     * is no previous month, or when it spent nothing to compare against.
+     */
+    val comparisonPercent: Int? = null,
     val envelopes: List<EnvelopeBalanceUi> = emptyList(),
 
     /** What is still owed on installments, and how many of them are running. */

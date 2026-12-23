@@ -174,6 +174,7 @@
     <string name="reminder_channel_description">A reminder at the moment you pick for an online bill</string>
     <string name="reminder_title">Reminder to pay %1$s</string>
     <string name="reminder_body_no_amount">Open حزمني to see the amount</string>
+    <string name="widget_add">+ Add a spend</string>
     <string name="widget_locked_hint">Tap to open</string>
     <string name="obligation_reminder">Reminder</string>
     <string name="obligation_reminder_hint">A notification at the moment you pick</string>
@@ -275,6 +276,9 @@
     <string name="settings_restore_safety_copy">Back up the current state first</string>
     <string name="dashboard_spending_by_envelope">Spending by envelope</string>
     <string name="dashboard_total_spent">Envelope total</string>
+    <string name="dashboard_comparison_less">%1$s less than last month</string>
+    <string name="dashboard_comparison_more">%1$s more than last month</string>
+    <string name="dashboard_comparison_same">Same as last month</string>
     <string name="dashboard_nothing_spent">Nothing spent this month yet</string>
     <string name="dashboard_recent">Recent activity</string>
     <string name="dashboard_extra_label">Extra expense</string>
@@ -332,6 +336,12 @@
     <string name="add_transaction_error">Add an amount and what it was for</string>
     <string name="add_transaction_closed">This month is closed</string>
     <string name="add_transaction_remaining">%1$s left</string>
+    <string name="add_transaction_amount_equals">= %1$s</string>
+    <string name="add_transaction_date_label">When</string>
+    <string name="add_transaction_date_today">Today</string>
+    <string name="add_transaction_date_yesterday">Yesterday</string>
+    <string name="add_transaction_date_pick">Pick a day</string>
+    <string name="add_transaction_date_confirm">OK</string>
     <string name="income_title">Income sources</string>
     <string name="income_total">Total income</string>
     <string name="income_currency">EGP</string>

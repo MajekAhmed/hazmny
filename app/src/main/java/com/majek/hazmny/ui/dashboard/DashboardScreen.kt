@@ -585,6 +585,29 @@ private fun SpendingDonut(
                     .align(Alignment.CenterHorizontally)
                     .size(180.dp)
             )
+            // الشهر ده مقابل اللي فات، بنفس مجموع «المنصرف» اللي فوق.
+            if (state.periodMonths == 1) {
+                state.comparisonPercent?.let { percent ->
+                    Spacer(Modifier.height(HazmnySpacing.xs))
+                    Text(
+                        text = when {
+                            percent == 0 -> stringResource(R.string.dashboard_comparison_same)
+                            percent < 0 -> stringResource(
+                                R.string.dashboard_comparison_less,
+                                "${-percent}%"
+                            )
+                            else -> stringResource(
+                                R.string.dashboard_comparison_more,
+                                "$percent%"
+                            )
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (percent <= 0) HazmnyColors.EmeraldGreen else HazmnyColors.RedAlert,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                }
+            }
             Spacer(Modifier.height(HazmnySpacing.sm))
             DonutLegend(
                 slices = slices,

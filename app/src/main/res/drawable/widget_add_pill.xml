@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- الزرار اللي على الودجت: حبة فاتحة على الكارت الكحلي، مش زرار نظام. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#33FFFFFF" />
+    <corners android:radius="18dp" />
+</shape>
