@@ -1580,13 +1580,11 @@ class LiveWalkthroughTest {
             settle()
             tapDescription("إضافة حركة")
             rule.waitForIdle()
-            // The payment row sits under the amount and the envelope picker, so the sheet
-            // has to be scrolled to it before it exists in the tree.
-            runCatching {
-                rule.onNodeWithTag("add-sheet")
-                    .performScrollToNode(hasText("طريقة الدفع", substring = true))
-            }
+            // The sheet composes all of its content at once, so the payment row exists in the
+            // tree even when it is under the fold: the shot needs a real swipe, not a wait.
+            rule.onNodeWithTag("add-sheet").performTouchInput { swipeUp() }
             rule.waitForIdle()
+            settle()
             awaitText("طريقة الدفع")
             settle()
         }
