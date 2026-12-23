@@ -580,7 +580,10 @@ class LiveWalkthroughTest {
         }
 
         step("month-setup-envelope-delete") {
-            tapText("ظرف اختبار")
+            // The row sits under the fold in a scrolling form: a touch on a node that is only
+            // half on screen is refused outright, so it is scrolled to first.
+            rule.onAllNodes(hasText("ظرف اختبار", substring = true) and hasClickAction())
+                .onFirst().performScrollTo().performClick()
             rule.waitForIdle()
             rule.onNodeWithTag("month-envelope-delete").performClick()
             rule.waitForIdle()
@@ -602,7 +605,13 @@ class LiveWalkthroughTest {
         step("settings-payday-edit") {
             tapDescription("الإعدادات")
             awaitSettings()
-            scrollSettingsTo("يوم القبض")
+            // By its tag, not by its words: «إشعار يوم القبض» carries the same words and comes
+            // first, so a text match stops there and leaves the row half off screen.
+            rule.onNodeWithTag("settings-list").performScrollToIndex(0)
+            rule.waitForIdle()
+            rule.onNodeWithTag("settings-list")
+                .performScrollToNode(hasTestTag("settings-payday"))
+            rule.waitForIdle()
             val before = kotlinx.coroutines.runBlocking {
                 repository().getLatestMonth()?.salaryDay
             } ?: error("مفيش شهر مفتوح")
@@ -1176,10 +1185,14 @@ class LiveWalkthroughTest {
         // الريسيفر هو اللي المنبه بينده عليه، فبينده هنا مباشرة والإشعار بيتقرا من النظام.
         step("journey-21b-payday-notice-arrives") {
             val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
-                ctx.packageName,
-                android.Manifest.permission.POST_NOTIFICATIONS
-            )
+            // `pm grant` rather than UiAutomation: the automation call fails outright when the
+            // permission is already granted, and this test does not care which way it got it.
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand(
+                    "pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS"
+                )
+                .close()
+            Thread.sleep(500)
             val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
             manager.cancelAll()
             val noticeId = com.majek.hazmny.data.reminder.PaydayReminders.CHANNEL_ID.hashCode()
@@ -1258,6 +1271,8 @@ class LiveWalkthroughTest {
             typeInto(0, "بقالة")
             awaitText("بقالة")
             awaitText("26 نوفمبر")
+            // العنوان بيقول «نتائج البحث» مش اسم الشهر اللي إحنا فيه: النتيجة من شهر تاني.
+            awaitText("نتائج البحث")
             // النتيجة تحت اسم الشهر اللي اتسجلت فيه (ديسمبر)، ومعاها عددها وإجماليها.
             awaitText("ديسمبر 2026")
             awaitText("1 · 150")

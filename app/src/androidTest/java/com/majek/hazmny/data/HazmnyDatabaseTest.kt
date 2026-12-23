@@ -102,7 +102,8 @@ class HazmnyDatabaseTest {
             repository.getAllMonths().any { it.salaryDay == 30 }
         )
 
-        listOf(0, 20, 32).forEach { invalid ->
+        // 20 is a real payday now: every day from 1 to 31 is, and only 0 and 32 are outside it.
+        listOf(0, 32).forEach { invalid ->
             var refused = false
             try {
                 repository.createMonth(2027, 1, salaryPiastres = 100_000L, payday = invalid)
