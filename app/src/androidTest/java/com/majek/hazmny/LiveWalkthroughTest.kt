@@ -572,10 +572,15 @@ class LiveWalkthroughTest {
         }
 
         step("item-total-reaches-the-card") {
+            // الحذف بيسيب الشاشة في وضع التعديل، والضغط على الكارت فيه بيفتح شيت التعديل
+            // مش شاشة الظرف. «تم» بيرجّع الوضع العادي الأول.
+            runCatching { tapText("تم") }
+            rule.waitForIdle()
             val target = kotlinx.coroutines.runBlocking {
                 repository().getActiveEnvelopes().first()
             }
             awaitText(target.name)
+            settle()
             tapText(target.name)
             rule.waitForIdle()
             awaitText("إضافة بند")
@@ -715,15 +720,27 @@ class LiveWalkthroughTest {
             val before = kotlinx.coroutines.runBlocking {
                 repository().getLatestMonth()?.salaryDay
             } ?: error("مفيش شهر مفتوح")
+            settle()
             rule.onNodeWithTag("settings-payday").performClick()
             rule.waitForIdle()
             shot("payday-dialog-open")
-            rule.onNodeWithTag("payday-plus").performClick()
+            settle()
+            runCatching { rule.onNodeWithTag("payday-plus").performClick() }
+                .onFailure { settle(600); rule.onNodeWithTag("payday-plus").performClick() }
             rule.waitForIdle()
-            rule.onNodeWithTag("payday-save").performClick()
+            settle()
+            runCatching { rule.onNodeWithTag("payday-save").performClick() }
+                .onFailure { settle(600); rule.onNodeWithTag("payday-save").performClick() }
             rule.waitForIdle()
-            val after = kotlinx.coroutines.runBlocking {
-                repository().getLatestMonth()?.salaryDay
+            // الحفظ على كوروتين، فالقيمة بتتقرا لحد ما توصل مش مرة واحدة.
+            var after = before
+            val deadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < deadline) {
+                after = kotlinx.coroutines.runBlocking {
+                    repository().getLatestMonth()?.salaryDay
+                } ?: after
+                if (after != before) break
+                Thread.sleep(200)
             }
             val expected = if (before == 31) 1 else before + 1
             check(after == expected) { "يوم القبض بعد الحفظ $after، والمتوقع $expected" }
