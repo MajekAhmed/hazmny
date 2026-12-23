@@ -106,10 +106,7 @@ class PaymentMethodMigrationTest {
         raw.close()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(
-                AppDatabase.MIGRATION_10_11,
-                AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12
-            )
+            .addMigrations(*AppDatabase.allMigrations)
             .build()
         try {
             val db = database.openHelper.readableDatabase

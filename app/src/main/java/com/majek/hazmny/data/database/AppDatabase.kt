@@ -36,6 +36,9 @@ import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
+/** The schema version this build writes. Tests compare against it instead of a literal. */
+const val HAZMNY_SCHEMA_VERSION = 13
+
 /**
  * The single Room database of the app: seven tables, 100% offline.
  * The schema JSON is exported to `app/schemas` so every migration is reviewable
@@ -57,7 +60,7 @@ import com.majek.hazmny.data.database.entities.Profile
         Profile::class,
         Card::class
     ],
-    version = 13,
+    version = HAZMNY_SCHEMA_VERSION,
     exportSchema = true
 )
 @TypeConverters(HazmnyTypeConverters::class)
@@ -483,12 +486,21 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(
-                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-                    MIGRATION_11_12, MIGRATION_12_13
-                )
+                .addMigrations(*allMigrations)
                 .build()
+
+        /**
+         * Every step of the release path, in order.
+         *
+         * One list, used by the app and by every migration test: adding a version used to mean
+         * editing seven lists, and the one that was missed failed a test that had nothing to do
+         * with the change.
+         */
+        val allMigrations: Array<Migration> = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+            MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_11_12, MIGRATION_12_13
+        )
 
         /**
          * Test-only helper: closes the open connection and drops the singleton, so the file can

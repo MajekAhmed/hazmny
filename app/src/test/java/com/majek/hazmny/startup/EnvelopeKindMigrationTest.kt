@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.HAZMNY_SCHEMA_VERSION
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,15 +80,11 @@ class EnvelopeKindMigrationTest {
         raw.close()
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(
-                AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8,
-                AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10,
-                AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12
-            )
+            .addMigrations(*AppDatabase.allMigrations)
             .build()
         try {
             val db = database.openHelper.writableDatabase
-            assertEquals(12, db.version)
+            assertEquals(HAZMNY_SCHEMA_VERSION, db.version)
 
             db.query("SELECT `name`, `kind` FROM `Envelope` ORDER BY `id`").use { cursor ->
                 assertEquals(2, cursor.count)
