@@ -1464,6 +1464,27 @@ class LiveWalkthroughTest {
      */
     @Test
     fun zzz_shotsForTheOwner() {
+        // A card with a ceiling, so the strip shows real figures instead of an empty state.
+        step("shots-00-card-setup") {
+            toDashboard()
+            rule.waitUntil(10_000) {
+                rule.onAllNodes(hasTestTag("card-strip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("card-strip")).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("بيانات الكارت")
+            rule.onAllNodes(hasTestTag("card-edit")).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("اسم الكارت")
+            typeInto(0, "كارت المشتريات")
+            typeInto(1, "4321")
+            typeInto(2, "15000")
+            tapAction("حفظ")
+            rule.waitForIdle()
+            tapText("رجوع")
+            rule.waitForIdle()
+        }
+
         step("shots-01-dashboard") {
             toDashboard()
             // The setup card sits over the dashboard until it is dismissed; the shot is of
