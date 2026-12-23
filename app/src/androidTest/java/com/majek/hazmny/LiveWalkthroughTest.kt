@@ -1197,9 +1197,11 @@ class LiveWalkthroughTest {
                     Thread.sleep(600)
                 }
             }
+        // Back to the shape the app actually ships with, not to the old floating button: a
+        // capture test that left the debug pref on Floating made every later shot wrong.
         com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.write(
             ctx,
-            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.Floating
+            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.ListCardAndHeader
         )
         assertNoFailures()
     }
@@ -1519,6 +1521,11 @@ class LiveWalkthroughTest {
         }
 
         step("shots-03-envelopes-tab") {
+            // The shape he chose, whatever a capture test left behind in the debug pref.
+            com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.write(
+                ctx,
+                com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.ListCardAndHeader
+            )
             tab("الأظرف")
             awaitText("تعديل")
             runCatching {
