@@ -133,6 +133,7 @@ object BackupDocument {
                                     put("description", entry.description)
                                     put("amount", entry.amount)
                                     put("date", entry.date.toString())
+                                    put("paymentMethod", entry.paymentMethod ?: JSONObject.NULL)
                                 }
                             })
                     }
@@ -144,6 +145,7 @@ object BackupDocument {
                         put("amountPaid", payment.amountPaid)
                         put("isPaid", payment.isPaid)
                         put("paidDate", payment.paidDate.dateOrNull())
+                        put("paymentMethod", payment.paymentMethod ?: JSONObject.NULL)
                     }
                 })
 
@@ -152,6 +154,7 @@ object BackupDocument {
                         put("description", extra.description)
                         put("amount", extra.amount)
                         put("date", extra.date.toString())
+                        put("paymentMethod", extra.paymentMethod ?: JSONObject.NULL)
                     }
                 })
             }

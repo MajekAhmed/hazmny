@@ -46,6 +46,10 @@ data class MonthOnlinePayment(
     val isPaid: Boolean = false,
     @ColumnInfo(name = "paid_date")
     val paidDate: LocalDate? = null,
+    /** How this bill was actually paid; starts from the obligation's own tool, editable after. */
+    @ColumnInfo(name = "payment_method")
+    val paymentMethod: String? = null,
+
     @ColumnInfo(name = "created_at")
     val createdAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "updated_at")

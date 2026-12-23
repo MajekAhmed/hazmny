@@ -30,7 +30,7 @@ interface MonthOnlinePaymentDao {
     @Query(
         """
         SELECT mop.id, mop.month_id, mop.obligation_id, mop.amount_paid, mop.is_paid, mop.paid_date,
-               mop.created_at, mop.updated_at,
+               mop.created_at, mop.updated_at, mop.payment_method,
                o.name AS obligation_name, o.amount AS obligation_amount
         FROM MonthOnlinePayment mop
         JOIN OnlineObligation o ON mop.obligation_id = o.id
@@ -40,8 +40,13 @@ interface MonthOnlinePaymentDao {
     )
     suspend fun getPaymentsWithObligationNames(monthId: Long): List<MonthOnlinePaymentWithObligation>
 
-    @Query("UPDATE MonthOnlinePayment SET is_paid = 1, paid_date = :paidDate, updated_at = :updatedAt WHERE id = :id")
-    suspend fun markPaid(id: Long, paidDate: LocalDate, updatedAt: LocalDate)
+    @Query("UPDATE MonthOnlinePayment SET is_paid = 1, paid_date = :paidDate, payment_method = :paymentMethod, updated_at = :updatedAt WHERE id = :id")
+    suspend fun markPaid(
+        id: Long,
+        paidDate: LocalDate,
+        updatedAt: LocalDate,
+        paymentMethod: String? = null
+    )
 
     @Query("UPDATE MonthOnlinePayment SET is_paid = 0, paid_date = NULL, updated_at = :updatedAt WHERE id = :id")
     suspend fun markUnpaid(id: Long, updatedAt: LocalDate)
@@ -67,6 +72,7 @@ interface MonthOnlinePaymentDao {
         @ColumnInfo(name = "amount_paid") val amountPaid: Long,
         @ColumnInfo(name = "is_paid") val isPaid: Boolean,
         @ColumnInfo(name = "paid_date") val paidDate: LocalDate?,
+        @ColumnInfo(name = "payment_method") val paymentMethod: String? = null,
         @ColumnInfo(name = "created_at") val createdAt: LocalDate,
         @ColumnInfo(name = "updated_at") val updatedAt: LocalDate,
         @ColumnInfo(name = "obligation_name") val obligationName: String,

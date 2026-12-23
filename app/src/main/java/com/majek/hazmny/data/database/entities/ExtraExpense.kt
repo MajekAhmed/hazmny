@@ -33,6 +33,9 @@ data class ExtraExpense(
     val description: String,
     val amount: Long, // piastres, always positive
     val date: LocalDate,
+    /** PaymentMethod.CASH / ONLINE / CARD, or null when he has not said. */
+    @ColumnInfo(name = "payment_method")
+    val paymentMethod: String? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: LocalDate = LocalDate.now(),
     @ColumnInfo(name = "updated_at")

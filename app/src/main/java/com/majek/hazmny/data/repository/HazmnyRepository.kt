@@ -13,6 +13,7 @@ import com.majek.hazmny.data.database.dao.MonthDao
 import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
 import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
 import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.PaymentMethod
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
 import com.majek.hazmny.data.database.entities.EnvelopeItem
@@ -237,7 +238,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeId: Long,
         description: String,
         amountPiastres: Long,
-        date: LocalDate = LocalDate.now()
+        date: LocalDate = LocalDate.now(),
+        paymentMethod: String? = null
     ): Long {
         require(amountPiastres > 0) { "amount must be positive" }
         require(description.isNotBlank()) { "description is required" }
@@ -254,7 +256,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 monthEnvelopeId = monthEnvelopeId,
                 description = description,
                 amount = amountPiastres,
-                date = date
+                date = date,
+                paymentMethod = PaymentMethod.normalize(paymentMethod)
             )
         )
     }
@@ -821,10 +824,14 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getOnlinePaymentsWithNames(monthId: Long) =
         monthOnlinePaymentDao.getPaymentsWithObligationNames(monthId)
 
-    suspend fun markOnlinePaid(paymentId: Long, paid: Boolean = true) {
+    suspend fun markOnlinePaid(
+        paymentId: Long,
+        paid: Boolean = true,
+        paymentMethod: String? = null
+    ) {
         val now = LocalDate.now()
         if (paid) {
-            monthOnlinePaymentDao.markPaid(paymentId, now, now)
+            monthOnlinePaymentDao.markPaid(paymentId, now, now, PaymentMethod.normalize(paymentMethod))
         } else {
             monthOnlinePaymentDao.markUnpaid(paymentId, now)
         }
@@ -977,7 +984,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthId: Long,
         description: String,
         amountPiastres: Long,
-        date: LocalDate = LocalDate.now()
+        date: LocalDate = LocalDate.now(),
+        paymentMethod: String? = null
     ): Long {
         require(amountPiastres > 0) { "amount must be positive" }
         requireEditable(monthId)
@@ -986,7 +994,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 monthId = monthId,
                 description = description,
                 amount = amountPiastres,
-                date = date
+                date = date,
+                paymentMethod = PaymentMethod.normalize(paymentMethod)
             )
         )
     }

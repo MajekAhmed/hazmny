@@ -51,7 +51,7 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
         IncomeSource::class,
         MonthIncome::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(HazmnyTypeConverters::class)
@@ -254,6 +254,19 @@ abstract class AppDatabase : RoomDatabase() {
          * title he has been reading until now: nothing in his history is renamed. Only new
          * months get a label from PaydayCalendar, and that label stays put when the month closes.
          */
+        /**
+         * v10 -> v11: every spend can say how it was paid.
+         *
+         * Old rows stay null on purpose - nothing is guessed about money already recorded.
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `EnvelopeEntry` ADD COLUMN `payment_method` TEXT")
+                db.execSQL("ALTER TABLE `ExtraExpense` ADD COLUMN `payment_method` TEXT")
+                db.execSQL("ALTER TABLE `MonthOnlinePayment` ADD COLUMN `payment_method` TEXT")
+            }
+        }
+
         val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `Month` ADD COLUMN `label_month` INTEGER")
@@ -399,7 +412,7 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
                 )
                 .build()
 
