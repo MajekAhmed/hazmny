@@ -877,10 +877,12 @@ private fun EnvelopesRoute(
         locale = locale,
         // Debug builds can draw the three other shapes so they can be photographed; the
         // shipped build keeps the floating button until he picks one.
+        // The shape he picked. A debug build can still draw the other three so they can be
+        // photographed for the record.
         addStyle = if (com.majek.hazmny.BuildConfig.DEBUG) {
             com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.read(context)
         } else {
-            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.Floating
+            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.ListCardAndHeader
         },
         onEnvelopeClick = onEnvelopeClick,
         onAddMonth = onAddMonth,

@@ -86,7 +86,22 @@ import java.util.Locale
  * build draws [Floating] until he chooses, and the debug build can draw any of them so each can
  * be photographed on the emulator.
  */
-enum class EnvelopeAddStyle { Floating, ListCard, HeaderIcon, WideButton }
+enum class EnvelopeAddStyle {
+    /** الزرار العائم القديم — سابه للتجربة والمقارنة بس. */
+    Floating,
+
+    /** كارت «إضافة ظرف» آخر القايمة. */
+    ListCard,
+
+    /** + صغيرة في الهيدر جنب «تعديل». */
+    HeaderIcon,
+
+    /** زر عريض تحت فوق التابات. */
+    WideButton,
+
+    /** اللي اختاره: الكارت آخر القايمة + الـ+ الصغيرة في الهيدر مع بعض. */
+    ListCardAndHeader
+}
 
 /** Debug-only: which shape the tab draws, so the alternatives can be captured on the device. */
 object EnvelopeAddStylePrefs {
@@ -96,7 +111,8 @@ object EnvelopeAddStylePrefs {
     fun read(context: android.content.Context): EnvelopeAddStyle {
         val stored = context.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
             .getString(KEY, null)
-        return EnvelopeAddStyle.values().firstOrNull { it.name == stored } ?: EnvelopeAddStyle.Floating
+        return EnvelopeAddStyle.values().firstOrNull { it.name == stored }
+            ?: EnvelopeAddStyle.ListCardAndHeader
     }
 
     fun write(context: android.content.Context, style: EnvelopeAddStyle) {
@@ -128,7 +144,8 @@ fun EnvelopesScreen(
     onSaveTemplate: () -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
-    addStyle: EnvelopeAddStyle = EnvelopeAddStyle.Floating
+    // اللي اختاره: كارت آخر القايمة للاكتشاف، و+ صغيرة في الهيدر للسرعة.
+    addStyle: EnvelopeAddStyle = EnvelopeAddStyle.ListCardAndHeader
 ) {
     Box(
         modifier = modifier
@@ -205,7 +222,10 @@ fun EnvelopesScreen(
                             )
                         }
                     }
-                    if (addStyle == EnvelopeAddStyle.ListCard && !state.isEditMode) {
+                    if ((addStyle == EnvelopeAddStyle.ListCard ||
+                            addStyle == EnvelopeAddStyle.ListCardAndHeader) &&
+                        !state.isEditMode
+                    ) {
                         item(key = "add-envelope-card") {
                             Row(
                                 modifier = Modifier
@@ -678,7 +698,11 @@ private fun EnvelopesHeader(
                 color = HazmnyColors.TextPrimary
             )
             Spacer(Modifier.weight(1f))
-            if (state.hasMonth && addStyle == EnvelopeAddStyle.HeaderIcon && !state.isEditMode) {
+            if (state.hasMonth &&
+                (addStyle == EnvelopeAddStyle.HeaderIcon ||
+                    addStyle == EnvelopeAddStyle.ListCardAndHeader) &&
+                !state.isEditMode
+            ) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
