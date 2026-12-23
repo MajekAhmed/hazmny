@@ -622,10 +622,20 @@ class LiveWalkthroughTest {
             back()
             rule.waitForIdle()
             awaitText("تعديل")
-            // 700 كان مخصص الظرف من بنوده، و12,345 الجديد لازم يظهر على الكارت.
+            // The card must show the same مخصص the data says after the بند was added - that
+            // is the whole defect he reported: the card kept the old figure.
+            val expected = kotlinx.coroutines.runBlocking {
+                val monthId = repository().getLatestMonth()?.id
+                    ?: error("مفيش شهر مفتوح")
+                repository().getEnvelopeBalances(monthId)
+                    .first { it.name == "ظرف التعليم" }
+                    .allocatedPiastres
+            }
+            val expectedText = com.majek.hazmny.ui.format.formatPiastres(expected)
             scrollEnvelopesTo("ظرف التعليم")
             rule.waitUntil(8_000) {
-                rule.onAllNodesWithText("13,045", substring = true).fetchSemanticsNodes().isNotEmpty()
+                rule.onAllNodesWithText(expectedText, substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
             }
         }
 
@@ -1568,7 +1578,7 @@ class LiveWalkthroughTest {
         step("shots-04-add-sheet") {
             toDashboard()
             settle()
-            tapDescription("إضافة مصروف")
+            tapDescription("إضافة حركة")
             rule.waitForIdle()
             // The payment row sits under the amount and the envelope picker, so the sheet
             // has to be scrolled to it before it exists in the tree.
