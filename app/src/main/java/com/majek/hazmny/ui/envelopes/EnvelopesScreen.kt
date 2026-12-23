@@ -222,6 +222,21 @@ fun EnvelopesScreen(
                             )
                         }
                     }
+                    items(state.envelopes, key = { it.monthEnvelopeId }) { envelope ->
+                        EnvelopeCard(
+                            envelope = envelope,
+                            onClick = {
+                                if (state.isEditMode) {
+                                    onEditTemplate(envelope.templateId)
+                                } else {
+                                    onEnvelopeClick(envelope.monthEnvelopeId)
+                                }
+                            },
+                            editMode = state.isEditMode,
+                            onMoveUp = { onMoveTemplate(envelope.templateId, true) },
+                            onMoveDown = { onMoveTemplate(envelope.templateId, false) }
+                        )
+                    }
                     if ((addStyle == EnvelopeAddStyle.ListCard ||
                             addStyle == EnvelopeAddStyle.ListCardAndHeader) &&
                         !state.isEditMode
@@ -252,21 +267,6 @@ fun EnvelopesScreen(
                                 )
                             }
                         }
-                    }
-                    items(state.envelopes, key = { it.monthEnvelopeId }) { envelope ->
-                        EnvelopeCard(
-                            envelope = envelope,
-                            onClick = {
-                                if (state.isEditMode) {
-                                    onEditTemplate(envelope.templateId)
-                                } else {
-                                    onEnvelopeClick(envelope.monthEnvelopeId)
-                                }
-                            },
-                            editMode = state.isEditMode,
-                            onMoveUp = { onMoveTemplate(envelope.templateId, true) },
-                            onMoveDown = { onMoveTemplate(envelope.templateId, false) }
-                        )
                     }
                     if (state.isEditMode && state.stoppedTemplates.isNotEmpty()) {
                         item {
