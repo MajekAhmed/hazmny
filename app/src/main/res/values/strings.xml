@@ -409,4 +409,19 @@
     <string name="payment_method_cash">Cash</string>
     <string name="payment_method_online">Online</string>
     <string name="payment_method_card">Credit card</string>
+    <string name="card_strip_title">Credit card</string>
+    <string name="card_strip_limit">Limit %1$s</string>
+    <string name="card_strip_no_limit">No limit set</string>
+    <string name="card_strip_used">used</string>
+    <string name="card_strip_available">%1$s left under the limit</string>
+    <string name="card_strip_bills">This month bills %1$s</string>
+    <string name="card_strip_add">Your card</string>
+    <string name="cards_title">Cards</string>
+    <string name="cards_none">New card</string>
+    <string name="cards_spent_this_month">spent this month</string>
+    <string name="cards_edit">Card details</string>
+    <string name="cards_hint">The payment method on each spend is what puts it on the card.</string>
+    <string name="cards_name">Card name</string>
+    <string name="cards_last_four">Last four digits</string>
+    <string name="cards_limit">Limit (optional)</string>
 </resources>

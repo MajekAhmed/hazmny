@@ -101,6 +101,7 @@ import com.majek.hazmny.ui.about.AboutLinks
 import com.majek.hazmny.ui.about.AboutScreen
 import com.majek.hazmny.ui.importer.LegacyImportRoute
 import com.majek.hazmny.ui.income.IncomeRoute
+import com.majek.hazmny.ui.cards.CardsRoute
 import com.majek.hazmny.ui.reports.ReportsScreen
 import com.majek.hazmny.ui.reports.ReportsViewModel
 import com.majek.hazmny.ui.transactions.TransactionsScreen
@@ -143,6 +144,9 @@ object Routes {
     /** التقارير: the last months as a line and by envelope, reached from الرئيسية. */
     const val Reports = "reports"
 
+    /** الكروت: the card he spends from and its ceiling, reached from the كارت المشتريات strip. */
+    const val Cards = "cards"
+
     /** مصادر الدخل: the salary row and the sources he adds, reached from الإعدادات. */
     const val Income = "income"
 
@@ -180,6 +184,7 @@ private data class BottomDestination(
 @StringRes
 private fun titleFor(route: String?): Int = when (route) {
     Routes.Reports -> R.string.reports_title
+    Routes.Cards -> R.string.cards_title
     Routes.Income -> R.string.income_title
     Routes.About -> R.string.about_title
     Routes.LegacyImport -> R.string.legacy_import_title
@@ -388,6 +393,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
+                    onOpenCard = { navController.navigate(Routes.Cards) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )
@@ -457,6 +463,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             }
             // التقارير had the same hole as مصادر الدخل: a route, a pill on الرئيسية that
             // navigates to it, and no destination. ReportsRoute was written and never wired.
+            composable(Routes.Cards) {
+                CardsRoute(onBack = { navController.popBackStack() })
+            }
             composable(Routes.Reports) {
                 ReportsRoute(onOpenYearReport = { navController.navigate(Routes.YearReport) })
             }
@@ -561,6 +570,7 @@ private fun DashboardRoute(
     onRecordFirstExpense: () -> Unit = {},
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
+    onOpenCard: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {
@@ -607,6 +617,7 @@ private fun DashboardRoute(
         onOpenExtra = onOpenExtra,
         onPeriodChange = viewModel::setPeriod,
         onOpenReports = onOpenReports,
+        onOpenCard = onOpenCard,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
         onDismissSetup = {

@@ -65,6 +65,15 @@ interface ExtraExpenseDao {
     )
     suspend fun getTotalSpent(monthId: Long): Long
 
+    /** What went from one payment method in the month's extra expenses. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM ExtraExpense
+        WHERE month_id = :monthId AND deleted_at IS NULL AND payment_method = :method
+        """
+    )
+    suspend fun getTotalByPaymentMethod(monthId: Long, method: String): Long
+
     @Query("UPDATE ExtraExpense SET deleted_at = :deletedAt, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: Long, deletedAt: LocalDate, updatedAt: LocalDate)
 

@@ -56,6 +56,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     private val incomeSourceDao: IncomeSourceDao = appDatabase.incomeSourceDao()
     private val monthIncomeDao: MonthIncomeDao = appDatabase.monthIncomeDao()
     private val profileDao = appDatabase.profileDao()
+    private val cardDao = appDatabase.cardDao()
     private val legacyImportDao: LegacyImportDao = appDatabase.legacyImportDao()
 
     // ==================== Months ====================
@@ -843,6 +844,67 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     // ==================== Online obligations ====================
 
     suspend fun getOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getAll()
+
+    // ==================== Cards ====================
+
+    suspend fun getCards(): List<com.majek.hazmny.data.database.entities.Card> = cardDao.getActive()
+
+    suspend fun saveCard(
+        id: Long?,
+        name: String,
+        lastFour: String?,
+        limitPiastres: Long?
+    ): Long {
+        val now = LocalDate.now()
+        val cleanName = name.trim()
+        require(cleanName.isNotEmpty()) { "card name is required" }
+        require(limitPiastres == null || limitPiastres >= 0) { "card limit cannot be negative" }
+        val digits = lastFour?.trim()?.takeIf { it.isNotEmpty() }
+        require(digits == null || (digits.length <= 4 && digits.all { it.isDigit() })) {
+            "only the last four digits are kept"
+        }
+        val existing = id?.let { cardDao.getById(it) }
+        return if (existing == null) {
+            cardDao.insert(
+                com.majek.hazmny.data.database.entities.Card(
+                    name = cleanName,
+                    lastFour = digits,
+                    limitPiastres = limitPiastres,
+                    sortOrder = cardDao.count(),
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        } else {
+            cardDao.update(
+                existing.copy(
+                    name = cleanName,
+                    lastFour = digits,
+                    limitPiastres = limitPiastres,
+                    updatedAt = now
+                )
+            )
+            existing.id
+        }
+    }
+
+    suspend fun deleteCard(id: Long) {
+        if (cardDao.getById(id) == null) return
+        cardDao.softDelete(id, LocalDate.now())
+    }
+
+    /**
+     * What went on the cards in a month: envelope spends and extra expenses labelled card,
+     * plus the online bills that are due on a card.
+     */
+    suspend fun getCardSpending(monthId: Long): Long =
+        envelopeEntryDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
+            extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
+            monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
+
+    /** The month's bills that are due on a card, on their own: they are not a purchase. */
+    suspend fun getCardBills(monthId: Long): Long =
+        monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
 
     // ==================== His own details ====================
 

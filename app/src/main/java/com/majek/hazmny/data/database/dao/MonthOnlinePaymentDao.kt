@@ -59,6 +59,15 @@ interface MonthOnlinePaymentDao {
     @Query("SELECT COALESCE(SUM(amount_paid), 0) FROM MonthOnlinePayment WHERE month_id = :monthId")
     suspend fun getTotalDue(monthId: Long): Long
 
+    /** The bills of a month that are due on one payment method. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount_paid), 0) FROM MonthOnlinePayment
+        WHERE month_id = :monthId AND payment_method = :method
+        """
+    )
+    suspend fun getTotalDueByPaymentMethod(monthId: Long, method: String): Long
+
     @Query("SELECT COUNT(*) FROM MonthOnlinePayment WHERE month_id = :monthId AND is_paid = 1")
     suspend fun countPaid(monthId: Long): Int
 

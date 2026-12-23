@@ -29,6 +29,14 @@ data class DashboardUiState(
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
     val installmentsCount: Int = 0,
+
+    /** What went on the cards this month, and the bills due on them. */
+    val cardSpentPiastres: Long = 0L,
+    val cardBillsPiastres: Long = 0L,
+    /** His card, when he has set one up. Nothing is shown as a ceiling until he does. */
+    val cardName: String = "",
+    val cardLastFour: String? = null,
+    val cardLimitPiastres: Long? = null,
     /** The month's newest spends, envelope spends and extra expenses together. */
     val recent: List<RecentActivityUi> = emptyList(),
     /**

@@ -420,4 +420,19 @@
     <string name="payment_method_cash">كاش</string>
     <string name="payment_method_online">أونلاين</string>
     <string name="payment_method_card">كارت المشتريات</string>
+    <string name="card_strip_title">كارت المشتريات</string>
+    <string name="card_strip_limit">سقف %1$s</string>
+    <string name="card_strip_no_limit">من غير سقف</string>
+    <string name="card_strip_used">مستخدم</string>
+    <string name="card_strip_available">متاح من السقف %1$s</string>
+    <string name="card_strip_bills">أقساط الشهر %1$s</string>
+    <string name="card_strip_add">كارتك</string>
+    <string name="cards_title">الكروت</string>
+    <string name="cards_none">كارت جديد</string>
+    <string name="cards_spent_this_month">اتصرف الشهر ده</string>
+    <string name="cards_edit">بيانات الكارت</string>
+    <string name="cards_hint">طريقة الدفع على كل مصروف هي اللي بتحدد المبلغ اللي بيتحسب على الكارت.</string>
+    <string name="cards_name">اسم الكارت</string>
+    <string name="cards_last_four">آخر ٤ أرقام</string>
+    <string name="cards_limit">السقف (اختياري)</string>
 </resources>

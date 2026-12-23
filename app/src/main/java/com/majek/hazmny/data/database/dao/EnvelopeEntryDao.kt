@@ -69,6 +69,16 @@ interface EnvelopeEntryDao {
     )
     suspend fun getTotalSpent(monthEnvelopeId: Long): Long
 
+    /** What went from one payment method inside the envelopes of a month. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(e.amount), 0) FROM EnvelopeEntry e
+        JOIN MonthEnvelope me ON e.month_envelope_id = me.id
+        WHERE me.month_id = :monthId AND e.deleted_at IS NULL AND e.payment_method = :method
+        """
+    )
+    suspend fun getTotalByPaymentMethod(monthId: Long, method: String): Long
+
     @Query("UPDATE EnvelopeEntry SET deleted_at = :deletedAt, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: Long, deletedAt: LocalDate, updatedAt: LocalDate)
 

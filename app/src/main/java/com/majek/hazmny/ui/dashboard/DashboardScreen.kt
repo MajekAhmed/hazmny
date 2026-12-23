@@ -118,7 +118,9 @@ fun DashboardScreen(
     onRecordFirstExpense: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
     /** The month chip in the salary card opens the month sheet. */
-    onOpenMonthSheet: () -> Unit = {}
+    onOpenMonthSheet: () -> Unit = {},
+    /** كارت المشتريات: the strip opens the card screen. */
+    onOpenCard: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -138,7 +140,8 @@ fun DashboardScreen(
                 onOpenSetupStep = onOpenSetupStep,
                 onRecordFirstExpense = onRecordFirstExpense,
                 onDismissSetup = onDismissSetup,
-                onOpenMonthSheet = onOpenMonthSheet
+                onOpenMonthSheet = onOpenMonthSheet,
+                onOpenCard = onOpenCard
             )
         }
 
@@ -157,7 +160,8 @@ private fun DashboardContent(
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
-    onOpenMonthSheet: () -> Unit = {}
+    onOpenMonthSheet: () -> Unit = {},
+    onOpenCard: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -199,6 +203,12 @@ private fun DashboardContent(
                 state = state,
                 onPeriodChange = onPeriodChange,
                 onRecordExpense = onRecordFirstExpense
+            )
+        }
+        item {
+            CardStrip(
+                state = state,
+                onOpenCard = onOpenCard
             )
         }
         item { ReportsEntry(onClick = onOpenReports) }
@@ -603,6 +613,124 @@ private fun SpendingDonut(
 
 /** آخر الحركات: the newest spends, under the donut. */
 @Composable
+/**
+ * كارت المشتريات: what went on the card this month, how much of its ceiling is left, and the
+ * bills that are due on it. A card he has not set up says so instead of drawing a limit.
+ */
+@Composable
+private fun CardStrip(state: DashboardUiState, onOpenCard: () -> Unit = {}) {
+    val shape = RoundedCornerShape(HazmnyRadii.card)
+    val limit = state.cardLimitPiastres
+    val used = state.cardSpentPiastres
+    val progress = if (limit != null && limit > 0L) {
+        (used.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(HazmnyElevation.card, shape)
+            .clip(shape)
+            .background(SurfaceWhite)
+            .clickable(onClick = onOpenCard)
+            .padding(HazmnySpacing.md)
+            .testTag("card-strip")
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.card_strip_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (limit != null) {
+                    stringResource(R.string.card_strip_limit, formatPiastres(limit))
+                } else {
+                    stringResource(R.string.card_strip_no_limit)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(Modifier.height(HazmnySpacing.sm))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // The card itself, small: the last four digits are the only ones the app keeps.
+            Column(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(62.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(HazmnyStyle.AnchorGradient)
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = state.cardName.ifBlank { stringResource(R.string.card_strip_add) },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SurfaceWhite,
+                    maxLines = 1
+                )
+                Text(
+                    text = "•••• ${state.cardLastFour ?: "----"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SurfaceWhite.copy(alpha = 0.9f)
+                )
+            }
+            Spacer(Modifier.width(HazmnySpacing.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    MoneyText(
+                        text = formatPiastres(used),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = HazmnyHues.Violet.deep
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.card_strip_used),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazmnyColors.TextSecondary
+                    )
+                }
+                Text(
+                    text = if (limit != null) {
+                        stringResource(
+                            R.string.card_strip_available,
+                            formatPiastres((limit - used).coerceAtLeast(0L))
+                        )
+                    } else {
+                        stringResource(
+                            R.string.card_strip_bills,
+                            formatPiastres(state.cardBillsPiastres)
+                        )
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.TextSecondary
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(HazmnyColors.AppBackground)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(HazmnyHues.Violet.base)
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
     Column(
         modifier = Modifier
