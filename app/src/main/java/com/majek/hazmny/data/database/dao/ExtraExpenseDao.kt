@@ -30,7 +30,8 @@ interface ExtraExpenseDao {
     @Query(
         """
         SELECT x.id AS id, x.description AS description, x.amount AS amountPiastres,
-               x.date AS date, NULL AS envelopeName, 1 AS isExtra, 0 AS isOnline
+               x.date AS date, NULL AS envelopeName, 1 AS isExtra, 0 AS isOnline,
+               x.payment_method AS paymentMethod
         FROM ExtraExpense x
         WHERE x.month_id = :monthId AND x.deleted_at IS NULL
         ORDER BY x.date DESC, x.id DESC

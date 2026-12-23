@@ -58,6 +58,8 @@ import com.majek.hazmny.theme.HazmnySpacing
 import com.majek.hazmny.theme.SurfaceWhite
 import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.preview.PreviewMonth
+import com.majek.hazmny.ui.style.paymentMethodAccent
+import com.majek.hazmny.ui.style.paymentMethodLabel
 
 /** The sheet on top of the screen, wired to its ViewModel. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -314,19 +316,6 @@ fun AddTransactionSheetContent(
             )
         }
     }
-}
-
-/** The three ways a spend leaves his pocket, in the order he reads them. */
-private fun paymentMethodLabel(method: String): Int = when (method) {
-    PaymentMethod.CASH -> R.string.payment_method_cash
-    PaymentMethod.ONLINE -> R.string.payment_method_online
-    else -> R.string.payment_method_card
-}
-
-private fun paymentMethodAccent(method: String): Color = when (method) {
-    PaymentMethod.CASH -> HazmnyHues.Green.base
-    PaymentMethod.ONLINE -> HazmnyHues.Blue.base
-    else -> HazmnyHues.Violet.base
 }
 
 @Composable

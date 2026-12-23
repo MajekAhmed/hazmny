@@ -97,7 +97,7 @@ interface MonthOnlinePaymentDao {
         """
         SELECT p.id AS id, o.name AS description, p.amount_paid AS amountPiastres,
                COALESCE(p.paid_date, p.created_at) AS date, CAST(NULL AS TEXT) AS envelopeName,
-               1 AS isExtra, 1 AS isOnline
+               1 AS isExtra, 1 AS isOnline, p.payment_method AS paymentMethod
         FROM MonthOnlinePayment p
         INNER JOIN OnlineObligation o ON o.id = p.obligation_id
         WHERE p.month_id = :monthId AND p.is_paid = 1

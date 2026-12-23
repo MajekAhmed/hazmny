@@ -153,7 +153,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                     envelopeName = it.envelopeName,
                     date = it.date,
                     amountPiastres = it.amountPiastres,
-                    isExtra = it.isExtra
+                    isExtra = it.isExtra,
+                    paymentMethod = it.paymentMethod
                 )
             },
             envelopes = balances.map {

@@ -74,6 +74,8 @@ import com.majek.hazmny.ui.components.FabInsets
 import com.majek.hazmny.ui.style.HazmnyStyle
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.MoneyText
+import com.majek.hazmny.ui.style.paymentMethodAccent
+import com.majek.hazmny.ui.style.paymentMethodLabel
 import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.ui.preview.PreviewMonth
 import com.majek.hazmny.ui.style.IconTile
@@ -780,12 +782,28 @@ private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
                             style = MaterialTheme.typography.bodyLarge,
                             color = HazmnyColors.TextPrimary
                         )
-                        Text(
-                            text = row.envelopeName
-                                ?: stringResource(R.string.dashboard_extra_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = row.envelopeName
+                                    ?: stringResource(R.string.dashboard_extra_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HazmnyColors.TextSecondary
+                            )
+                            // How it was paid, on the row itself: a spend with no method
+                            // says nothing rather than guessing one.
+                            row.paymentMethod?.let { method ->
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(paymentMethodLabel(method)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = paymentMethodAccent(method),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(paymentMethodAccent(method).copy(alpha = 0.12f))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         MoneyText(

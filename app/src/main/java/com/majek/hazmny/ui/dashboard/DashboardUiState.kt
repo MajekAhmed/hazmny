@@ -156,5 +156,7 @@ data class RecentActivityUi(
     val envelopeName: String?,
     val date: java.time.LocalDate,
     val amountPiastres: Long,
-    val isExtra: Boolean
+    val isExtra: Boolean,
+    /** How it was paid, when he said; null draws no chip at all. */
+    val paymentMethod: String? = null
 )

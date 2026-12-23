@@ -30,7 +30,8 @@ interface EnvelopeEntryDao {
     @Query(
         """
         SELECT e.id AS id, e.description AS description, e.amount AS amountPiastres,
-               e.date AS date, env.name AS envelopeName, 0 AS isExtra, 0 AS isOnline
+               e.date AS date, env.name AS envelopeName, 0 AS isExtra, 0 AS isOnline,
+               e.payment_method AS paymentMethod
         FROM EnvelopeEntry e
         INNER JOIN MonthEnvelope me ON me.id = e.month_envelope_id
         INNER JOIN Envelope env ON env.id = me.envelope_id

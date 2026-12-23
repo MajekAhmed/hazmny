@@ -16,5 +16,7 @@ data class ActivityRow(
     val envelopeName: String?,
     val isExtra: Boolean,
     /** An online bill paid this month: spending that belongs to no envelope. */
-    val isOnline: Boolean = false
+    val isOnline: Boolean = false,
+    /** How it was paid, when he said; null means he has not said. */
+    val paymentMethod: String? = null
 )
