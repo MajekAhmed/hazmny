@@ -205,7 +205,7 @@
 <string name="settings_month">The month</string>
 <string name="settings_payday">Payday</string>
     <string name="settings_payday_hint">Sets where the month starts and what it is called</string>
-    <string name="settings_payday_dialog_body">The month runs from the payday to the day before it in the next month. Moving it moves the month's start and its name with it.</string>
+    <string name="settings_payday_dialog_body">The month runs from the payday to the day before it in the next month. Moving the payday moves the start of the month, and its name with it.</string>
     <string name="settings_close_month">Close the month</string>
 <string name="settings_month_open_hint">Open, you can still change it</string>
 <string name="settings_close_confirm_title">Close the month?</string>
