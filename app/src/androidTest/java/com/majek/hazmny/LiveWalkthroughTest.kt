@@ -1139,34 +1139,6 @@ class LiveWalkthroughTest {
         toDashboard()
     }
 
-    /**
-     * أشكال زرار «إضافة ظرف» التلاتة، مصوّرة من المحاكي على نفس الشاشة بنفس البيانات، عشان
-     * يتشاور عليها. التطبيق اللي بيتبعت بيفضل على الزرار العائم لحد ما يختار.
-     */
-    @Test
-    fun zzz_envelopeAddShapes() {
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.values()
-            .filter { it != com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.Floating }
-            .forEach { style ->
-                step("add-shape-" + style.name) {
-                    com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.write(ctx, style)
-                    rule.activityRule.scenario.recreate()
-                    rule.waitForIdle()
-                    runCatching { awaitText("الرئيسية", 20_000) }
-                    awaitSplashGone()
-                    tab("الأظرف")
-                    awaitText("تعديل")
-                    Thread.sleep(600)
-                }
-            }
-        com.majek.hazmny.ui.envelopes.EnvelopeAddStylePrefs.write(
-            ctx,
-            com.majek.hazmny.ui.envelopes.EnvelopeAddStyle.Floating
-        )
-        assertNoFailures()
-    }
-
     @Test
     fun zz_monthJourney() {
         // 26 نوفمبر: أول يوم في شهر بيبدأ يوم قبض 25، فالمصاريف اللي جاية توزّع على الشهر كله.
