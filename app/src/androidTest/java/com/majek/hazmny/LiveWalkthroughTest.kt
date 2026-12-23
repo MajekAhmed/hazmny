@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.majek.hazmny.theme.HazmnyActivity
@@ -1450,6 +1452,53 @@ class LiveWalkthroughTest {
             // النتيجة تحت اسم الشهر اللي اتسجلت فيه (ديسمبر)، ومعاها عددها وإجماليها.
             awaitText("ديسمبر 2026")
             awaitText("1 · 150")
+        }
+
+        assertNoFailures()
+    }
+    // ==================== 99. الصور اللي طلبها صاحب التطبيق ====================
+
+    /**
+     * الثلاث شاشات اللي طلب يشوفها من المحاكي نفسه: الداشبورد، تبويب الأظرف بالـ+، وشيت
+     * إضافة المصروف بشرائح طريقة الدفع. خطوات حقيقية مش رسومات.
+     */
+    @Test
+    fun zzz_shotsForTheOwner() {
+        step("shots-01-dashboard") {
+            toDashboard()
+            // The setup card sits over the dashboard until it is dismissed; the shot is of
+            // the dashboard, not of the checklist.
+            runCatching {
+                rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
+            }
+            rule.waitForIdle()
+            settle()
+        }
+
+        step("shots-02-dashboard-lower") {
+            repeat(2) {
+                rule.onRoot().performTouchInput { swipeUp() }
+                rule.waitForIdle()
+            }
+            settle()
+        }
+
+        step("shots-03-envelopes-tab") {
+            tab("الأظرف")
+            awaitText("تعديل")
+            runCatching {
+                rule.onNodeWithTag("envelopes-list")
+                    .performScrollToNode(hasText("إضافة ظرف", substring = true))
+            }
+            rule.waitForIdle()
+            settle()
+        }
+
+        step("shots-04-add-sheet") {
+            tapDescription("إضافة مصروف")
+            rule.waitForIdle()
+            awaitText("طريقة الدفع")
+            settle()
         }
 
         assertNoFailures()
