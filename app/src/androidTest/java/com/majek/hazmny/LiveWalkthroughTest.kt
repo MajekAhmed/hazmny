@@ -272,6 +272,23 @@ class LiveWalkthroughTest {
     }
 
     /**
+     * Brings an envelope's card into view on the tab.
+     *
+     * The list is long enough that a newly added envelope lands below the fold, where it is
+     * not composed at all - so a wait for its text timed out even though the row existed and
+     * the step that was supposed to delete it never ran.
+     */
+    private fun scrollEnvelopesTo(label: String) {
+        runCatching {
+            rule.onNodeWithTag("envelopes-list").performScrollToIndex(0)
+            rule.waitForIdle()
+            rule.onNodeWithTag("envelopes-list")
+                .performScrollToNode(hasText(label, substring = true))
+            rule.waitForIdle()
+        }
+    }
+
+    /**
      * Waits for the settings screen itself, not for its words.
      *
      * The screen's top bar says «حزمني» and the only «الإعدادات» on it is the icon's
@@ -555,6 +572,8 @@ class LiveWalkthroughTest {
         step("envelope-delete-from-the-tab") {
             tapText("تعديل")
             rule.waitForIdle()
+            // Edit mode makes every card taller, so the new one can sit below the fold.
+            scrollEnvelopesTo("ظرف ١٦")
             awaitText("ظرف ١٦")
             tapText("ظرف ١٦")
             rule.waitForIdle()
@@ -562,6 +581,7 @@ class LiveWalkthroughTest {
             tapText("حذف الظرف")
             rule.waitForIdle()
             // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
+            scrollEnvelopesTo("ظرف ١٦")
             rule.waitUntil(10_000) {
                 rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
             }
@@ -576,12 +596,20 @@ class LiveWalkthroughTest {
             // مش شاشة الظرف. «تم» بيرجّع الوضع العادي الأول.
             runCatching { tapText("تم") }
             rule.waitForIdle()
-            val target = kotlinx.coroutines.runBlocking {
-                repository().getActiveEnvelopes().first()
-            }
-            awaitText(target.name)
+            // A ببنود envelope is the one whose مخصص comes from its بنود, so a new بند is the
+            // only thing that can move its card. A spending envelope would never show it.
+            tapDescription("إضافة ظرف")
+            rule.waitForIdle()
+            awaitText("اسم الظرف")
+            typeInto(0, "ظرف بنود ٩٩")
+            runCatching { tapText("ببنود") }
+            rule.waitForIdle()
+            tapAction("حفظ")
+            rule.waitForIdle()
+            scrollEnvelopesTo("ظرف بنود ٩٩")
+            awaitText("ظرف بنود ٩٩")
             settle()
-            tapText(target.name)
+            tapText("ظرف بنود ٩٩")
             rule.waitForIdle()
             awaitText("إضافة بند")
             tapText("إضافة بند")
@@ -594,6 +622,7 @@ class LiveWalkthroughTest {
             back()
             rule.waitForIdle()
             awaitText("تعديل")
+            scrollEnvelopesTo("ظرف بنود ٩٩")
             rule.waitUntil(8_000) {
                 rule.onAllNodesWithText("12,345", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
