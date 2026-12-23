@@ -338,6 +338,8 @@
     <string name="add_transaction_remaining">%1$s left</string>
     <string name="add_transaction_amount_equals">= %1$s</string>
     <string name="detail_reconcile">Reconcile</string>
+    <string name="carry_over_title">Carry over what is left</string>
+    <string name="carry_over_body">Each envelope starts with last month\'s amount plus whatever was left in it. Off: the new month starts on last month\'s amounts alone.</string>
     <string name="reconcile_title">Reconcile the envelope</string>
     <string name="reconcile_body">Count what is actually left and type it. The difference is saved as its own reconciliation row, so no expense you recorded is changed.</string>
     <string name="reconcile_hint">What is actually left</string>

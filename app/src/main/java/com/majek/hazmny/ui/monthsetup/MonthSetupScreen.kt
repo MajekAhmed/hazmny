@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
@@ -74,6 +75,7 @@ fun MonthSetupScreen(
     onCopyPrevious: () -> Unit,
     onStartMonth: () -> Unit,
     onRetry: () -> Unit,
+    onCarryOverChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     locale: Locale = Locale.getDefault(),
     onAddEnvelope: () -> Unit = {},
@@ -119,6 +121,7 @@ fun MonthSetupScreen(
             onAllocationChange = onAllocationChange,
             onCopyPrevious = onCopyPrevious,
             onStartMonth = onStartMonth,
+            onCarryOverChange = onCarryOverChange,
             locale = locale,
             modifier = modifier,
             onAddEnvelope = onAddEnvelope,
@@ -140,6 +143,7 @@ private fun MonthSetupContent(
     onAllocationChange: (Long, String) -> Unit,
     onCopyPrevious: () -> Unit,
     onStartMonth: () -> Unit,
+    onCarryOverChange: (Boolean) -> Unit = {},
     locale: Locale,
     modifier: Modifier = Modifier,
     onAddEnvelope: () -> Unit = {},
@@ -185,6 +189,38 @@ private fun MonthSetupContent(
             text = stringResource(R.string.copy_from_previous),
             onClick = onCopyPrevious
         )
+
+        // ترحيل الفايض: سويتش هو اللي بيقرر، والافتراضي مقفول. مقفول = الشهر الجديد
+        // بيبدأ بمخصص الشهر اللي فات بالحرف زي ما كان.
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(SurfaceWhite)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .testTag("carry-over-row"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.carry_over_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = HazmnyColors.TextPrimary
+                )
+                Text(
+                    text = stringResource(R.string.carry_over_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HazmnyColors.TextSecondary
+                )
+            }
+            Switch(
+                checked = state.carryOver,
+                onCheckedChange = onCarryOverChange,
+                modifier = Modifier.testTag("carry-over-switch")
+            )
+        }
 
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

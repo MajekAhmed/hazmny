@@ -5,6 +5,8 @@ import com.majek.hazmny.data.PaydayCalendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.majek.hazmny.data.CarryOver
+import com.majek.hazmny.data.prefs.RolloverStore
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.format.formatPiastres
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,12 +20,18 @@ import java.time.YearMonth
  * Screen 2 — إعداد الشهر. Creates a month and its envelope allocations through
  * [HazmnyRepository]; no business logic lives here beyond mapping input to calls.
  */
-class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel() {
+class MonthSetupViewModel(
+    private val repository: HazmnyRepository,
+    private val rollover: RolloverStore = RolloverStore.None
+) : ViewModel() {
 
     private val _state = MutableStateFlow(MonthSetupUiState())
     val state: StateFlow<MonthSetupUiState> = _state.asStateFlow()
 
     private var previousAllocations: Map<Long, Long> = emptyMap()
+
+    /** What each envelope actually spent last month, for ترحيل الفايض. */
+    private var previousSpent: Map<Long, Long> = emptyMap()
 
     init {
         load()
@@ -56,12 +64,24 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
                     ?.let { month -> repository.getMonthEnvelopesWithNames(month.id) }
                     ?.associate { it.envelopeId to it.allocatedAmount }
                     ?: emptyMap()
+                previousSpent = latest
+                    ?.let { month -> repository.getEnvelopeBalances(month.id) }
+                    ?.associate { it.envelopeId to it.spentPiastres }
+                    ?: emptyMap()
 
+                val carryOver = rollover.isEnabled()
                 val rows = repository.getActiveEnvelopes().map { envelope ->
                     EnvelopeAllocationUi(
                         envelopeId = envelope.id,
                         name = envelope.name,
-                        amountText = poundsText(previousAllocations[envelope.id] ?: 0L)
+                        amountText = poundsText(
+                            CarryOver.allocation(
+                                previousAllocationPiastres =
+                                    previousAllocations[envelope.id] ?: 0L,
+                                previousSpentPiastres = previousSpent[envelope.id] ?: 0L,
+                                enabled = carryOver
+                            )
+                        )
                     )
                 }
 
@@ -71,7 +91,8 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
                     year = target.year,
                     salaryText = latest?.let { poundsText(it.salaryAmount) } ?: "",
                     payday = latest?.salaryDay ?: 25,
-                    envelopes = rows
+                    envelopes = rows,
+                    carryOver = carryOver
                 )
             } catch (error: Exception) {
                 _state.value.copy(isLoading = false, hasError = true)
@@ -202,7 +223,39 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
     fun copyPreviousSettings() {
         _state.value = _state.value.copy(
             envelopes = _state.value.envelopes.map { row ->
-                row.copy(amountText = poundsText(previousAllocations[row.envelopeId] ?: 0L))
+                row.copy(
+                    amountText = poundsText(
+                        CarryOver.allocation(
+                            previousAllocationPiastres =
+                                previousAllocations[row.envelopeId] ?: 0L,
+                            previousSpentPiastres = previousSpent[row.envelopeId] ?: 0L,
+                            enabled = _state.value.carryOver
+                        )
+                    )
+                )
+            }
+        )
+    }
+
+    /**
+     * Turns ترحيل الفايض on or off and refills the rows from the previous month on the spot,
+     * so what he sees is what the switch does before he starts the month.
+     */
+    fun setCarryOver(enabled: Boolean) {
+        rollover.setEnabled(enabled)
+        _state.value = _state.value.copy(
+            carryOver = enabled,
+            envelopes = _state.value.envelopes.map { row ->
+                row.copy(
+                    amountText = poundsText(
+                        CarryOver.allocation(
+                            previousAllocationPiastres =
+                                previousAllocations[row.envelopeId] ?: 0L,
+                            previousSpentPiastres = previousSpent[row.envelopeId] ?: 0L,
+                            enabled = enabled
+                        )
+                    )
+                )
             }
         )
     }
@@ -242,10 +295,13 @@ class MonthSetupViewModel(private val repository: HazmnyRepository) : ViewModel(
     private fun poundsText(piastres: Long): String =
         if (piastres <= 0L) "" else formatPiastres(piastres)
 
-    class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: HazmnyRepository,
+        private val rollover: RolloverStore = RolloverStore.None
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MonthSetupViewModel(repository) as T
+            return MonthSetupViewModel(repository, rollover) as T
         }
     }
 }

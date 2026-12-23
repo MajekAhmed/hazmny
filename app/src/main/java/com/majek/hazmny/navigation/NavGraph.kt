@@ -828,7 +828,12 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
     val repository = remember {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
     }
-    val viewModel: MonthSetupViewModel = viewModel(factory = MonthSetupViewModel.Factory(repository))
+    val viewModel: MonthSetupViewModel = viewModel(
+        factory = MonthSetupViewModel.Factory(
+            repository,
+            com.majek.hazmny.data.prefs.PrefsRolloverStore(context)
+        )
+    )
     val state by viewModel.state.collectAsState()
 
     LaunchedEffect(state.savedMonthId) {
@@ -847,6 +852,7 @@ private fun MonthSetupRoute(onMonthStarted: () -> Unit) {
         onPaydayStep = viewModel::onPaydayStep,
         onAllocationChange = viewModel::onAllocationChange,
         onCopyPrevious = viewModel::copyPreviousSettings,
+        onCarryOverChange = viewModel::setCarryOver,
         onStartMonth = viewModel::startMonth,
         onRetry = viewModel::load,
         onAddEnvelope = { viewModel.openEnvelopeSheet(null) },

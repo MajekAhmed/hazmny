@@ -23,7 +23,9 @@ data class MonthSetupUiState(
     val envelopeNameText: String = "",
     val envelopeNameError: Boolean = false,
     /** A save is in flight: a second tap on حفظ must not make a second envelope. */
-    val isEnvelopeSaving: Boolean = false
+    val isEnvelopeSaving: Boolean = false,
+    /** ترحيل فايض الشهر اللي فات: مقفول افتراضياً، وبيتحفظ زي ما اختاره. */
+    val carryOver: Boolean = false
 ) {
     val salaryPiastres: Long get() = parsePiastres(salaryText)
 
