@@ -50,6 +50,10 @@ data class EnvelopeDetailUiState(
     val editingExpenseId: Long? = null,
     /** A just-deleted بند or مصروف that can still be put back. */
     val undo: PendingUndo? = null,
+    // تسوية: he counted what is left, and the dialog is open to take the number.
+    val isReconcileOpen: Boolean = false,
+    val reconcileAmountText: String = "",
+    val reconcileError: Boolean = false,
     // ==================== تعديل الظرف ====================
     /** The envelope template behind this month's row: what the edit sheet writes to. */
     val templateId: Long = 0L,

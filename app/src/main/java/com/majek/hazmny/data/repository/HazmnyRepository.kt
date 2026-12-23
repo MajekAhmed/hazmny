@@ -279,6 +279,39 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         envelopeEntryDao.restore(id, LocalDate.now())
     }
 
+    /**
+     * Makes the envelope's remaining match what he counted. The difference goes in as its own
+     * تسوية row, so the history keeps saying what happened and a wrong count can be corrected
+     * by counting again. Returns the row it wrote, or null when the numbers already agree.
+     */
+    suspend fun reconcileEnvelope(
+        monthEnvelopeId: Long,
+        realRemainingPiastres: Long,
+        date: LocalDate = LocalDate.now(),
+        description: String = "تسوية"
+    ): Long? {
+        val monthEnvelope = requireNotNull(monthEnvelopeDao.getById(monthEnvelopeId)) {
+            "envelope row not found"
+        }
+        requireEditable(monthEnvelope.monthId)
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
+        val delta = ReconcileMath.delta(
+            currentRemainingPiastres = monthEnvelope.allocatedAmount - spent,
+            realRemainingPiastres = realRemainingPiastres
+        )
+        if (delta == 0L) return null
+        return envelopeEntryDao.insert(
+            EnvelopeEntry(
+                monthEnvelopeId = monthEnvelopeId,
+                description = description,
+                amount = delta,
+                date = date,
+                paymentMethod = null,
+                isAdjustment = true
+            )
+        )
+    }
+
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
         val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
         return allocatedAmount - spent

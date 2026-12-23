@@ -25,6 +25,14 @@ object AmountMath {
         var term = StringBuilder()
         var terms = 0
 
+        // «-300» is a real answer in تسوية: the envelope went further than its allocation.
+        var body = text
+        val first = text.firstOrNull()
+        if (first != null && first in minus) {
+            sign = -1
+            body = text.drop(1)
+        }
+
         fun flush(): Boolean {
             if (term.isEmpty()) return false
             val value = parseNumber(term.toString()) ?: return false
@@ -34,7 +42,7 @@ object AmountMath {
             return true
         }
 
-        for (character in text) {
+        for (character in body) {
             when {
                 character in plus -> {
                     if (!flush()) return null

@@ -37,7 +37,7 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
 /** The schema version this build writes. Tests compare against it instead of a literal. */
-const val HAZMNY_SCHEMA_VERSION = 13
+const val HAZMNY_SCHEMA_VERSION = 14
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -267,6 +267,24 @@ abstract class AppDatabase : RoomDatabase() {
          * title he has been reading until now: nothing in his history is renamed. Only new
          * months get a label from PaydayCalendar, and that label stays put when the month closes.
          */
+        /**
+         * v13 -> v14: تسوية. Every envelope entry can now be a reconciliation row, which is
+         * the one row whose amount may be negative. Existing rows are all real spends, so
+         * they migrate as 0 and nothing about his history changes.
+         */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Defensive on purpose: the rewind tests rebuild older shapes out of today's
+                // file, so the column can already be there when this step replays.
+                addColumnIfMissing(
+                    db = db,
+                    table = "EnvelopeEntry",
+                    column = "is_adjustment",
+                    type = "INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         /**
          * v12 -> v13: the cards he spends from, with their own ceiling when he sets one.
          */
@@ -499,7 +517,7 @@ abstract class AppDatabase : RoomDatabase() {
         val allMigrations: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
             MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-            MIGRATION_11_12, MIGRATION_12_13
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
         )
 
         /**

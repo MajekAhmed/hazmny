@@ -337,6 +337,12 @@
     <string name="add_transaction_closed">This month is closed</string>
     <string name="add_transaction_remaining">%1$s left</string>
     <string name="add_transaction_amount_equals">= %1$s</string>
+    <string name="detail_reconcile">Reconcile</string>
+    <string name="reconcile_title">Reconcile the envelope</string>
+    <string name="reconcile_body">Count what is actually left and type it. The difference is saved as its own reconciliation row, so no expense you recorded is changed.</string>
+    <string name="reconcile_hint">What is actually left</string>
+    <string name="reconcile_save">Save</string>
+    <string name="reconcile_error">Type the amount you counted</string>
     <string name="add_transaction_date_label">When</string>
     <string name="add_transaction_date_today">Today</string>
     <string name="add_transaction_date_yesterday">Yesterday</string>

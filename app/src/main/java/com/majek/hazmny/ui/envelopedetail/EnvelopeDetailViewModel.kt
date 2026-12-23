@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.R
 import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.format.AmountMath
 import com.majek.hazmny.ui.components.PendingUndo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -230,6 +231,52 @@ class EnvelopeDetailViewModel(
             }
         }
     }
+
+    // ==================== تسوية ====================
+
+    /** Opens the dialog on the figure he is looking at, so he only corrects the difference. */
+    fun openReconcile() {
+        val current = _state.value
+        if (current.isMonthClosed) return
+        _state.value = current.copy(
+            isReconcileOpen = true,
+            reconcileAmountText = poundsText(current.remainingPiastres),
+            reconcileError = false
+        )
+    }
+
+    fun dismissReconcile() {
+        _state.value = _state.value.copy(isReconcileOpen = false, reconcileError = false)
+    }
+
+    fun onReconcileAmountChange(text: String) {
+        _state.value = _state.value.copy(reconcileAmountText = text, reconcileError = false)
+    }
+
+    /** Writes the difference as its own تسوية row, then re-reads the screen from the database. */
+    fun saveReconcile() {
+        val current = _state.value
+        val real = AmountMath.evaluate(current.reconcileAmountText)
+        if (real == null) {
+            _state.value = current.copy(reconcileError = true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.reconcileEnvelope(monthEnvelopeId, real)
+                _state.value = _state.value.copy(isReconcileOpen = false, reconcileError = false)
+                refresh()
+            } catch (error: Exception) {
+                // A closed month refuses the write; keep what he typed and say so.
+                _state.value = _state.value.copy(reconcileError = true)
+            }
+        }
+    }
+
+    /** Piastres as pounds for a text field: 850000 -> "8500", -30000 -> "-300". */
+    private fun poundsText(piastres: Long): String =
+        if (piastres % 100L == 0L) (piastres / 100L).toString()
+        else java.math.BigDecimal(piastres).movePointLeft(2).stripTrailingZeros().toPlainString()
 
     // ==================== تعديل الظرف ====================
 

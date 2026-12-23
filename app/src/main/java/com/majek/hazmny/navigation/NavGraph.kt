@@ -1048,7 +1048,11 @@ private fun EnvelopeDetailRoute(
         onEditColorSelect = viewModel::onEditColorSelect,
         onEditKindSelect = viewModel::onEditKindSelect,
         onSaveEdit = viewModel::saveEdit,
-        onDeleteEnvelope = { viewModel.deleteEnvelope(onDeleted) }
+        onDeleteEnvelope = { viewModel.deleteEnvelope(onDeleted) },
+        onReconcile = viewModel::openReconcile,
+        onDismissReconcile = viewModel::dismissReconcile,
+        onReconcileAmountChange = viewModel::onReconcileAmountChange,
+        onSaveReconcile = viewModel::saveReconcile
     )
 }
 

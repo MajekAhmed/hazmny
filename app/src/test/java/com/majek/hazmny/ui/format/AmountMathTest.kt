@@ -34,6 +34,13 @@ class AmountMathTest {
     }
 
     @Test
+    fun readsANegativeAnswerForReconciliation() {
+        assertEquals(-300_00L, AmountMath.evaluate("-300"))
+        assertEquals(-300_00L, AmountMath.evaluate("−300"))
+        assertEquals(-15_00L, AmountMath.evaluate("-45+30"))
+    }
+
+    @Test
     fun refusesWhatItCannotReadInsteadOfGuessing() {
         assertNull(AmountMath.evaluate(""))
         assertNull(AmountMath.evaluate("   "))

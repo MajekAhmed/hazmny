@@ -348,6 +348,12 @@
     <string name="add_transaction_closed">الشهر مقفول</string>
     <string name="add_transaction_remaining">متبقي %1$s</string>
     <string name="add_transaction_amount_equals">= %1$s</string>
+    <string name="detail_reconcile">تسوية</string>
+    <string name="reconcile_title">تسوية الظرف</string>
+    <string name="reconcile_body">عدّ اللي فاضل فعلاً في إيدك واكتبه. الفرق بيتسجل كحركة تسوية لوحدها، فمفيش مصروف انت سجلته بيتغيّر.</string>
+    <string name="reconcile_hint">المتبقي الحقيقي</string>
+    <string name="reconcile_save">حفظ</string>
+    <string name="reconcile_error">اكتب المبلغ اللي عدّيته</string>
     <string name="add_transaction_date_label">الحركة بتاعة إمتى</string>
     <string name="add_transaction_date_today">النهاردة</string>
     <string name="add_transaction_date_yesterday">امبارح</string>

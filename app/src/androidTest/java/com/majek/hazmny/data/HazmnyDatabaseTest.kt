@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -231,4 +232,37 @@ class HazmnyDatabaseTest {
             summary.remaining
         )
     }
+    /**
+     * تسوية: the balance follows what he counted, and the difference is its own row.
+     * Nothing already recorded is rewritten, and counting again with the same number
+     * writes nothing at all.
+     */
+    @Test
+    fun reconcileWritesTheDifferenceAsItsOwnRow() = runBlocking {
+        database.envelopeDao().insertAll(
+            Envelope(name = "ظرف المواصلات", kind = Envelope.KIND_VARIABLE, sortOrder = 1)
+        )
+        val monthId = repository.createMonth(2026, 11, 1_000_000L, 25)
+        val row = repository.getMonthEnvelopes(monthId).first()
+        repository.setEnvelopeAllocation(row.id, 800_00L)
+        repository.addEnvelopeEntry(row.id, "تاكسي", 200_00L)
+        assertEquals(600_00L, repository.getEnvelopeRemaining(row.id, 800_00L))
+
+        // عدّ 450 في إيده، والتطبيق فاكر 600: الفرق 150 بيتسجل كحركة تسوية.
+        val adjustmentId = repository.reconcileEnvelope(row.id, realRemainingPiastres = 450_00L)
+        assertNotNull(adjustmentId)
+        assertEquals(450_00L, repository.getEnvelopeRemaining(row.id, 800_00L))
+        val entries = repository.getEnvelopeEntries(row.id)
+        assertTrue(entries.any { it.id == adjustmentId && it.isAdjustment })
+        assertEquals("المصروف الأصلي زي ما هو", 1, entries.count { !it.isAdjustment })
+
+        // نفس العدّ تاني: مفيش صف جديد.
+        assertNull(repository.reconcileEnvelope(row.id, realRemainingPiastres = 450_00L))
+        assertEquals(2, repository.getEnvelopeEntries(row.id).size)
+
+        // ولو عدّ أكتر من اللي فاضل، الفرق بيرجع بالعكس.
+        repository.reconcileEnvelope(row.id, realRemainingPiastres = 500_00L)
+        assertEquals(500_00L, repository.getEnvelopeRemaining(row.id, 800_00L))
+    }
+
 }

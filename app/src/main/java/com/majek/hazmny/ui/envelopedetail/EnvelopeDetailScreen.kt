@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -96,7 +97,12 @@ fun EnvelopeDetailScreen(
     onEditColorSelect: (String?) -> Unit = {},
     onEditKindSelect: (String) -> Unit = {},
     onSaveEdit: () -> Unit = {},
-    onDeleteEnvelope: () -> Unit = {}
+    onDeleteEnvelope: () -> Unit = {},
+    // تسوية: he counted what is left, and the difference goes in as its own row.
+    onReconcile: () -> Unit = {},
+    onDismissReconcile: () -> Unit = {},
+    onReconcileAmountChange: (String) -> Unit = {},
+    onSaveReconcile: () -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -142,7 +148,7 @@ fun EnvelopeDetailScreen(
                         DetailHeader(state = state, locale = locale, onEdit = onEditEnvelope)
                     }
                     item {
-                        BalanceCard(state = state)
+                        BalanceCard(state = state, onReconcile = onReconcile)
                     }
                     // ببنود envelopes show their بنود; a variable one has none by design.
                     if (state.showsItems) {
@@ -294,6 +300,14 @@ fun EnvelopeDetailScreen(
                 onDelete = onDeleteItem
             )
         }
+        if (state.isReconcileOpen) {
+            ReconcileDialog(
+                state = state,
+                onAmountChange = onReconcileAmountChange,
+                onSave = onSaveReconcile,
+                onDismiss = onDismissReconcile
+            )
+        }
         if (state.isExpenseSheetOpen) {
             ExpenseSheet(
                 state = state,
@@ -366,7 +380,10 @@ private fun DetailHeader(
 }
 
 @Composable
-private fun BalanceCard(state: EnvelopeDetailUiState) {
+private fun BalanceCard(
+    state: EnvelopeDetailUiState,
+    onReconcile: () -> Unit = {}
+) {
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
@@ -405,6 +422,23 @@ private fun BalanceCard(state: EnvelopeDetailUiState) {
                     formatPiastres(state.spentPiastres),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.75f)
+            )
+        }
+        // العدد الحقيقي في إيده مش زي اللي في التطبيق؟ «تسوية» بتسجل الفرق بدل ما يفتكر
+        // كل حركة. مقفولة في الشهر المقفول زي أي كتابة تانية.
+        if (!state.isMonthClosed) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.detail_reconcile),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable(onClick = onReconcile)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("envelope-reconcile")
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -812,4 +846,66 @@ private fun Centered(content: @Composable () -> Unit) {
     ) {
         content()
     }
+}
+
+/**
+ * تسوية: he types what he actually counted. The app writes the difference as its own row,
+ * so nothing recorded is rewritten and the balance matches the money in his hand again.
+ */
+@Composable
+private fun ReconcileDialog(
+    state: EnvelopeDetailUiState,
+    onAmountChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reconcile_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.reconcile_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                TextField(
+                    value = state.reconcileAmountText,
+                    onValueChange = onAmountChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reconcile-amount"),
+                    singleLine = true,
+                    isError = state.reconcileError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    placeholder = { Text(stringResource(R.string.reconcile_hint)) },
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = HazmnyColors.AppBackground,
+                        unfocusedContainerColor = HazmnyColors.AppBackground
+                    )
+                )
+                if (state.reconcileError) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.reconcile_error),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.RedAlert
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave) {
+                Text(stringResource(R.string.reconcile_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.add_transaction_close))
+            }
+        }
+    )
 }
