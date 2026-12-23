@@ -49,6 +49,7 @@ class AddTransactionScreenshotTest {
                         onDescriptionChange = {},
                         onTargetChange = {},
                         onEnvelopeSelect = {},
+                        onPaymentMethodSelect = {},
                         onSave = {},
                         onDismiss = {},
                         modifier = Modifier.fillMaxWidth()
