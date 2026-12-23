@@ -572,8 +572,14 @@ class LiveWalkthroughTest {
             rule.onNodeWithTag("month-envelope-name").performTextReplacement("ظرف اختبار")
             rule.onNodeWithTag("month-envelope-save").performClick()
             rule.waitForIdle()
-            val names = kotlinx.coroutines.runBlocking {
-                repository().getActiveEnvelopes().map { it.name }
+            var names = emptyList<String>()
+            val deadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < deadline) {
+                names = kotlinx.coroutines.runBlocking {
+                    repository().getActiveEnvelopes().map { it.name }
+                }
+                if (names.contains("ظرف اختبار")) break
+                Thread.sleep(200)
             }
             check(names.contains("ظرف اختبار")) { "الظرف الجديد مش في الداتابيز: $names" }
             awaitText("ظرف اختبار")
@@ -587,8 +593,16 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             rule.onNodeWithTag("month-envelope-delete").performClick()
             rule.waitForIdle()
-            val names = kotlinx.coroutines.runBlocking {
-                repository().getActiveEnvelopes().map { it.name }
+            // The write runs on the ViewModel's coroutine, so the list is read until it lands
+            // instead of once right after the touch.
+            var names = emptyList<String>()
+            val deadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < deadline) {
+                names = kotlinx.coroutines.runBlocking {
+                    repository().getActiveEnvelopes().map { it.name }
+                }
+                if (!names.contains("ظرف اختبار")) break
+                Thread.sleep(200)
             }
             check(!names.contains("ظرف اختبار")) { "الظرف اتحذف من الشاشة بس لسه شغال: $names" }
         }

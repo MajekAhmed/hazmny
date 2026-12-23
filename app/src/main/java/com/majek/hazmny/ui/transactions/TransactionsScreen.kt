@@ -152,9 +152,11 @@ fun TransactionsScreen(
                     verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
                 ) {
                     // One month's rows are already named by the title and summed by
-                    // الإجمالي above, so the header is drawn only when the rows really span
-                    // months (a search reaching a closed one).
-                    val showMonthHeaders = state.monthGroups.size > 1
+                    // الإجمالي above, so the header is drawn only when it adds something: the
+                    // rows span months, or he is searching and the results may come from a
+                    // month that is not the one he is in.
+                    val showMonthHeaders =
+                        state.monthGroups.size > 1 || state.query.isNotBlank()
                     state.monthGroups.forEach { group ->
                         if (showMonthHeaders) {
                             item(key = "month-" + group.label) {
