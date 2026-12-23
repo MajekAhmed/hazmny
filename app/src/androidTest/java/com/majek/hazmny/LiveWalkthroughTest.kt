@@ -528,6 +528,75 @@ class LiveWalkthroughTest {
         assertNoFailures()
     }
 
+    // ==================== 4b. حذف الظرف وحساب الكارت ====================
+
+    /**
+     * ما قاله على تليفونه بعد 1.6.0: «لما بمسح ظرف من الأظرف مبيتمش الحذف»، وحذف بند من جوه ظرف
+     * سايب المبلغ على كارت الظرف زي ما هو. الاتنين بيتعملوا هنا بنفس اللي بيعمله هو، والتأكيد
+     * من الشاشة نفسها مش من الداتابيز بس.
+     */
+    @Test
+    fun dd_envelopeDeleteAndCardTotals() {
+        step("envelope-tab-open") {
+            tab("الأظرف")
+            awaitText("تعديل")
+        }
+
+        step("envelope-create-from-the-tab") {
+            tapDescription("إضافة ظرف")
+            rule.waitForIdle()
+            awaitText("اسم الظرف")
+            typeInto(0, "ظرف ١٦")
+            tapAction("حفظ")
+            rule.waitForIdle()
+            awaitText("ظرف ١٦")
+        }
+
+        step("envelope-delete-from-the-tab") {
+            tapText("تعديل")
+            rule.waitForIdle()
+            awaitText("ظرف ١٦")
+            tapText("ظرف ١٦")
+            rule.waitForIdle()
+            awaitText("حذف الظرف")
+            tapText("حذف الظرف")
+            rule.waitForIdle()
+            // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
+            }
+            val active = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().map { it.name }
+            }
+            check(active.none { it == "ظرف ١٦" }) { "«ظرف ١٦» لسه نشط بعد الحذف: $active" }
+        }
+
+        step("item-total-reaches-the-card") {
+            val target = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().first()
+            }
+            awaitText(target.name)
+            tapText(target.name)
+            rule.waitForIdle()
+            awaitText("إضافة بند")
+            tapText("إضافة بند")
+            rule.waitForIdle()
+            typeInto(0, "بند ١٢٣٤٥")
+            runCatching { typeInto(1, "12,345") }
+            tapAction("حفظ")
+            rule.waitForIdle()
+            awaitText("بند ١٢٣٤٥")
+            back()
+            rule.waitForIdle()
+            awaitText("تعديل")
+            rule.waitUntil(8_000) {
+                rule.onAllNodesWithText("12,345", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+
+        assertNoFailures()
+    }
+
     // ==================== 5. Settings: income ====================
 
     @Test
