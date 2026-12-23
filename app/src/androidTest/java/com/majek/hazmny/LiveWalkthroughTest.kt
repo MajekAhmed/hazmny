@@ -732,6 +732,103 @@ class LiveWalkthroughTest {
         awaitText("يوم القبض")
     }
 
+    /**
+     * «الرئيسية» من كل شاشة. Ahmed reported that on the month screen the home tab does not
+     * take him back to the main screen, so each screen gets its own step: a failing step
+     * names the screen instead of hiding it in one long flow.
+     */
+    @Test
+    fun y_homeTabFromEveryScreen() {
+        wipeAppData()
+
+        step("home-00-wizard") {
+            awaitText("لا توجد بيانات")
+            tapText("إضافة شهر")
+            awaitText("الراتب ويوم القبض")
+            typeInto(0, "10000")
+            tapText("25")
+            tapText("التالي")
+            awaitText("وزّع الأظرف")
+            tapText("اقترح توزيع")
+            tapText("التالي")
+            awaitText("الالتزامات الشهرية")
+            tapText("التالي")
+            awaitText("الأقساط")
+            tapText("يلا نشوف التطبيق")
+            awaitText("يوم القبض")
+        }
+
+        step("home-01-from-month-setup") {
+            rule.waitUntil(8_000) {
+                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+            rule.waitForIdle()
+            tapText("ابدأ شهر جديد")
+            awaitText("ابدأ الشهر")
+            shot("home-01-before-month-setup")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            shot("home-01-after-month-setup")
+        }
+
+        step("home-02-from-months-list") {
+            tab("التاريخ")
+            awaitText("السجل الكامل")
+            tapText("السجل الكامل")
+            rule.waitForIdle()
+            shot("home-02-before-months-list")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            shot("home-02-after-months-list")
+        }
+
+        step("home-03-from-month-detail") {
+            tab("التاريخ")
+            awaitText("السجل الكامل")
+            tapText("السجل الكامل")
+            rule.waitForIdle()
+            // The month row opens the month's own screen.
+            rule.onAllNodesWithText("2026", substring = true).onFirst().performClick()
+            rule.waitForIdle()
+            shot("home-03-before-month-detail")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            shot("home-03-after-month-detail")
+        }
+
+        step("home-04-from-month-sheet") {
+            toDashboard()
+            rule.waitUntil(8_000) {
+                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("ابدأ شهر جديد")
+            shot("home-04-before-month-sheet")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            shot("home-04-after-month-sheet")
+        }
+
+        step("home-05-from-the-other-tabs") {
+            tab("الأظرف")
+            awaitText("ظرف البيت")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            tab("الأون لاين")
+            awaitText("إجمالي أون لاين")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+            tab("التاريخ")
+            awaitText("السجل الكامل")
+            tab("الرئيسية")
+            awaitText("يوم القبض")
+        }
+
+        assertNoFailures()
+    }
+
     /** A fresh install without reinstalling: rows, preferences and the open database all go. */
     private fun wipeAppData() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
