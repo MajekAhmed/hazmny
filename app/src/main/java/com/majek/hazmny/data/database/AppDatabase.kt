@@ -281,12 +281,38 @@ abstract class AppDatabase : RoomDatabase() {
          *
          * Old rows stay null on purpose - nothing is guessed about money already recorded.
          */
+        /**
+         * Adds a column only when the table does not have it yet.
+         *
+         * The rewind test in LedgerUpgradeV14Test rebuilds an old version out of today's file,
+         * so a column added later can already be there when the step runs. Real phones never
+         * see that, and this keeps the replay honest instead of failing on its own fixture.
+         */
+        private fun addColumnIfMissing(
+            db: SupportSQLiteDatabase,
+            table: String,
+            column: String,
+            type: String
+        ) {
+            val exists = db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                var found = false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+            if (!exists) db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $type")
+        }
+
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `EnvelopeEntry` ADD COLUMN `payment_method` TEXT")
-                db.execSQL("ALTER TABLE `ExtraExpense` ADD COLUMN `payment_method` TEXT")
-                db.execSQL("ALTER TABLE `MonthOnlinePayment` ADD COLUMN `payment_method` TEXT")
-                db.execSQL("ALTER TABLE `EnvelopeItem` ADD COLUMN `payment_method` TEXT")
+                addColumnIfMissing(db, "EnvelopeEntry", "payment_method", "TEXT")
+                addColumnIfMissing(db, "ExtraExpense", "payment_method", "TEXT")
+                addColumnIfMissing(db, "MonthOnlinePayment", "payment_method", "TEXT")
+                addColumnIfMissing(db, "EnvelopeItem", "payment_method", "TEXT")
             }
         }
 

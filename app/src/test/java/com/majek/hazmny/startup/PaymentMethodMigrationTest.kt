@@ -83,6 +83,11 @@ class PaymentMethodMigrationTest {
                 "(1, 1, 'سوبر ماركت', 85000, 1794873600000, 1794873600000, 1794873600000)"
         )
         raw.execSQL(
+            "INSERT INTO `EnvelopeItem` (`id`, `month_envelope_id`, `name`, `amount`, " +
+                "`is_paid`, `sort_order`, `created_at`, `updated_at`) VALUES " +
+                "(1, 1, 'بقالة', 120000, 0, 0, 1794873600000, 1794873600000)"
+        )
+        raw.execSQL(
             "INSERT INTO `ExtraExpense` (`id`, `month_id`, `description`, `amount`, `date`, " +
                 "`created_at`, `updated_at`) VALUES " +
                 "(1, 1, 'تصليح المصعد', 30000, 1794873600000, 1794873600000, 1794873600000)"

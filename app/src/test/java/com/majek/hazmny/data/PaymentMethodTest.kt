@@ -72,7 +72,9 @@ class PaymentMethodTest {
         // The label is a label: the month's own figures move only by the money that was
         // spent, never by how it was paid.
         val after = repository.getMonthSummary(monthId)
-        assertEquals(before.cashSpent + 85_000L, after.cashSpent)
+        // 85,000 labelled card and 5,000 with a key the app does not know: both are money
+        // that left the envelope, and only the label is dropped.
+        assertEquals(before.cashSpent + 90_000L, after.cashSpent)
         assertEquals(before.extraSpent + 30_000L, after.extraSpent)
         assertEquals(
             after.income - after.onlineDue - after.cashAllocated - after.extraSpent,
