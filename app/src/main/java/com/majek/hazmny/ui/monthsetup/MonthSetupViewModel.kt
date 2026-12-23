@@ -66,7 +66,7 @@ class MonthSetupViewModel(
                     ?: emptyMap()
                 previousSpent = latest
                     ?.let { month -> repository.getEnvelopeBalances(month.id) }
-                    ?.associate { it.envelopeId to it.spentPiastres }
+                    ?.associate { it.templateId to it.spentPiastres }
                     ?: emptyMap()
 
                 val carryOver = rollover.isEnabled()
