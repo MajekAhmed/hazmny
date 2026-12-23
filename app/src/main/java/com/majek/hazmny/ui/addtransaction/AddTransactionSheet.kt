@@ -2,6 +2,8 @@ package com.majek.hazmny.ui.addtransaction
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,6 +128,9 @@ fun AddTransactionSheetContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // The sheet grew a payment-method row; on a short screen the save button must
+            // stay reachable instead of being pushed below the fold.
+            .verticalScroll(rememberScrollState())
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(SurfaceWhite)
             .padding(horizontal = HazmnySpacing.md)

@@ -320,7 +320,20 @@ private fun AvailableHero(
             text = stringResource(
                 R.string.dashboard_available_caption,
                 formatPiastres(salary),
-                freePercent
+                freePercent.toString()
+            ),
+            color = HazmnyColors.TextSecondary,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Spacer(Modifier.height(2.dp))
+        // The payday line the old card carried: the month is a cycle, and the day it turns
+        // over is part of reading the figure above.
+        Text(
+            text = stringResource(
+                R.string.dashboard_payday_line,
+                state.payday.toString(),
+                formatPiastres(state.remainingPiastres),
+                stringResource(R.string.currency_egp)
             ),
             color = HazmnyColors.TextSecondary,
             style = MaterialTheme.typography.labelSmall
@@ -726,7 +739,10 @@ private fun SummaryCounters(
             )
             KpiCard(
                 label = stringResource(R.string.dashboard_kpi_spend),
-                amount = stringResource(R.string.dashboard_kpi_spend_percent, spentPercent),
+                amount = stringResource(
+                    R.string.dashboard_kpi_spend_percent,
+                    spentPercent.toString()
+                ),
                 caption = stringResource(
                     R.string.dashboard_kpi_spend_caption,
                     formatPiastres(spent),

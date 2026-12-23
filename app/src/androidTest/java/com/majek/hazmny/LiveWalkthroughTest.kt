@@ -732,7 +732,7 @@ class LiveWalkthroughTest {
             // الرئيسية, which the bar shows on every screen, so it stops here; the home
             // tab is what actually leaves the month form.
             tab("الرئيسية")
-            awaitText("متبقي الشهر")
+            awaitText("المتاح للصرف")
         }
 
         // 11b. يوم القبض بقى أي يوم من 1 لـ31، وبيقدر يصلّح بيه الشهر اللي هو فيه.
@@ -1230,7 +1230,7 @@ class LiveWalkthroughTest {
         step("journey-07-dashboard-after-wizard") {
             awaitText("يوم القبض")
             awaitText("10,000")
-            awaitText("متبقي الأظرف")
+            awaitText("من 10,000 مخصص")
         }
 
         // ---------- يوم 1: 26 نوفمبر ----------

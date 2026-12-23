@@ -391,7 +391,7 @@
     <string name="envelope_amount">Amount this month</string>
     <string name="envelope_amount_hint">The envelope\'s amount for this month. You can change it any time.</string>
     <string name="dashboard_available_label">Available to spend</string>
-    <string name="dashboard_available_caption">From %1$s income · %2$d%% still unassigned</string>
+    <string name="dashboard_available_caption">From %1$s income · %2$s%% still unassigned</string>
     <string name="dashboard_legend_envelopes">Envelopes</string>
     <string name="dashboard_legend_online">Bills</string>
     <string name="dashboard_legend_extra">Extra</string>
@@ -403,7 +403,7 @@
     <string name="dashboard_kpi_installments">Installments left</string>
     <string name="dashboard_kpi_installments_caption">%1$d running</string>
     <string name="dashboard_kpi_spend">Spent this month</string>
-    <string name="dashboard_kpi_spend_percent">%1$d%%</string>
+    <string name="dashboard_kpi_spend_percent">%1$s%%</string>
     <string name="dashboard_kpi_spend_caption">%1$s of %2$s</string>
     <string name="payment_method_label">How it was paid (optional)</string>
     <string name="payment_method_cash">Cash</string>
