@@ -381,6 +381,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
+    /** What each envelope of a month spent, keyed by the envelope, in one query. */
+    suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> =
+        envelopeEntryDao.getSpentByEnvelope(monthId).associate { it.envelopeId to it.spent }
+
     /** The month that came before this one, if it was ever opened. */
     suspend fun getPreviousMonth(monthId: Long): Month? {
         val month = monthDao.getById(monthId) ?: return null

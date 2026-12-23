@@ -120,6 +120,17 @@ class AddTransactionViewModel(
      * Picks how this spend was paid. Tapping the chosen one again clears it: the sheet never
      * keeps a method he did not pick for this spend.
      */
+    /**
+     * The sheet can outlive midnight: the ViewModel is kept while the screen is in the back
+     * stack, so the day it saves to is read fresh instead of from the day it was built.
+     */
+    fun refreshToday() {
+        val today = LocalDate.now()
+        if (today != _state.value.today) {
+            _state.value = _state.value.copy(today = today)
+        }
+    }
+
     fun selectDateChoice(choice: DateChoice) {
         _state.value = _state.value.copy(dateChoice = choice, showError = false)
     }
@@ -167,7 +178,21 @@ class AddTransactionViewModel(
                     _state.value = _state.value.copy(isSaving = false, isMonthClosed = true)
                     return@launch
                 }
-                val date = current.chosenDate
+                val today = LocalDate.now()
+                val yesterday = today.minusDays(1)
+                val date = when (current.dateChoice) {
+                    DateChoice.TODAY -> today
+                    DateChoice.YESTERDAY ->
+                        if (yesterday.isBefore(current.monthStart)) today else yesterday
+                    DateChoice.PICKED -> {
+                        val picked = current.pickedDate ?: today
+                        when {
+                            picked.isBefore(current.monthStart) -> current.monthStart
+                            picked.isAfter(today) -> today
+                            else -> picked
+                        }
+                    }
+                }
                 if (current.target == AddTarget.Extra) {
                     val month = repository.getLatestMonth()
                     if (month == null) {

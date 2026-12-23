@@ -91,6 +91,8 @@ fun AddTransactionRoute(
         viewModel(factory = AddTransactionViewModel.Factory(repository, defaults))
     val state by viewModel.state.collectAsState()
 
+    LaunchedEffect(Unit) { viewModel.refreshToday() }
+
     // The envelope is applied on every open rather than only when the ViewModel is created.
     LaunchedEffect(initialEnvelopeId) {
         if (initialEnvelopeId != null && initialEnvelopeId > 0L) {

@@ -59,6 +59,22 @@ interface EnvelopeEntryDao {
     )
     suspend fun getActivityAll(limit: Int): List<DatedActivityRow>
 
+    /**
+     * What every envelope of one month spent, in one query. The month setup needs this for
+     * ترحيل الفايض, and asking per envelope would run a query per row while the screen opens.
+     */
+    @Query(
+        """
+        SELECT me.envelope_id AS envelopeId, COALESCE(SUM(e.amount), 0) AS spent
+        FROM MonthEnvelope me
+        LEFT JOIN EnvelopeEntry e
+            ON e.month_envelope_id = me.id AND e.deleted_at IS NULL
+        WHERE me.month_id = :monthId
+        GROUP BY me.envelope_id
+        """
+    )
+    suspend fun getSpentByEnvelope(monthId: Long): List<EnvelopeSpendRow>
+
     @Query("SELECT * FROM EnvelopeEntry WHERE id = :id")
     suspend fun getById(id: Long): EnvelopeEntry?
 

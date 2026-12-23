@@ -322,9 +322,13 @@ class LiveWalkthroughTest {
             rows.onFirst().performClick()
             rule.waitForIdle()
             if (rule.onAllNodesWithText(expect, substring = true).fetchSemanticsNodes().isEmpty()) {
-                rows.onFirst().performSemanticsAction(
-                    androidx.compose.ui.semantics.SemanticsActions.OnClick
-                )
+                // The first tap can already have navigated, which removes the row; that is
+                // success, not a failure. The step itself still waits for [expect].
+                runCatching {
+                    rows.onFirst().performSemanticsAction(
+                        androidx.compose.ui.semantics.SemanticsActions.OnClick
+                    )
+                }
             }
         }
         rule.waitForIdle()
