@@ -412,7 +412,7 @@
     <string name="dashboard_kpi_cards">على الكروت</string>
     <string name="dashboard_kpi_cards_caption">%1$s مدفوع من إجمالي</string>
     <string name="dashboard_kpi_installments">متبقي أقساط</string>
-    <string name="dashboard_kpi_installments_caption">%1$d أقساط شغالة</string>
+    <string name="dashboard_kpi_installments_caption">%1$s أقساط شغالة</string>
     <string name="dashboard_kpi_spend">مصروف الشهر</string>
     <string name="dashboard_kpi_spend_percent">%1$s%%</string>
     <string name="dashboard_kpi_spend_caption">%1$s من %2$s</string>

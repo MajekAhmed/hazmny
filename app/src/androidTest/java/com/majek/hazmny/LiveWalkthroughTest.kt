@@ -201,8 +201,14 @@ class LiveWalkthroughTest {
     }
 
     private fun awaitText(text: String, timeoutMs: Long = 8_000) {
-        rule.waitUntil(timeoutMs) {
-            rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        try {
+            rule.waitUntil(timeoutMs) {
+                rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: Throwable) {
+            // Which words were missing, not just that a wait timed out: a report that says
+            // "condition not satisfied" sent me looking through three screens for nothing.
+            throw AssertionError("مالقيتش «$text» على الشاشة خلال $timeoutMs ملّي", timeout)
         }
     }
 
@@ -1467,9 +1473,16 @@ class LiveWalkthroughTest {
         // A card with a ceiling, so the strip shows real figures instead of an empty state.
         step("shots-00-card-setup") {
             toDashboard()
-            rule.waitUntil(10_000) {
-                rule.onAllNodes(hasTestTag("card-strip")).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
             }
+            rule.waitForIdle()
+            // The strip is under the cells, so it is not composed until the list is scrolled.
+            runCatching {
+                rule.onNodeWithTag("dashboard-list")
+                    .performScrollToNode(hasTestTag("card-strip"))
+            }
+            rule.waitForIdle()
             rule.onAllNodes(hasTestTag("card-strip")).onFirst().performClick()
             rule.waitForIdle()
             awaitText("بيانات الكارت")
@@ -1497,10 +1510,11 @@ class LiveWalkthroughTest {
         }
 
         step("shots-02-dashboard-lower") {
-            repeat(2) {
-                rule.onRoot().performTouchInput { swipeUp() }
-                rule.waitForIdle()
+            runCatching {
+                rule.onNodeWithTag("dashboard-list")
+                    .performScrollToNode(hasTestTag("card-strip"))
             }
+            rule.waitForIdle()
             settle()
         }
 
@@ -1516,6 +1530,7 @@ class LiveWalkthroughTest {
         }
 
         step("shots-04-add-sheet") {
+            toDashboard()
             tapDescription("إضافة مصروف")
             rule.waitForIdle()
             awaitText("طريقة الدفع")

@@ -164,7 +164,9 @@ private fun DashboardContent(
     onOpenCard: () -> Unit = {}
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("dashboard-list"),
         contentPadding = PaddingValues(
             start = HazmnySpacing.screen,
             end = HazmnySpacing.screen,
@@ -858,7 +860,7 @@ private fun SummaryCounters(
                 amount = formatPiastres(state.installmentsOutstandingPiastres),
                 caption = stringResource(
                     R.string.dashboard_kpi_installments_caption,
-                    state.installmentsCount
+                    state.installmentsCount.toString()
                 ),
                 tint = HazmnyHues.Violet.tint,
                 accent = HazmnyHues.Violet.base,

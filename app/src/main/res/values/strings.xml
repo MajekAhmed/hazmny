@@ -401,7 +401,7 @@
     <string name="dashboard_kpi_cards">On cards</string>
     <string name="dashboard_kpi_cards_caption">%1$s paid of total</string>
     <string name="dashboard_kpi_installments">Installments left</string>
-    <string name="dashboard_kpi_installments_caption">%1$d running</string>
+    <string name="dashboard_kpi_installments_caption">%1$s running</string>
     <string name="dashboard_kpi_spend">Spent this month</string>
     <string name="dashboard_kpi_spend_percent">%1$s%%</string>
     <string name="dashboard_kpi_spend_caption">%1$s of %2$s</string>
