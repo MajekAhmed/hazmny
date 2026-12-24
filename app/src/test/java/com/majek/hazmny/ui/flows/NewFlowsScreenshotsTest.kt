@@ -458,6 +458,9 @@ class NewFlowsScreenshotsTest {
         waitForState { viewModel.state.value.hasMonth }
         waitForState { viewModel.state.value.envelopes.any { it.warning != null } }
         capture("dashboard-warning")
+        // الكارت لوحده، عشان الكبسولة تبان كاملة بدل ما تتحشر في آخر الشاشة.
+        composeRule.onNodeWithTag("dashboard-envelope-tiles")
+            .captureRoboImage("build/screenshots/dashboard-warning-tiles.png")
     }
 
     // ------------------------------------------------------------------------------------

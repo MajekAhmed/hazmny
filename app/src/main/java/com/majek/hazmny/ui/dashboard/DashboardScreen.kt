@@ -954,6 +954,7 @@ private fun EnvelopeTiles(
     onAddEnvelope: () -> Unit
 ) {
     androidx.compose.foundation.lazy.LazyRow(
+        modifier = Modifier.testTag("dashboard-envelope-tiles"),
         horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs),
         contentPadding = PaddingValues(vertical = 2.dp)
     ) {
