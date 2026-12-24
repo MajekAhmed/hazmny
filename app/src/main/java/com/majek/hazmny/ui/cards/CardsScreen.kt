@@ -187,8 +187,10 @@ fun CardsScreen(
                 .height(CardFaceHeight)
                 .clip(shape)
                 .background(HazmnyStyle.AnchorGradient)
-                .padding(HazmnySpacing.md)
-                .testTag("card-face"),
+                // The tag sits outside the padding so it measures the whole block: a tag after
+                // the padding measures only the content inside it.
+                .testTag("card-face")
+                .padding(HazmnySpacing.md),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
@@ -225,8 +227,8 @@ fun CardsScreen(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(SurfaceWhite)
-                .padding(HazmnySpacing.md)
-                .testTag("card-installments"),
+                .testTag("card-installments")
+                .padding(HazmnySpacing.md),
             verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
         ) {
             FigureRow(
@@ -246,8 +248,8 @@ fun CardsScreen(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(SurfaceWhite)
-                .padding(HazmnySpacing.md)
                 .testTag("card-spent")
+                .padding(HazmnySpacing.md)
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 MoneyText(

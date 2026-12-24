@@ -85,8 +85,16 @@ class CardsLayoutTest {
         )
     }
 
+    /**
+     * The measurement comes back in dp with float noise (48.000015 for a 16dp gap plus two
+     * paddings), so it is compared to the nearest multiple of 4 rather than to zero.
+     */
     private fun assertOnTheScale(label: String, value: Float) {
-        assertTrue("$label = ${value}dp لازم تكون من مضاعفات ٤", value > 0f && value % 4f == 0f)
+        val nearest = Math.round(value / 4f) * 4f
+        assertTrue(
+            "$label = ${value}dp مش من مضاعفات ٤ (أقرب مضاعف $nearest)",
+            value > 0f && abs(value - nearest) < 0.5f
+        )
     }
 
     /**
