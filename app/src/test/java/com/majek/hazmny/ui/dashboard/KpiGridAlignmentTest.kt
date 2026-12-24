@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -105,13 +107,17 @@ class KpiGridAlignmentTest {
         assertTrue("فراغ الصفين $rowGap", abs(rowGap - KpiGrid.gutter.value) < 0.5f)
 
         // خانة الاسم والقيمة والتعليق على نفس الارتفاع في الأربعة.
+        // الاسم جوه الكارت نفسه: «الأظرف» لوحدها بتطابق كذا حاجة (خطوة الإعداد
+        // «وزّع الأظرف»)، فبندوّر جوه الكارت بالـtag بتاعه.
         val labelTops = listOf(
-            "الأظرف" to envelopes,
-            "على الكروت" to cards,
-            "متبقي أقساط" to installments
-        ).map { (text, _) ->
-            composeRule.onNodeWithText(text, useUnmergedTree = true)
-                .getUnclippedBoundsInRoot().top
+            "kpi-envelopes" to "الأظرف",
+            "kpi-cards" to "على الكروت",
+            "kpi-installments" to "متبقي أقساط"
+        ).map { (tag, text) ->
+            composeRule.onNode(
+                hasText(text) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true
+            ).getUnclippedBoundsInRoot().top
         }
         labelTops.forEach { assertSameHeight("أعلى الاسم", labelTops.first(), it) }
 
