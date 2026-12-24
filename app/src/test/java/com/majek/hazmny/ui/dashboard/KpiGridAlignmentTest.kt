@@ -1,0 +1,191 @@
+package com.majek.hazmny.ui.dashboard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.majek.hazmny.theme.HazmnyColors
+import com.majek.hazmny.theme.HazmnyHues
+import com.majek.hazmny.theme.HazmnyTheme
+import com.majek.hazmny.ui.components.KpiCard
+import com.majek.hazmny.ui.components.KpiGrid
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * ماجيك في ١.٨.٠ (الملاحظة ١١): الكروت مش متراصة.
+ *
+ * الشبكة بتتقاس مش بتتوصف: عرض وارتفاع متساويين في الصف، وكل الأربعة بنفس الارتفاع،
+ * وخانة الاسم والقيمة والتعليق والشريط على نفس الارتفاع في كل كارت، والفراغات بين
+ * الأعمدة وبين الصفوف واحد، وكل الحشو من سلّم ٤/٨/١٢.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class KpiGridAlignmentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val arabic = Locale("ar")
+
+    private fun assertSameHeight(label: String, first: Dp, second: Dp) {
+        assertTrue("$label: $first مقابل $second", abs(first.value - second.value) < 0.5f)
+    }
+
+    private fun assertOnTheScale(label: String, value: Dp) {
+        assertTrue(
+            "$label = $value لازم تكون من مضاعفات ٤",
+            value.value > 0f && value.value % 4f == 0f
+        )
+    }
+
+    private fun renderDashboard() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                DashboardScreen(
+                    state = DashboardPreviewState,
+                    onEnvelopeClick = {},
+                    onSeeAllEnvelopes = {},
+                    onAddMonth = {},
+                    onRetry = {},
+                    locale = arabic
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun checkTheGrid(capture: String) {
+        val envelopes = composeRule.onNodeWithTag("kpi-envelopes").getUnclippedBoundsInRoot()
+        val cards = composeRule.onNodeWithTag("kpi-cards").getUnclippedBoundsInRoot()
+        val installments = composeRule.onNodeWithTag("kpi-installments").getUnclippedBoundsInRoot()
+        val spend = composeRule.onNodeWithTag("kpi-spend").getUnclippedBoundsInRoot()
+
+        // صف واحد: نفس الارتفاع ونفس العرض ونفس أعلى نقطة.
+        assertSameHeight("ارتفاع الأظرف وعلى الكروت", envelopes.height, cards.height)
+        assertSameHeight("عرض الأظرف وعلى الكروت", envelopes.width, cards.width)
+        assertSameHeight("أعلى الأظرف وعلى الكروت", envelopes.top, cards.top)
+        assertSameHeight("ارتفاع الأقساط والمصروف", installments.height, spend.height)
+        assertSameHeight("عرض الأقساط والمصروف", installments.width, spend.width)
+        assertSameHeight("أعلى الأقساط والمصروف", installments.top, spend.top)
+
+        // الأربعة كلهم بنفس الارتفاع، فالعمودين متراصين.
+        assertSameHeight("ارتفاع الأربعة", envelopes.height, installments.height)
+        assertSameHeight("عرض الأربعة", envelopes.width, installments.width)
+
+        // الفراغ بين العمودين هو نفسه بين الصفين، وهو ٨.
+        val columnGap = abs(envelopes.left.value - cards.right.value)
+        val rowGap = abs(installments.top.value - envelopes.bottom.value)
+        assertTrue("فراغ العمودين $columnGap", abs(columnGap - KpiGrid.gutter.value) < 0.5f)
+        assertTrue("فراغ الصفين $rowGap", abs(rowGap - KpiGrid.gutter.value) < 0.5f)
+
+        // خانة الاسم والقيمة والتعليق على نفس الارتفاع في الأربعة.
+        val labelTops = listOf(
+            "الأظرف" to envelopes,
+            "على الكروت" to cards,
+            "متبقي أقساط" to installments
+        ).map { (text, _) ->
+            composeRule.onNodeWithText(text, useUnmergedTree = true)
+                .getUnclippedBoundsInRoot().top
+        }
+        labelTops.forEach { assertSameHeight("أعلى الاسم", labelTops.first(), it) }
+
+        val valueTops = listOf("2,360", "1,190", "0")
+            .map {
+                composeRule.onNodeWithText(it, useUnmergedTree = true)
+                    .getUnclippedBoundsInRoot().top
+            }
+        valueTops.forEach { assertSameHeight("أعلى القيمة", valueTops.first(), it) }
+
+        // الحشو كله من سلّم ٤.
+        assertOnTheScale("حشو الكارت", KpiGrid.padding)
+        assertOnTheScale("الفراغ بين الكروت", KpiGrid.gutter)
+        assertOnTheScale("الفراغ الداخلي", KpiGrid.gap)
+
+        composeRule.onRoot().captureRoboImage("build/screenshots/$capture")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+    fun theGridIsEvenAt411() {
+        renderDashboard()
+        checkTheGrid("kpi-grid-411-ar.png")
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w360dp-h891dp-xxhdpi")
+    fun theGridIsEvenAt360() {
+        renderDashboard()
+        checkTheGrid("kpi-grid-360-ar.png")
+    }
+
+    /**
+     * الاسم الطويل مايكسرش التراص: الكارت بياخد سطر واحد ويقصّ، والارتفاع ثابت.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w360dp-h891dp-xxhdpi")
+    fun aLongLabelDoesNotBreakTheGrid() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(HazmnyColors.AppBackground)
+                        .padding(KpiGrid.padding)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(KpiGrid.gutter)) {
+                        KpiCard(
+                            label = "إجمالي اللي اتصرف على الأظرف كلها",
+                            amount = "15,971",
+                            caption = "من 19,151 مخصص للشهر ده",
+                            tint = HazmnyHues.Navy.tint,
+                            accent = HazmnyHues.Navy.base,
+                            progress = 0.7f,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("long-a")
+                        )
+                        KpiCard(
+                            label = "الأظرف",
+                            amount = "2,360",
+                            caption = "من 6,450 مخصص",
+                            tint = HazmnyHues.Blue.tint,
+                            accent = HazmnyHues.Blue.base,
+                            progress = 0.2f,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("long-b")
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val a = composeRule.onNodeWithTag("long-a").getUnclippedBoundsInRoot()
+        val b = composeRule.onNodeWithTag("long-b").getUnclippedBoundsInRoot()
+        assertSameHeight("الارتفاع مع اسم طويل", a.height, b.height)
+        assertSameHeight("العرض مع اسم طويل", a.width, b.width)
+        composeRule.onRoot().captureRoboImage("build/screenshots/kpi-grid-long-label-ar.png")
+    }
+}

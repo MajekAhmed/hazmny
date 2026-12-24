@@ -34,6 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import com.majek.hazmny.ui.motion.HazmnyMotion
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyElevation
 import com.majek.hazmny.theme.HazmnyRadii
@@ -73,14 +75,39 @@ fun KpiCard(
     )
     val scale = 1f + (HazmnyMotion.PressScale - 1f) * press
 
+    // شبكة واحدة للأربعة: نفس الحشو ونفس الإيقاع الرأسي ونفس الشريط في نفس المكان من
+    // تحت، فالارتفاع ما بيعتمدش على طول النص. الأرقام كلها من سلّم ٨ نقط (٤ / ٨ / ١٢).
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val valueStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 18.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
+    val density = LocalDensity.current
+    fun lineHeight(style: androidx.compose.ui.text.TextStyle): Dp {
+        val height = style.lineHeight
+        val px = if (height.isSp) {
+            with(density) { height.toPx() }
+        } else {
+            with(density) { style.fontSize.toPx() * 1.25f }
+        }
+        return with(density) { px.toDp() }
+    }
+    val topRow = 16.dp
+    val labelSlot = lineHeight(labelStyle)
+    val valueSlot = lineHeight(valueStyle)
+    val captionSlot = lineHeight(labelStyle) * KpiGrid.captionLines
+    val cardHeight = KpiGrid.padding * 2 + topRow + KpiGrid.gap + labelSlot + KpiGrid.gap +
+        valueSlot + KpiGrid.gap + captionSlot + KpiGrid.gapBeforeBar + KpiGrid.barHeight
+
     Column(
         modifier = modifier
+            .height(cardHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
-            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .shadow(KpiGrid.elevation, RoundedCornerShape(KpiGrid.radius))
+            .clip(RoundedCornerShape(KpiGrid.radius))
             .background(tint)
             .then(
                 if (onClick != null) {
@@ -91,12 +118,13 @@ fun KpiCard(
                     )
                 } else Modifier
             )
-            .padding(horizontal = HazmnySpacing.sm, vertical = HazmnySpacing.sm)
+            .padding(horizontal = KpiGrid.padding, vertical = KpiGrid.padding)
     ) {
-        // The icon, the way in and then the label on its own line: sharing one line with
-        // the tile and the chevron left the label about 30dp on a 360dp phone, which is
-        // how it ended up ellipsized to "الم...".
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // السطر العلوي محجوز بنفس الارتفاع في الأربعة، فالسهم بيلاقي مكانه في كل كارت.
+        Row(
+            modifier = Modifier.height(topRow),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (icon != null) {
                 IconTile(icon = icon, color = accent, size = 26.dp(), radius = 9.dp())
             }
@@ -110,52 +138,70 @@ fun KpiCard(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp()))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = HazmnyColors.TextSecondary,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(2.dp()))
-        MoneyText(
-            text = amount,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold
-            ),
-            color = accent
-        )
-        if (caption != null) {
-            Spacer(Modifier.height(2.dp()))
+        Spacer(Modifier.height(KpiGrid.gap))
+        Box(modifier = Modifier.height(labelSlot), contentAlignment = Alignment.CenterStart) {
             Text(
-                text = caption,
-                style = MaterialTheme.typography.labelSmall,
+                text = label,
+                style = labelStyle,
                 color = HazmnyColors.TextSecondary,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
-        if (progress != null) {
-            Spacer(Modifier.height(6.dp()))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp())
-                    .clip(RoundedCornerShape(50))
-                    .background(HazmnyColors.AppBackground)
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(50))
-                        .background(accent)
+        Spacer(Modifier.height(KpiGrid.gap))
+        Box(modifier = Modifier.height(valueSlot), contentAlignment = Alignment.CenterStart) {
+            MoneyText(
+                text = amount,
+                style = valueStyle,
+                color = accent
+            )
+        }
+        Spacer(Modifier.height(KpiGrid.gap))
+        // خانة التعليق محجوزة لسطرين دايماً، حتى لو النص سطر واحد، عشان الشريط مايتحركش.
+        Box(modifier = Modifier.height(captionSlot), contentAlignment = Alignment.TopStart) {
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = labelStyle,
+                    color = HazmnyColors.TextSecondary,
+                    maxLines = KpiGrid.captionLines,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
+        Spacer(Modifier.height(KpiGrid.gapBeforeBar))
+        // الشريط على مسافة واحدة من تحت في كل الأربعة، موجود حتى لو مفيش نسبة.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(KpiGrid.barHeight)
+                .clip(RoundedCornerShape(50))
+                .background(HazmnyColors.AppBackground)
+        ) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth((progress ?: 0f).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
+                    .background(accent)
+            )
+        }
     }
+}
+
+/**
+ * مقاسات شبكة الكروت، في مكان واحد. سلّم ٨ نقط: ٤ للحشو الداخلي بين العناصر، ٨ للفراغ
+ * بين الكروت وقبل الشريط، ١٢ حشو الكارت. نصف قطر واحد وظل واحد للأربعة.
+ */
+object KpiGrid {
+    val gutter = HazmnySpacing.xs      // 8
+    val padding = HazmnySpacing.sm     // 12
+    val gap = HazmnySpacing.xxs        // 4
+    val gapBeforeBar = HazmnySpacing.xs // 8
+    val barHeight = 6.dp
+    val captionLines = 2
+    val radius = HazmnyRadii.card
+    val elevation = HazmnyElevation.card
 }
 
 private fun Int.dp() = androidx.compose.ui.unit.Dp(this.toFloat())
