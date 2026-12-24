@@ -32,6 +32,9 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +83,7 @@ import com.majek.hazmny.ui.style.MoneyText
 import com.majek.hazmny.ui.style.paymentMethodAccent
 import com.majek.hazmny.ui.style.paymentMethodLabel
 import com.majek.hazmny.theme.HazmnyHues
+import com.majek.hazmny.theme.HueFamily
 import com.majek.hazmny.ui.preview.PreviewMonth
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.EnvelopeStatus
@@ -90,6 +94,8 @@ import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
 import com.majek.hazmny.theme.RedAlert
 import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatDayMonth
+import com.majek.hazmny.ui.format.formatMonthYear
 import com.majek.hazmny.ui.format.formatNumber
 import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.motion.HazmnyMotion
@@ -124,6 +130,12 @@ fun DashboardScreen(
     onOpenSetupStep: (Int) -> Unit = {},
     /** The fifth row: record the first expense. */
     onRecordFirstExpense: () -> Unit = {},
+    /** الشريط السريع: إضافة مصروف. نفس اللي الزرار العايم بيعمله. */
+    onAddExpense: () -> Unit = onRecordFirstExpense,
+    /** بحث: الحركات هي اللي فيها خانة البحث. */
+    onOpenSearch: () -> Unit = {},
+    /** نسخة احتياطية: بيفتح الإعدادات على قسم النسخة. */
+    onOpenBackup: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
     /** The month chip in the salary card opens the month sheet. */
     onOpenMonthSheet: () -> Unit = {},
@@ -153,6 +165,9 @@ fun DashboardScreen(
                 locale = locale,
                 onOpenSetupStep = onOpenSetupStep,
                 onRecordFirstExpense = onRecordFirstExpense,
+                onAddExpense = onAddExpense,
+                onOpenSearch = onOpenSearch,
+                onOpenBackup = onOpenBackup,
                 onDismissSetup = onDismissSetup,
                 onOpenMonthSheet = onOpenMonthSheet,
                 onOpenCard = onOpenCard,
@@ -176,6 +191,9 @@ private fun DashboardContent(
     onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
+    onAddExpense: () -> Unit = onRecordFirstExpense,
+    onOpenSearch: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
     onOpenMonthSheet: () -> Unit = {},
     onOpenCard: () -> Unit = {},
@@ -210,6 +228,13 @@ private fun DashboardContent(
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         item { MonthPulse(state = state) }
+        item {
+            QuickActions(
+                onAddExpense = onAddExpense,
+                onSearch = onOpenSearch,
+                onBackup = onOpenBackup
+            )
+        }
         if (state.setup.visible) {
             item {
                 SetupChecklistCard(
@@ -236,6 +261,14 @@ private fun DashboardContent(
                 )
             }
         }
+        item {
+            NearestInstallmentCard(
+                state = state,
+                locale = locale,
+                onOpenInstallments = onOpenInstallments
+            )
+        }
+        item { ExtrasLink(amountPiastres = state.extraSpentPiastres, onClick = onOpenExtra) }
         item {
             SpendingDonut(
                 state = state,
@@ -376,18 +409,22 @@ private fun AvailableHero(
             style = MaterialTheme.typography.labelSmall
         )
         Spacer(Modifier.height(2.dp))
-        // The payday line the old card carried: the month is a cycle, and the day it turns
-        // over is part of reading the figure above.
-        Text(
-            text = stringResource(
-                R.string.dashboard_payday_line,
-                state.payday.toString(),
-                formatPiastres(state.remainingPiastres),
-                stringResource(R.string.currency_egp)
-            ),
-            color = HazmnyColors.TextSecondary,
-            style = MaterialTheme.typography.labelSmall
-        )
+        // سطر الفترة: الشهر دورة من يوم القبض للي قبله، فالسطر بيقول الأيام اللي بيغطيها.
+        // حلّ محل سطر «يوم القبض · متبقي الشهر» لأنه كان بيكرّر الرقم الكبير فوقه.
+        val periodStart = state.periodStart
+        val periodEnd = state.periodEnd
+        if (periodStart != null && periodEnd != null) {
+            Text(
+                text = stringResource(
+                    R.string.dashboard_period_line,
+                    formatDayMonth(periodStart, locale),
+                    formatDayMonth(periodEnd, locale)
+                ),
+                color = HazmnyColors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.testTag("period-line")
+            )
+        }
         // Where the month stands, in two chips: the day of the cycle and the days left to
         // the next payday. Both come from the same window the bar is drawn from.
         if (state.dayOfPeriod > 0 && state.periodLengthDays > 0) {
@@ -536,6 +573,177 @@ private fun PulseStat(label: String, value: String, tag: String, modifier: Modif
             style = MaterialTheme.typography.titleSmall,
             color = HazmnyColors.TextPrimary,
             modifier = Modifier.testTag(tag)
+        )
+    }
+}
+
+/**
+ * التلات أزرار السريعة تحت «نبض الشهر»: إضافة مصروف، بحث، نسخة احتياطية.
+ * تلات كروت بنفس العرض، كل واحد بأيقونة على تينت هويته والاسم تحتها.
+ */
+@Composable
+private fun QuickActions(
+    onAddExpense: () -> Unit,
+    onSearch: () -> Unit,
+    onBackup: () -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+        QuickAction(
+            label = stringResource(R.string.dashboard_quick_add),
+            icon = Icons.Rounded.Add,
+            hue = HazmnyHues.Blue,
+            tag = "quick-add",
+            onClick = onAddExpense,
+            modifier = Modifier.weight(1f)
+        )
+        QuickAction(
+            label = stringResource(R.string.dashboard_quick_search),
+            icon = Icons.Rounded.Search,
+            hue = HazmnyHues.Green,
+            tag = "quick-search",
+            onClick = onSearch,
+            modifier = Modifier.weight(1f)
+        )
+        QuickAction(
+            label = stringResource(R.string.dashboard_quick_backup),
+            icon = Icons.Rounded.FileDownload,
+            hue = HazmnyHues.Violet,
+            tag = "quick-backup",
+            onClick = onBackup,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun QuickAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    hue: HueFamily,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .background(SurfaceWhite)
+            .clickable(onClick = onClick)
+            .padding(vertical = HazmnySpacing.sm, horizontal = HazmnySpacing.xxs)
+            .testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconTile(icon = icon, color = hue.base, size = 40.dp, radius = HazmnyRadii.chip)
+        Spacer(Modifier.height(HazmnySpacing.xxs))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * أقرب قسط: القسط اللي بيخلص قبل الكل، وجنبه زرار «أضف قسط».
+ * القسط مالوش يوم استحقاق في الموديل (عنده تاريخ نهاية بس)، فالكارت بيقول آخر قسط
+ * إمتى بدل ما يخترع تاريخ مستحق.
+ */
+@Composable
+private fun NearestInstallmentCard(
+    state: DashboardUiState,
+    locale: Locale,
+    onOpenInstallments: () -> Unit
+) {
+    val name = state.nearestInstallmentName
+    val lastDate = state.nearestInstallmentLastDate
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .background(SurfaceWhite)
+            .clickable(onClick = onOpenInstallments)
+            .padding(horizontal = HazmnySpacing.md, vertical = HazmnySpacing.sm)
+            .testTag("nearest-installment"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconTile(
+            icon = Icons.Rounded.CalendarMonth,
+            color = HazmnyHues.Violet.base,
+            size = 40.dp,
+            radius = HazmnyRadii.chip
+        )
+        Spacer(Modifier.width(HazmnySpacing.sm))
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+            Text(
+                text = stringResource(R.string.dashboard_nearest_installment),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (name == null || lastDate == null) {
+                    stringResource(R.string.dashboard_nearest_installment_empty)
+                } else {
+                    stringResource(
+                        R.string.dashboard_nearest_installment_line,
+                        name,
+                        formatPiastres(state.nearestInstallmentAmountPiastres),
+                        stringResource(R.string.currency_egp),
+                        formatMonthYear(lastDate.monthValue, lastDate.year, locale)
+                    )
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary,
+                modifier = Modifier.testTag("nearest-installment-line")
+            )
+        }
+        Spacer(Modifier.width(HazmnySpacing.sm))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(HazmnyHues.Violet.base)
+                .clickable(onClick = onOpenInstallments)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag("nearest-installment-add"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.dashboard_add_installment),
+                color = SurfaceWhite,
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+    }
+}
+
+/** «عرض المصاريف الإضافية»: الطريق لصفحة الإضافي، سطر لوحده تحت كارت أقرب قسط. */
+@Composable
+private fun ExtrasLink(amountPiastres: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyRadii.chip))
+            .clickable(onClick = onClick)
+            .padding(vertical = HazmnySpacing.xxs)
+            .testTag("dashboard-extras-link"),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (amountPiastres > 0L) {
+                stringResource(
+                    R.string.dashboard_extras_link_amount,
+                    formatPiastres(amountPiastres),
+                    stringResource(R.string.currency_egp)
+                )
+            } else {
+                stringResource(R.string.dashboard_extras_link)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = HazmnyHues.Orange.base
         )
     }
 }
@@ -1145,16 +1353,8 @@ private fun SummaryCounters(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        // مصروف إضافي used to be reached through the remaining card; it keeps its way in.
-        Text(
-            text = stringResource(R.string.dashboard_extras_link),
-            style = MaterialTheme.typography.labelMedium,
-            color = HazmnyColors.BlueAccent,
-            modifier = Modifier
-                .clip(RoundedCornerShape(HazmnyRadii.chip))
-                .clickable(onClick = onOpenExtra)
-                .padding(horizontal = HazmnySpacing.xs, vertical = HazmnySpacing.xxs)
-        )
+        // مصروف إضافي بقى سطره لوحده تحت كارت «أقرب قسط» (ExtrasLink)، عشان الترتيب
+        // اللي في الديزاين: الأربعة كروت، أقرب قسط، الرابط، وبعده الدونات.
     }
 }
 /**

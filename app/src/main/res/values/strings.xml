@@ -516,4 +516,13 @@
     <string name="dashboard_pulse_last_today">Last spend today</string>
     <string name="dashboard_pulse_average">Daily average</string>
     <string name="dashboard_pulse_days_left">Days left</string>
+    <string name="dashboard_period_line">From %1$s to %2$s</string>
+    <string name="dashboard_quick_add">Add a spend</string>
+    <string name="dashboard_quick_search">Search</string>
+    <string name="dashboard_quick_backup">Backup</string>
+    <string name="dashboard_nearest_installment">Next installment</string>
+    <string name="dashboard_nearest_installment_empty">No installments running · nothing due</string>
+    <string name="dashboard_nearest_installment_line">%1$s · %2$s %3$s · last one %4$s</string>
+    <string name="dashboard_extras_link_amount">See extra expenses %1$s %2$s</string>
+    <string name="dashboard_add_installment">Add installment</string>
 </resources>

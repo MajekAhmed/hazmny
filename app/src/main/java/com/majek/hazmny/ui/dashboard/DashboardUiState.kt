@@ -45,6 +45,14 @@ data class DashboardUiState(
     /** مفيش محافظ متسجلة لسه، فالكارت مايظهرش برقم صفر مضلل. */
     val hasWallets: Boolean = false,
     val installmentsCount: Int = 0,
+    /**
+     * أقرب قسط: the installment that finishes soonest. An installment carries an end date and
+     * no due day, so «أقرب» means the nearest end - the next one that will stop.
+     * Null when nothing is running, which is the card's empty state.
+     */
+    val nearestInstallmentName: String? = null,
+    val nearestInstallmentAmountPiastres: Long = 0L,
+    val nearestInstallmentLastDate: java.time.LocalDate? = null,
 
     /** What went on the cards this month, and the bills due on them. */
     val cardSpentPiastres: Long = 0L,

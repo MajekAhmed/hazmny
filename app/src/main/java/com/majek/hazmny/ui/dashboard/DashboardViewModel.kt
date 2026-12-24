@@ -83,6 +83,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         )
         val recent = repository.getRecentActivity(month.id)
         val installments = repository.getInstallmentsOutstanding()
+        // نفس الصفوف اللي الخطوة الرابعة بتقراها، عشان كارت «أقرب قسط» مايخالفش الشاشة.
+        val installmentRows = repository.getInstallments()
         // نفس الحساب اللي شاشة المحافظ بتقراه: مصدر واحد، فالكارت والرقم مايختلفوش.
         val wallets = repository.walletBalances()
         val walletsTotal = WalletMath.total(wallets)
@@ -102,13 +104,19 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             // من نفس الصفوف اللي الشاشة بترسمها: ظرف محذوف مايخليش الخطوة «خلصت».
             envelopesDone = balances.any { it.allocatedPiastres > 0L },
             obligationsDone = repository.getOnlineObligations().any { it.isActive },
-            installmentsDone = repository.getInstallments().isNotEmpty(),
+            installmentsDone = installmentRows.isNotEmpty(),
             firstExpenseDone = recent.isNotEmpty()
         )
 
         // The next month begins the day the payday comes round again. Until that day the banner
         // stays away; after it, and while that month does not exist yet, it offers to start it.
         val today = LocalDate.now()
+        // أقرب قسط = اللي تاريخ نهايته أقرب. القسط مالوش يوم استحقاق في الموديل،
+        // فماينفعش نقول «مستحق يوم كام»؛ بنقول آخر قسط إمتى.
+        val nearestInstallment = installmentRows
+            .mapNotNull { row -> row.endDate?.let { row to it } }
+            .filter { (_, end) -> !end.isBefore(today.withDayOfMonth(1)) }
+            .minByOrNull { (_, end) -> end }
         val periodStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
         val nextStart = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
         val periodEnd = nextStart.minusDays(1)
@@ -152,6 +160,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             walletsTotalPiastres = walletsTotal,
             hasWallets = repository.walletCutOff() != null || wallets.any { it.piastres != 0L },
             installmentsCount = installments.count,
+            nearestInstallmentName = nearestInstallment?.first?.name,
+            nearestInstallmentAmountPiastres = nearestInstallment?.first?.amount ?: 0L,
+            nearestInstallmentLastDate = nearestInstallment?.second,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
             cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,

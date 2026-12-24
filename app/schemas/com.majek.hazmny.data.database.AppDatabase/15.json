@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 15,
-    "identityHash": "ffb309f29401c0d81e58ad00d8ec10be",
+    "identityHash": "ab4bf09d1ef0686f0be91528ccbd9727",
     "entities": [
       {
         "tableName": "Month",
@@ -546,7 +546,7 @@
       },
       {
         "tableName": "EnvelopeEntry",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `month_envelope_id` INTEGER NOT NULL, `description` TEXT NOT NULL, `amount` INTEGER NOT NULL, `date` INTEGER NOT NULL, `payment_method` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, FOREIGN KEY(`month_envelope_id`) REFERENCES `MonthEnvelope`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `month_envelope_id` INTEGER NOT NULL, `description` TEXT NOT NULL, `amount` INTEGER NOT NULL, `date` INTEGER NOT NULL, `payment_method` TEXT, `is_adjustment` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, FOREIGN KEY(`month_envelope_id`) REFERENCES `MonthEnvelope`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -583,6 +583,12 @@
             "columnName": "payment_method",
             "affinity": "TEXT",
             "notNull": false
+          },
+          {
+            "fieldPath": "isAdjustment",
+            "columnName": "is_adjustment",
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "createdAt",
@@ -1289,7 +1295,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ffb309f29401c0d81e58ad00d8ec10be')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ab4bf09d1ef0686f0be91528ccbd9727')"
     ]
   }
 }

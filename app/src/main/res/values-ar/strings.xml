@@ -528,4 +528,16 @@
     <string name="dashboard_pulse_last_today">آخر حركة اليوم</string>
     <string name="dashboard_pulse_average">متوسط اليوم</string>
     <string name="dashboard_pulse_days_left">أيام متبقية</string>
+    <!-- سطر الفترة: الأيام اللي الشهر ده بيغطيها، من يوم القبض ليوم اللي قبله. -->
+    <string name="dashboard_period_line">من %1$s لـ %2$s</string>
+    <!-- التلات أزرار السريعة تحت نبض الشهر. -->
+    <string name="dashboard_quick_add">إضافة مصروف</string>
+    <string name="dashboard_quick_search">بحث</string>
+    <string name="dashboard_quick_backup">نسخة احتياطية</string>
+    <!-- أقرب قسط: اللي بيخلص قبل الكل، ومالوش يوم استحقاق فبنقول آخر قسط إمتي. -->
+    <string name="dashboard_nearest_installment">أقرب قسط</string>
+    <string name="dashboard_nearest_installment_empty">مفيش أقساط شغالة · مفيش استحقاق جاي</string>
+    <string name="dashboard_nearest_installment_line">%1$s · %2$s %3$s · آخر قسط %4$s</string>
+    <string name="dashboard_extras_link_amount">عرض المصاريف الإضافية %1$s %2$s</string>
+    <string name="dashboard_add_installment">أضف قسط</string>
 </resources>

@@ -154,6 +154,12 @@ object Routes {
     const val MonthsHistory = "months_history"
     const val Settings = "settings"
 
+    /**
+     * نفس شاشة الإعدادات، بس بتفتح على قسم النسخة الاحتياطية. زرار «نسخة احتياطية»
+     * في الرئيسية بيدخل من هنا، فالزرار بيوصل للقسم اللي اسمه عليه مش لأول الشاشة.
+     */
+    fun settingsBackup(): String = "settings?focus=backup"
+
     /** التقارير: the last months as a line and by envelope, reached from الرئيسية. */
     const val Reports = "reports"
 
@@ -438,6 +444,11 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onAddMonth = { navController.navigate(Routes.onboarding(1)) },
                     onOpenSetupStep = { step -> navController.navigate(Routes.onboarding(step)) },
                     onRecordFirstExpense = { showAddSheet = true },
+                    // الشريط السريع: نفس اللي الزرار العايم بيعمله، والبحث في الحركات،
+                    // والنسخة الاحتياطية بتفتح الإعدادات على قسمها.
+                    onAddExpense = { showAddSheet = true },
+                    onOpenSearch = { navController.navigateToTab(Routes.History) },
+                    onOpenBackup = { navController.navigate(Routes.settingsBackup()) },
                     onStartNewMonth = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
@@ -582,7 +593,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                 )
             }
             composable(
-                route = Routes.Settings,
+                route = "settings?focus={focus}",
+                arguments = listOf(
+                    navArgument("focus") { type = NavType.StringType; defaultValue = "" }
+                ),
                 enterTransition = {
                     slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Start,
@@ -595,8 +609,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                         animationSpec = tween(HazmnyMotion.ScreenDuration)
                     )
                 }
-            ) {
+            ) { entry ->
                 SettingsRoute(
+                    focusBackup = entry.arguments?.getString("focus") == "backup",
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
                     onOpenPrivacy = { navController.navigate(Routes.Privacy) },
@@ -639,6 +654,9 @@ private fun DashboardRoute(
     onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
+    onAddExpense: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
@@ -697,6 +715,9 @@ private fun DashboardRoute(
         onOpenInstallments = onOpenInstallments,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
+        onAddExpense = { onAddExpense() },
+        onOpenSearch = { onOpenSearch() },
+        onOpenBackup = { onOpenBackup() },
         onDismissSetup = {
             SetupPrefs.setDismissed(context, true)
             setupDismissed = true
@@ -729,6 +750,7 @@ private fun DashboardRoute(
 /** Wires the settings ViewModel to the settings screen. */
 @Composable
 private fun SettingsRoute(
+    focusBackup: Boolean = false,
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
@@ -747,6 +769,7 @@ private fun SettingsRoute(
     val state by viewModel.state.collectAsState()
 
     SettingsRouteContent(
+        focusBackup = focusBackup,
         onOpenIncome = onOpenIncome,
         onOpenWallets = onOpenWallets,
         onOpenAbout = onOpenAbout,
