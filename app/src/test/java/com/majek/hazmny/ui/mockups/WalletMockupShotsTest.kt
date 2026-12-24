@@ -83,6 +83,8 @@ class WalletMockupShotsTest {
                         }
                         Spacer(Modifier.height(12.dp))
                         TotalCard()
+                        Spacer(Modifier.height(10.dp))
+                        BridgeLine()
                         Spacer(Modifier.height(14.dp))
                         WalletCard(
                             name = "كاش",
@@ -184,7 +186,9 @@ class WalletMockupShotsTest {
                             Spacer(Modifier.height(12.dp))
                             Field(label = "التاريخ", value = "26 ديسمبر 2026")
                             Spacer(Modifier.height(10.dp))
-                            Field(label = "ملاحظة (اختياري)", value = "سحب من البنك")
+                            Field(label = "مربوط بظرف (اختياري)", value = "مصروف البيت")
+                            Spacer(Modifier.height(10.dp))
+                            Field(label = "ملاحظة (اختياري)", value = "سحب للصرف اليومي")
                             Spacer(Modifier.height(14.dp))
                             Box(
                                 modifier = Modifier
@@ -195,7 +199,9 @@ class WalletMockupShotsTest {
                             ) {
                                 Text(
                                     text = "التحويل مش مصروف: بيحرّك فلوس بين محافظك بس، " +
-                                        "ومابيتحسبش في المنصرف ولا في الأظرف ولا في الدونات.",
+                                        "ومابيتحسبش في المنصرف ولا في الدونات. وربطه بظرف " +
+                                        "بيقول الفلوس دي من مخصص إيه — من غير ما يخصم من " +
+                                        "الظرف، لأن الخصم بيحصل وقت ما تصرف فعلاً.",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = HazmnyColors.NavyPrimary
                                 )
@@ -219,6 +225,65 @@ class WalletMockupShotsTest {
             }
         }
         composeRule.onRoot().captureRoboImage("build/screenshots/mockup-transfer-ar.png")
+    }
+
+    // ------------------------------------------------------------------ short wallet
+
+    @Test
+    fun shortCashWallet() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                MockScreen {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            text = "المحافظ",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        TotalCard()
+                        Spacer(Modifier.height(10.dp))
+                        BridgeLine()
+                        Spacer(Modifier.height(14.dp))
+                        WalletCard(
+                            name = "كاش",
+                            amount = -10_000L,
+                            caption = "صرفت أكتر من اللي في جيبك · حوّل من البنك",
+                            accent = RedAlert
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        WalletCard(
+                            name = "حساب البنك",
+                            amount = 1_000_000L,
+                            caption = "الراتب بينزل هنا · 10,000 ج.م يوم 25",
+                            accent = BlueAccent
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = {},
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HazmnyColors.NavyPrimary
+                            )
+                        ) {
+                            Text("حوّل 500 من البنك للكاش", fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "الكاش بالسالب معناه إنك صرفت من فلوس مش في جيبك. " +
+                                "التطبيق بيقولها بصراحة بدل ما يخفيها، والحل تحويل من البنك.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/mockup-short-cash-ar.png")
     }
 
     // ------------------------------------------------------------------ opening balance
@@ -325,6 +390,28 @@ class WalletMockupShotsTest {
                 text = "كاش + بنك − اللي على الكارت",
                 style = MaterialTheme.typography.labelSmall,
                 color = HazmnyColors.SurfaceWhite.copy(alpha = 0.75f)
+            )
+        }
+    }
+
+    /**
+     * السطر اللي بيفرّق بين الميزانية والفلوس: متبقي الأظرف رقم تخطيط، والفلوس اللي
+     * في إيدك رقم تاني. بيعرضوا جنب بعض بالكلام، ومابيتجمعوش في رقم واحد.
+     */
+    @Composable
+    private fun BridgeLine() {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(HazmnyColors.OnlineLight)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "متبقي الأظرف 5,500 · في إيدك 2,450 · الفرق 3,050 لسه في البنك",
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.NavyPrimary
             )
         }
     }
