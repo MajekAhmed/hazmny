@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.majek.hazmny.data.Wallet
+import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyTheme
 import org.junit.Rule
@@ -52,7 +53,19 @@ class WalletsScreenshotTest {
         payday = 25,
         cardDuePiastres = 200_000L,
         cardAvailablePiastres = 300_000L,
-        cardLimitPiastres = 500_000L
+        cardLimitPiastres = 500_000L,
+        lastMovements = mapOf(
+            Wallet.CASH to HazmnyRepository.WalletMovement(
+                description = "بقالة",
+                piastres = 12_000L,
+                date = java.time.LocalDate.of(2026, 12, 26)
+            ),
+            Wallet.BANK to HazmnyRepository.WalletMovement(
+                description = "إيجار",
+                piastres = 500_000L,
+                date = java.time.LocalDate.of(2026, 12, 25)
+            )
+        )
     )
 
     @Test
