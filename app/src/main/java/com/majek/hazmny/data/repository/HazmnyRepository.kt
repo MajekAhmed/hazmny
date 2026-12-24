@@ -1030,6 +1030,36 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         }
     }
 
+    /** حركة محفظة واحدة، للعرض: الوصف والمبلغ والتاريخ. */
+    data class WalletMovement(
+        val description: String,
+        val piastres: Long,
+        val date: LocalDate
+    )
+
+    /**
+     * آخر حركة في كل محفظة، من كل المصادر اللي بتحرّك رصيد: مصاريف الأظرف، الإضافي،
+     * والتحويلات. الصفوف بتيجي مرتبة، وأول صف لكل محفظة هو الأحدث.
+     */
+    suspend fun lastWalletMovements(): Map<Wallet, WalletMovement> {
+        val asOf = walletCutOff() ?: return emptyMap()
+        val rows = walletDao.lastEnvelopeMovementsAfter(asOf) +
+            walletDao.lastExtraMovementsAfter(asOf) +
+            walletDao.lastTransfersAfter(asOf)
+        val latest = mutableMapOf<Wallet, WalletMovement>()
+        rows.sortedByDescending { it.date }.forEach { row ->
+            val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+            if (latest[wallet] == null && row.description.isNotBlank()) {
+                latest[wallet] = WalletMovement(
+                    description = row.description,
+                    piastres = row.amount,
+                    date = row.date
+                )
+            }
+        }
+        return latest
+    }
+
     /** اللي مالوش طريقة دفع: بيتعرض ومابيدخلش أي رصيد. */
     suspend fun unspecifiedWalletSpend(): Pair<Int, Long> {
         val asOf = walletCutOff() ?: return 0 to 0L

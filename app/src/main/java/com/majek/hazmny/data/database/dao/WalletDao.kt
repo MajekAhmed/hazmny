@@ -8,6 +8,14 @@ import com.majek.hazmny.data.database.entities.WalletOpening
 import com.majek.hazmny.data.database.entities.WalletTransfer
 import java.time.LocalDate
 
+/** حركة واحدة في محفظة: الوصف والمبلغ والتاريخ، لسطر «آخر حركة». */
+data class WalletMovementRow(
+    val wallet: String,
+    val description: String,
+    val amount: Long,
+    val date: LocalDate
+)
+
 /** صف مجموع لحركة من محفظة واحدة. */
 data class WalletFlowRow(
     val wallet: String,
@@ -106,6 +114,42 @@ interface WalletDao {
         """
     )
     suspend fun billsPaidAfter(afterMillis: Long): List<WalletFlowRow>
+
+    // ---------------------------------------------------------------- last movement
+
+    /**
+     * آخر حركة في كل محفظة: اللي بتتعرض تحت اسم المحفظة في شاشة المحافظ. الصفوف بتيجي
+     * مرتبة بالأحدث، والكود بياخد أول صف لكل محفظة — مفيش داعي لاستعلام لكل محفظة.
+     */
+    @Query(
+        """
+        SELECT payment_method AS wallet, description AS description, amount AS amount, date AS date
+        FROM EnvelopeEntry
+        WHERE deleted_at IS NULL AND is_adjustment = 0 AND payment_method IS NOT NULL AND date > :after
+        ORDER BY date DESC, id DESC
+        """
+    )
+    suspend fun lastEnvelopeMovementsAfter(after: LocalDate): List<WalletMovementRow>
+
+    @Query(
+        """
+        SELECT payment_method AS wallet, description AS description, amount AS amount, date AS date
+        FROM ExtraExpense
+        WHERE deleted_at IS NULL AND payment_method IS NOT NULL AND date > :after
+        ORDER BY date DESC, id DESC
+        """
+    )
+    suspend fun lastExtraMovementsAfter(after: LocalDate): List<WalletMovementRow>
+
+    @Query(
+        """
+        SELECT from_wallet AS wallet, COALESCE(note, '') AS description, amount AS amount, date AS date
+        FROM WalletTransfer
+        WHERE deleted_at IS NULL AND date > :after
+        ORDER BY date DESC, id DESC
+        """
+    )
+    suspend fun lastTransfersAfter(after: LocalDate): List<WalletMovementRow>
 
     // ---------------------------------------------------------------- money coming in
 

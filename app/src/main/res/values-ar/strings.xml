@@ -487,4 +487,5 @@
     <string name="wallets_opening_edit">تعديل أرصدة البداية</string>
     <string name="dashboard_kpi_wallets">إجمالي اللي معاك</string>
     <string name="dashboard_kpi_wallets_caption">كاش + بنك − اللي على الكارت</string>
+    <string name="wallets_last_movement">آخر حركة: %1$s %2$s ج.م · %3$s</string>
 </resources>

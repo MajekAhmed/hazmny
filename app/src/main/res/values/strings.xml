@@ -476,4 +476,5 @@
     <string name="wallets_opening_edit">Edit opening balances</string>
     <string name="dashboard_kpi_wallets">Total you have</string>
     <string name="dashboard_kpi_wallets_caption">Cash + bank − what is on the card</string>
+    <string name="wallets_last_movement">Last movement: %1$s %2$s EGP · %3$s</string>
 </resources>

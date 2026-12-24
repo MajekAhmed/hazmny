@@ -52,6 +52,7 @@ import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.theme.HazmnyRadii
 import com.majek.hazmny.theme.HazmnySpacing
+import com.majek.hazmny.ui.format.formatDayMonth
 import com.majek.hazmny.ui.format.formatNumber
 import com.majek.hazmny.ui.format.formatPiastres
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,9 @@ data class WalletsUiState(
     val payday: Int = 0,
     val cardDuePiastres: Long = 0L,
     val cardAvailablePiastres: Long? = null,
-    val cardLimitPiastres: Long? = null
+    val cardLimitPiastres: Long? = null,
+    /** آخر حركة في كل محفظة، لسطر تحت الاسم. */
+    val lastMovements: Map<Wallet, HazmnyRepository.WalletMovement> = emptyMap()
 ) {
     fun line(wallet: Wallet): WalletLine? = lines.firstOrNull { it.wallet == wallet }
 
@@ -185,7 +188,8 @@ private suspend fun loadWallets(repository: HazmnyRepository): WalletsUiState {
         payday = month?.salaryDay ?: 0,
         cardDuePiastres = summary?.usedThisMonthPiastres ?: 0L,
         cardAvailablePiastres = summary?.availablePiastres,
-        cardLimitPiastres = summary?.limitPiastres
+        cardLimitPiastres = summary?.limitPiastres,
+        lastMovements = repository.lastWalletMovements()
     )
 }
 
@@ -405,13 +409,34 @@ private fun WalletCard(
         Wallet.BANK -> HazmnyHues.Blue
         Wallet.CARD -> HazmnyHues.Slate
     }
+    val lastMovement = state.lastMovements[wallet]
     val caption = when (wallet) {
-        Wallet.CASH -> stringResource(
-            R.string.wallets_cash_caption,
-            formatPiastres(line?.inPiastres ?: 0L),
-            formatPiastres(line?.outPiastres ?: 0L)
-        )
-        Wallet.BANK -> if (state.salaryPiastres > 0L) {
+        Wallet.CASH -> if (lastMovement != null) {
+            stringResource(
+                R.string.wallets_last_movement,
+                lastMovement.description,
+                formatPiastres(lastMovement.piastres),
+                formatDayMonth(lastMovement.date, locale)
+            ) + " · " + stringResource(
+                R.string.wallets_cash_caption,
+                formatPiastres(line?.inPiastres ?: 0L),
+                formatPiastres(line?.outPiastres ?: 0L)
+            )
+        } else {
+            stringResource(
+                R.string.wallets_cash_caption,
+                formatPiastres(line?.inPiastres ?: 0L),
+                formatPiastres(line?.outPiastres ?: 0L)
+            )
+        }
+        Wallet.BANK -> if (lastMovement != null) {
+            stringResource(
+                R.string.wallets_last_movement,
+                lastMovement.description,
+                formatPiastres(lastMovement.piastres),
+                formatDayMonth(lastMovement.date, locale)
+            )
+        } else if (state.salaryPiastres > 0L) {
             stringResource(
                 R.string.wallets_bank_caption,
                 formatPiastres(state.salaryPiastres),
