@@ -43,6 +43,34 @@ class CarryOverTest {
     }
 
     @Test
+    fun anAdjustmentUpIsCarriedWithTheLeftover() {
+        // مخصص ١٠٠٠، صرف ٢٠٠، تسوية +٣٠٠ (لقى أكتر) → المتبقي المعروض ٥٠٠
+        assertEquals(
+            1_500_00L,
+            CarryOver.allocation(
+                previousAllocationPiastres = 1_000_00L,
+                previousSpentPiastres = 200_00L,
+                previousAdjustmentPiastres = 300_00L,
+                enabled = true
+            )
+        )
+    }
+
+    @Test
+    fun anAdjustmentDownIsCarriedWithTheLeftover() {
+        // مخصص ١٠٠٠، صرف ٢٠٠، تسوية −٣٠٠ (لقى أقل) → المتبقي المعروض ١١٠٠
+        assertEquals(
+            2_100_00L,
+            CarryOver.allocation(
+                previousAllocationPiastres = 1_000_00L,
+                previousSpentPiastres = 200_00L,
+                previousAdjustmentPiastres = -300_00L,
+                enabled = true
+            )
+        )
+    }
+
+    @Test
     fun anOverspentEnvelopeStopsAtZeroInsteadOfGoingNegative() {
         assertEquals(
             0L,

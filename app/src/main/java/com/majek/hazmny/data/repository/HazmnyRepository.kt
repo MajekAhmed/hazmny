@@ -385,9 +385,16 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
-    /** What each envelope of a month spent, keyed by the envelope, in one query. */
+    /**
+     * What each envelope of a month spent, keyed by the envelope, in one query. تسوية rows are
+     * left out: a correction is not a purchase.
+     */
     suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> =
         envelopeEntryDao.getSpentByEnvelope(monthId).associate { it.envelopeId to it.spent }
+
+    /** What تسوية moved in each envelope of a month, keyed by the envelope. */
+    suspend fun getEnvelopeAdjustmentTotals(monthId: Long): Map<Long, Long> =
+        envelopeEntryDao.getAdjustmentsByEnvelope(monthId).associate { it.envelopeId to it.spent }
 
     /** The month that came before this one, if it was ever opened. */
     suspend fun getPreviousMonth(monthId: Long): Month? {

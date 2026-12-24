@@ -65,7 +65,8 @@ interface EnvelopeEntryDao {
      */
     @Query(
         """
-        SELECT me.envelope_id AS envelopeId, COALESCE(SUM(e.amount), 0) AS spent
+        SELECT me.envelope_id AS envelopeId,
+               COALESCE(SUM(CASE WHEN e.is_adjustment = 0 THEN e.amount ELSE 0 END), 0) AS spent
         FROM MonthEnvelope me
         LEFT JOIN EnvelopeEntry e
             ON e.month_envelope_id = me.id AND e.deleted_at IS NULL
@@ -74,6 +75,23 @@ interface EnvelopeEntryDao {
         """
     )
     suspend fun getSpentByEnvelope(monthId: Long): List<EnvelopeSpendRow>
+
+    /**
+     * What تسوية moved in every envelope of one month, in one query. The carry needs it next
+     * to the spending: the remaining he sees is allocation minus both.
+     */
+    @Query(
+        """
+        SELECT me.envelope_id AS envelopeId,
+               COALESCE(SUM(CASE WHEN e.is_adjustment = 1 THEN e.amount ELSE 0 END), 0) AS spent
+        FROM MonthEnvelope me
+        LEFT JOIN EnvelopeEntry e
+            ON e.month_envelope_id = me.id AND e.deleted_at IS NULL
+        WHERE me.month_id = :monthId
+        GROUP BY me.envelope_id
+        """
+    )
+    suspend fun getAdjustmentsByEnvelope(monthId: Long): List<EnvelopeSpendRow>
 
     @Query("SELECT * FROM EnvelopeEntry WHERE id = :id")
     suspend fun getById(id: Long): EnvelopeEntry?

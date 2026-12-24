@@ -33,6 +33,9 @@ class MonthSetupViewModel(
     /** What each envelope actually spent last month, for ترحيل الفايض. */
     private var previousSpent: Map<Long, Long> = emptyMap()
 
+    /** What تسوية moved in each envelope last month: the carry has to include it. */
+    private var previousAdjustments: Map<Long, Long> = emptyMap()
+
     init {
         load()
     }
@@ -67,6 +70,9 @@ class MonthSetupViewModel(
                 previousSpent = latest
                     ?.let { month -> repository.getEnvelopeSpentTotals(month.id) }
                     ?: emptyMap()
+                previousAdjustments = latest
+                    ?.let { month -> repository.getEnvelopeAdjustmentTotals(month.id) }
+                    ?: emptyMap()
 
                 val carryOver = rollover.isEnabled()
                 val rows = repository.getActiveEnvelopes().map { envelope ->
@@ -78,6 +84,8 @@ class MonthSetupViewModel(
                                 previousAllocationPiastres =
                                     previousAllocations[envelope.id] ?: 0L,
                                 previousSpentPiastres = previousSpent[envelope.id] ?: 0L,
+                                previousAdjustmentPiastres =
+                                    previousAdjustments[envelope.id] ?: 0L,
                                 enabled = carryOver
                             )
                         )
@@ -228,6 +236,7 @@ class MonthSetupViewModel(
                             previousAllocationPiastres =
                                 previousAllocations[row.envelopeId] ?: 0L,
                             previousSpentPiastres = previousSpent[row.envelopeId] ?: 0L,
+                            previousAdjustmentPiastres = previousAdjustments[row.envelopeId] ?: 0L,
                             enabled = _state.value.carryOver
                         )
                     )
@@ -251,6 +260,7 @@ class MonthSetupViewModel(
                             previousAllocationPiastres =
                                 previousAllocations[row.envelopeId] ?: 0L,
                             previousSpentPiastres = previousSpent[row.envelopeId] ?: 0L,
+                            previousAdjustmentPiastres = previousAdjustments[row.envelopeId] ?: 0L,
                             enabled = enabled
                         )
                     )
