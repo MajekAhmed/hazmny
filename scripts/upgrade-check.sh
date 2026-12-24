@@ -114,6 +114,42 @@ launch() {
   fi
 }
 
+# What Room actually wrote on the device: the schema version it stamped on the file and how
+# many rows of his money are in it. This is what tells an upgrade apart from a fresh install:
+# the same file, carried forward, with his rows still inside.
+pull_db() {
+  local name="$1"
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+  rm -f "$SHOTS/db-$name.sqlite"
+  adb exec-out run-as "$PKG" cat databases/hazmny_database > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
+  if [ ! -s "$SHOTS/db-$name.sqlite" ]; then
+    adb root >/dev/null 2>&1 || true
+    sleep 2
+    adb exec-out cat "/data/data/$PKG/databases/hazmny_database" > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
+  fi
+  [ -s "$SHOTS/db-$name.sqlite" ] || fail "مقدرتش أسحب قاعدة البيانات ($name)"
+  python3 - "$SHOTS/db-$name.sqlite" <<'PYDB' | tee "$SHOTS/db-$name.txt"
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+print("user_version:", db.execute("PRAGMA user_version").fetchone()[0])
+for table in ("Month", "MonthEnvelope", "Envelope", "EnvelopeEntry", "EnvelopeItem",
+              "ExtraExpense", "MonthOnlinePayment"):
+    try:
+        print(table + ":", db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0])
+    except Exception as error:
+        print(table + ": -", error)
+PYDB
+}
+
+# A row count out of the dump above, or -1 when the table is not there.
+row_count() {
+  awk -v t="$2" '$1 == t":" { print $2 }' "$SHOTS/db-$1.txt" | head -1 | grep -E '^[0-9]+$' || echo -1
+}
+
+schema_version() {
+  awk '/^user_version:/ { print $2 }' "$SHOTS/db-$1.txt" | head -1
+}
+
 say "تثبيت النسخة القديمة"
 adb install -r "$OLD" || fail "النسخة القديمة مش بتركب على المحاكي"
 launch
@@ -168,12 +204,32 @@ if [ "$rc" = "3" ]; then
   echo "NOTE: النسخة القديمة محتاجة إعادة فتح عشان تعرض الشهر اللي اتعمل — ده العيب اللي اتصلح في 1.3.2"
 fi
 
+say "قاعدة البيانات قبل الترقية"
+pull_db before
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 4
+
 say "تثبيت النسخة الجديدة فوق القديمة، من غير مسح"
 adb install -r "$NEW" 2>&1 | tee "$SHOTS/install.txt"
 grep -q "Success" "$SHOTS/install.txt" || fail "التثبيت فوق القديمة فشل: $(cat "$SHOTS/install.txt")"
 launch
 shot 04-new-dashboard
 version_line | tee "$SHOTS/new-version.txt"
+
+say "قاعدة البيانات بعد الترقية"
+pull_db after
+before_schema=$(schema_version before)
+after_schema=$(schema_version after)
+echo "   المخطط: $before_schema → $after_schema"
+[ -n "$before_schema" ] && [ -n "$after_schema" ] || fail "مقدرتش أقرا إصدار المخطط"
+[ "$after_schema" -gt "$before_schema" ] || fail "المخطط ماترقّاش: $before_schema → $after_schema (يعني ده تركيب جديد مش ترقية)"
+for table in Month EnvelopeEntry MonthEnvelope Envelope MonthOnlinePayment ExtraExpense EnvelopeItem; do
+  b=$(row_count before "$table"); a=$(row_count after "$table")
+  echo "   $table: $b → $a"
+  if [ "$b" -ge 0 ] && [ "$a" -lt "$b" ]; then
+    fail "صفوف $table قلت بعد الترقية: $b → $a"
+  fi
+done
 
 say "مقارنة الأرقام قبل وبعد"
 python3 - "$SHOTS/03-old-dashboard.xml" "$SHOTS/04-new-dashboard.xml" <<'PY'
