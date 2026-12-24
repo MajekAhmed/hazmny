@@ -1630,7 +1630,7 @@ class LiveWalkthroughTest {
         assertNoFailures()
     }
     /**
-     * صور حالتين الشارة لنفس البيانات: ٦٠٪ (أخضر، مفيش شارة)، ٨٥٪ (برتقالي، «قرب يخلص»)،
+     * صور حالتين الشارة لنفس البيانات: ٦٠٪ (أخضر، مفيش شارة)، ٨٥٪ (برتقالي، «أوشك على النفاد»)،
      * ١١٥٪ (أحمر، «متجاوز»). البيانات بتتحقن من الـrepository عشان الصورتين يكونوا بنفس الأرقام.
      */
     @Test
@@ -1667,7 +1667,7 @@ class LiveWalkthroughTest {
                     repo.setEnvelopeAllocation(row.id, allocated)
                     repo.addEnvelopeEntry(row.id, "مصروف", spent)
                 }
-                // أربع حالات بالقاعدة الجديدة: ٦٠٪ أخضر، ٨٥٪ برتقالي «قرب يخلص»،
+                // أربع حالات بالقاعدة الجديدة: ٦٠٪ أخضر، ٨٥٪ برتقالي «أوشك على النفاد»،
                 // ١٠٠٪ أحمر من غير «تخطى»، و١١٥٪ أحمر «تخطى المسموح».
                 seed(home, 1_000_00L, 600_00L)
                 seed(transport, 1_000_00L, 850_00L)
@@ -1681,8 +1681,8 @@ class LiveWalkthroughTest {
         step("warn-01-envelope-tab") {
             tab("الأظرف")
             awaitText("ظرف البيت")
-            // ٨٥٪: «قرب يخلص» و١١٥٪: «متجاوز»، والـ٦٠٪ مالهاش شارة.
-            awaitText("قرب يخلص")
+            // ٨٥٪: «أوشك على النفاد»، ١٠٠٪ و١١٥٪: «تخطى المسموح»، والـ٦٠٪ مالهاش شارة.
+            awaitText("أوشك على النفاد")
             awaitText("تخطى المسموح")
         }
         step("warn-02-envelope-tab-strip") {
@@ -1691,7 +1691,7 @@ class LiveWalkthroughTest {
             com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current =
                 com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP
             awaitText("ظرف البيت")
-            awaitText("قرب يخلص")
+            awaitText("أوشك على النفاد")
             awaitText("تخطى المسموح")
             device.waitForIdle()
         }

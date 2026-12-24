@@ -9,20 +9,19 @@ import com.majek.hazmny.ui.model.EnvelopeWarning
 /**
  * واحد للاتنين: لون الشريط وكلمة الشارة من نفس الرقم، فمستحيل يقولوا حاجتين متضادتين.
  *
- * القاعدة اللي ماجيك قالها، ومبنية على الرصيد نفسه مش على النسبة:
- * - الرصيد لسه موجب وأقل من ٣٠٪ من المخصص: برتقالي، والشارة «قرب يخلص».
- * - الرصيد صفر بالظبط: الشريط أحمر، ومفيش كلمة «تخطى» لأنه لسه ماتخطاش.
- * - الرصيد بالسالب: أحمر، والشارة «تخطى المسموح».
+ * القاعدة النهائية اللي ماجيك قالها (٢٤ ديسمبر، ٧:٥٣ ص):
+ * - الصرف أقل من ٨٠٪ من قيمة الظرف: أخضر، ومفيش شارة خالص.
+ * - من ٨٠٪ لحد ما الرصيد يوصل صفر: برتقالي، والشارة «أوشك على النفاد».
+ * - الرصيد صفر أو بالسالب: أحمر، والشارة «تخطى المسموح».
  */
 object EnvelopeStatus {
 
-    const val NEAR_LIMIT = 0.70f
+    const val NEAR_LIMIT = 0.80f
     const val FULL = 1.00f
 
     fun warning(remainingPiastres: Long, ratio: Float): EnvelopeWarning? = when {
-        remainingPiastres < 0L -> EnvelopeWarning.OVER
-        // Exactly zero is «خلص» but not «تخطى»: he spent what was there, no more.
-        remainingPiastres == 0L -> null
+        // Zero counts as covered, so it is «تخطى المسموح» like any negative balance.
+        remainingPiastres <= 0L -> EnvelopeWarning.OVER
         ratio >= NEAR_LIMIT -> EnvelopeWarning.NEAR_LIMIT
         else -> null
     }
