@@ -194,10 +194,15 @@ class LiveWalkthroughTest {
         // قبله وده اللي بيخلّي اللحام ممكن. القفز لعنوان بعيد كان بيخلي إطارات مالهاش
         // أي محتوى مشترك.
         capturePage()
+        // سكرول بعدد بكسلات، مش «روح للعنصر رقم كذا»: العناصر اللي تحت الشاشة أصلاً
+        // بتخلّي performScrollToIndex مايعملش حاجة، فالإطارات تطلع زي بعضها.
+        val step = 1500f
         for (index in 1..14) {
             val scrolled = runCatching {
-                rule.onNodeWithTag("dashboard-list").performScrollToIndex(index)
-            }.isSuccess
+                rule.onNodeWithTag("dashboard-list").performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, step) }
+            }.getOrDefault(false)
             rule.waitForIdle()
             settle()
             if (!scrolled) break
