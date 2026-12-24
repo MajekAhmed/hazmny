@@ -170,15 +170,6 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
         settle()
 
-        // القايمة بتتسكرول بالـsemantics مش بسحب: السحب على الإموليتور كان بيعدي من
-        // غير ما يحرّك حاجة، فالست صفحات طلعوا كلهم أول الشاشة.
-        val anchors = listOf(
-            "خلّص إعداد الشهر",
-            "إجمالي اللي معاك",
-            "توزيع المصروف على الأظرف",
-            "آخر الحركات"
-        )
-
         var page = 0
         fun capturePage() {
             page += 1
@@ -188,8 +179,6 @@ class LiveWalkthroughTest {
             val h = bitmap.height
             val pixels = IntArray(w * h)
             bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-            // RGB خام: اللحام بيحصل بره الجهاز في سكربت بايثون، والفك والضغط هنا
-            // مالهمش لازمة. صف لكل بكسل، بدون فلتر.
             val raw = ByteArray(w * h * 3)
             for (i in pixels.indices) {
                 val c = pixels[i]
@@ -201,15 +190,18 @@ class LiveWalkthroughTest {
             save("dashboard-size.txt", "$w $h".toByteArray())
         }
 
+        // عنصر عنصر مش عنوان عن عنوان: العناصر أقصر من الشاشة، فكل إطار بيداخل اللي
+        // قبله وده اللي بيخلّي اللحام ممكن. القفز لعنوان بعيد كان بيخلي إطارات مالهاش
+        // أي محتوى مشترك.
         capturePage()
-        anchors.forEach { anchor ->
+        for (index in 1..14) {
             val scrolled = runCatching {
-                rule.onNodeWithTag("dashboard-list")
-                    .performScrollToNode(hasText(anchor, substring = true))
+                rule.onNodeWithTag("dashboard-list").performScrollToIndex(index)
             }.isSuccess
             rule.waitForIdle()
             settle()
-            if (scrolled) capturePage()
+            if (!scrolled) break
+            capturePage()
         }
         save("dashboard-pages.txt", page.toString().toByteArray())
     }
