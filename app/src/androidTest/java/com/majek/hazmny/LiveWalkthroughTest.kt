@@ -170,9 +170,26 @@ class LiveWalkthroughTest {
         rule.waitForIdle()
         settle()
 
+        val list = rule.onNodeWithTag("dashboard-list")
+
+        // ١) لأول الصفحة الأول. قبل كده الجولة صوّرت والقايمة أصلاً على آخرها، فكل
+        // الإطارات طلعت نفس المحتوى والسكرول لتحت رجّع false.
+        runCatching {
+            list.performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+            ) { it(0f, -20000f) }
+        }
+        rule.waitForIdle()
+        settle()
+
         var page = 0
-        fun capturePage() {
-            page += 1
+        var previous: ByteArray? = null
+
+        // منطقة الكونتنت بس (تحت الهيدر الثابت وفوق شريط التنقل) هي اللي بتتقارن.
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
             val bitmap: Bitmap =
                 InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             val w = bitmap.width
@@ -186,28 +203,33 @@ class LiveWalkthroughTest {
                 raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
                 raw[i * 3 + 2] = (c and 0xFF).toByte()
             }
+            val content = contentOf(raw, w, 378, 2008)
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
             save("dashboard-page-%02d.bin".format(page), raw)
             save("dashboard-size.txt", "$w $h".toByteArray())
+            return true
         }
 
-        // عنصر عنصر مش عنوان عن عنوان: العناصر أقصر من الشاشة، فكل إطار بيداخل اللي
-        // قبله وده اللي بيخلّي اللحام ممكن. القفز لعنوان بعيد كان بيخلي إطارات مالهاش
-        // أي محتوى مشترك.
-        capturePage()
-        // سكرول بعدد بكسلات، مش «روح للعنصر رقم كذا»: العناصر اللي تحت الشاشة أصلاً
-        // بتخلّي performScrollToIndex مايعملش حاجة، فالإطارات تطلع زي بعضها.
-        val step = 1500f
-        for (index in 1..14) {
+        if (!capturePage()) {
+            save("dashboard-pages.txt", "0".toByteArray())
+            return
+        }
+
+        // ٢) ننزل ٦٠٠ بكسل كل خطوة، ونقف أول ما المحتوى مايتغيّرش.
+        for (index in 1..24) {
             val scrolled = runCatching {
-                rule.onNodeWithTag("dashboard-list").performSemanticsAction(
+                list.performSemanticsAction(
                     androidx.compose.ui.semantics.SemanticsActions.ScrollBy
-                ) { it(0f, step) }
+                ) { it(0f, 600f) }
                 true
             }.getOrDefault(false)
             rule.waitForIdle()
             settle()
             if (!scrolled) break
-            capturePage()
+            if (!capturePage()) break
         }
         save("dashboard-pages.txt", page.toString().toByteArray())
     }
