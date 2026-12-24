@@ -119,15 +119,27 @@ launch() {
 # the same file, carried forward, with his rows still inside.
 pull_db() {
   local name="$1"
+  local dir="/data/data/$PKG/databases"
   adb shell am force-stop "$PKG" >/dev/null 2>&1
-  rm -f "$SHOTS/db-$name.sqlite"
-  adb exec-out run-as "$PKG" cat databases/hazmny_database > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
-  if [ ! -s "$SHOTS/db-$name.sqlite" ]; then
-    adb root >/dev/null 2>&1 || true
-    sleep 2
-    adb exec-out cat "/data/data/$PKG/databases/hazmny_database" > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
+  rm -f "$SHOTS/db-$name.sqlite" "$SHOTS/db-$name.sqlite-wal" "$SHOTS/db-$name.sqlite-shm"
+  # The release APK is not debuggable, so run-as cannot read its data directory. adb root
+  # can, on the emulator image this runs on - and it has to be waited for, or the cat runs
+  # against a dead adbd and writes an error message into the file.
+  adb root >/dev/null 2>&1 || true
+  adb wait-for-device
+  sleep 3
+  adb exec-out "cat $dir/hazmny_database" > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
+  if [ ! -s "$SHOTS/db-$name.sqlite" ] || ! head -c 15 "$SHOTS/db-$name.sqlite" | grep -q "SQLite format 3"; then
+    # A non-debuggable build on an image without root: try run-as anyway before giving up.
+    adb exec-out run-as "$PKG" cat databases/hazmny_database > "$SHOTS/db-$name.sqlite" 2>/dev/null || true
   fi
-  [ -s "$SHOTS/db-$name.sqlite" ] || fail "مقدرتش أسحب قاعدة البيانات ($name)"
+  if [ ! -s "$SHOTS/db-$name.sqlite" ] || ! head -c 15 "$SHOTS/db-$name.sqlite" | grep -q "SQLite format 3"; then
+    echo "   أول بايتات الملف: $(head -c 80 "$SHOTS/db-$name.sqlite" | tr -d '\0' | head -1)"
+    fail "الملف اللي اتسحب مش قاعدة بيانات ($name)"
+  fi
+  # Room writes with WAL: the newest rows can still be in the -wal file, so it travels too.
+  adb exec-out "cat $dir/hazmny_database-wal" > "$SHOTS/db-$name.sqlite-wal" 2>/dev/null || true
+  adb exec-out "cat $dir/hazmny_database-shm" > "$SHOTS/db-$name.sqlite-shm" 2>/dev/null || true
   python3 - "$SHOTS/db-$name.sqlite" <<'PYDB' | tee "$SHOTS/db-$name.txt"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
