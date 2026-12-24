@@ -1692,12 +1692,11 @@ class LiveWalkthroughTest {
             assertNoText("أوشك على النفاد")
         }
         step("warn-04-dashboard") {
-            // نفس الشكل على كروت الداشبورد، عشان التطبيق كله يقول الحكاية بنفس الشكل.
-            wipeAppData()
-            seedOneEnvelope(1_000_00L, 850_00L)
-            rule.activityRule.scenario.recreate()
-            awaitSplashGone()
-            toDashboard()
+            // نفس الشكل على كروت الداشبورد. البداية من تبويب الأظرف بنفس الحالة
+            // المستخدمة في warn-02، وبعدين الرئيسية: الداشبورد بيقرأ لما يترجع له،
+            // وقراءة الشاشة قبل كده كانت بتفضل على بيانات الخطوة اللي قبلها.
+            openEnvelopesWith(1_000_00L, 850_00L)
+            tab("الرئيسية")
             // كروت الأظرف على الداشبورد تحت الطية، فبيتسحب ليهم الأول.
             scrollDashboardTo("البيت")
             awaitText("أوشك على النفاد")
