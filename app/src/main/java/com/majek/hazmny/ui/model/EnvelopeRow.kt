@@ -48,7 +48,7 @@ data class EnvelopeRow(
 }
 
 /** How close an envelope is to its allocation, for the «running low» pill. */
-enum class EnvelopeWarning { NEAR_LIMIT, CRITICAL }
+enum class EnvelopeWarning { NEAR_LIMIT, OVER }
 
 /**
  * 70% spent or more is worth saying, and 100% or more means the allocation is covered.
@@ -58,4 +58,4 @@ enum class EnvelopeWarning { NEAR_LIMIT, CRITICAL }
  */
 val EnvelopeRow.warning: EnvelopeWarning?
     get() = if (!isEnabled) null
-    else com.majek.hazmny.ui.style.EnvelopeStatus.warning(ratio)
+    else com.majek.hazmny.ui.style.EnvelopeStatus.warning(remainingPiastres, ratio)

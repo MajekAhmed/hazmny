@@ -142,7 +142,7 @@ data class EnvelopeBalanceUi(
 
     /** Same thresholds as the bar and the pill: one rule for the whole app. */
     val warning: EnvelopeWarning?
-        get() = if (!isEnabled) null else EnvelopeStatus.warning(ratio)
+        get() = if (!isEnabled) null else EnvelopeStatus.warning(remainingPiastres, ratio)
 
     /** Unclamped share spent, so «غطّى» and «عدّى» are different states. */
     val ratio: Float

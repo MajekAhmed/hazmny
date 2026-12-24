@@ -34,8 +34,8 @@ fun EnvelopeWarningPill(warning: EnvelopeWarning, modifier: Modifier = Modifier)
             labelRes = R.string.envelope_warning_near
             textColor = HazmnyColors.Amber
         }
-        EnvelopeWarning.CRITICAL -> {
-            labelRes = R.string.envelope_warning_critical
+        EnvelopeWarning.OVER -> {
+            labelRes = R.string.envelope_warning_over
             textColor = HazmnyColors.RedAlert
         }
     }

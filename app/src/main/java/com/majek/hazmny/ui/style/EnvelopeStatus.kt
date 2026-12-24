@@ -7,26 +7,28 @@ import com.majek.hazmny.theme.RedAlert
 import com.majek.hazmny.ui.model.EnvelopeWarning
 
 /**
- * واحد للاتنين: لون الشريط وكلمة الشارة من نفس الأرقام، فمستحيل يقولوا حاجتين متضادتين.
+ * واحد للاتنين: لون الشريط وكلمة الشارة من نفس الرقم، فمستحيل يقولوا حاجتين متضادتين.
  *
- * - أقل من ٧٠٪: أخضر، ومفيش شارة أصلاً.
- * - من ٧٠٪ لأقل من ١٠٠٪: برتقالي، والشارة «قرب يخلص».
- * - ١٠٠٪ بالظبط: أحمر، والشارة «خلص».
- * - أكتر من ١٠٠٪: أحمر، والشارة «متجاوز».
+ * القاعدة اللي ماجيك قالها، ومبنية على الرصيد نفسه مش على النسبة:
+ * - الرصيد لسه موجب وأقل من ٣٠٪ من المخصص: برتقالي، والشارة «قرب يخلص».
+ * - الرصيد صفر بالظبط: الشريط أحمر، ومفيش كلمة «تخطى» لأنه لسه ماتخطاش.
+ * - الرصيد بالسالب: أحمر، والشارة «تخطى المسموح».
  */
 object EnvelopeStatus {
 
     const val NEAR_LIMIT = 0.70f
     const val FULL = 1.00f
 
-    fun warning(ratio: Float): EnvelopeWarning? = when {
-        ratio >= FULL -> EnvelopeWarning.CRITICAL
+    fun warning(remainingPiastres: Long, ratio: Float): EnvelopeWarning? = when {
+        remainingPiastres < 0L -> EnvelopeWarning.OVER
+        // Exactly zero is «خلص» but not «تخطى»: he spent what was there, no more.
+        remainingPiastres == 0L -> null
         ratio >= NEAR_LIMIT -> EnvelopeWarning.NEAR_LIMIT
         else -> null
     }
 
-    fun color(ratio: Float): Color = when {
-        ratio >= FULL -> RedAlert
+    fun color(remainingPiastres: Long, ratio: Float): Color = when {
+        remainingPiastres <= 0L -> RedAlert
         ratio >= NEAR_LIMIT -> HazmnyColors.Amber
         else -> EmeraldGreen
     }

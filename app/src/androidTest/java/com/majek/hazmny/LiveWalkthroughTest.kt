@@ -1651,6 +1651,10 @@ class LiveWalkthroughTest {
                     name = "ظرف الأكل",
                     kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
                 )
+                val full = repo.createEnvelope(
+                    name = "ظرف الكماليات",
+                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
+                )
                 val monthId = repo.createMonth(
                     year = 2027,
                     month = 1,
@@ -1663,8 +1667,11 @@ class LiveWalkthroughTest {
                     repo.setEnvelopeAllocation(row.id, allocated)
                     repo.addEnvelopeEntry(row.id, "مصروف", spent)
                 }
+                // أربع حالات بالقاعدة الجديدة: ٦٠٪ أخضر، ٨٥٪ برتقالي «قرب يخلص»،
+                // ١٠٠٪ أحمر من غير «تخطى»، و١١٥٪ أحمر «تخطى المسموح».
                 seed(home, 1_000_00L, 600_00L)
                 seed(transport, 1_000_00L, 850_00L)
+                seed(full, 1_000_00L, 1_000_00L)
                 seed(food, 1_000_00L, 1_150_00L)
             }
             rule.activityRule.scenario.recreate()
@@ -1676,7 +1683,7 @@ class LiveWalkthroughTest {
             awaitText("ظرف البيت")
             // ٨٥٪: «قرب يخلص» و١١٥٪: «متجاوز»، والـ٦٠٪ مالهاش شارة.
             awaitText("قرب يخلص")
-            awaitText("متجاوز")
+            awaitText("تخطى المسموح")
         }
 
         assertNoFailures()

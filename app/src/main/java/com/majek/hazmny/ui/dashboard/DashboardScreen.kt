@@ -994,7 +994,10 @@ private fun EnvelopeTiles(
                     color = when {
                         !envelope.isEnabled -> HazmnyColors.TextSecondary
                         envelope.remainingPiastres < 0L -> RedAlert
-                        else -> progressColor(envelope.progress, true)
+                        else -> EnvelopeStatus.color(
+                            envelope.remainingPiastres,
+                            envelope.ratio
+                        )
                     }
                 )
                 Spacer(Modifier.height(HazmnySpacing.xs))
@@ -1222,7 +1225,9 @@ private fun EnvelopeRow(
 /** PROJECT.md §8: under 70% green, 70-90% amber, 90% and over red. Figures only, not the bar. */
 private fun progressColor(progress: Float, isEnabled: Boolean) = when {
     !isEnabled -> HazmnyColors.TextSecondary
-    else -> com.majek.hazmny.ui.style.EnvelopeStatus.color(progress)
+    progress >= 1f -> RedAlert
+    progress >= 0.7f -> Amber
+    else -> EmeraldGreen
 }
 
 @Composable

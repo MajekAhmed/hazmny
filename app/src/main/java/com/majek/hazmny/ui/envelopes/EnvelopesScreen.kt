@@ -923,12 +923,16 @@ fun EnvelopeCard(
             // اللي تحته، فالاتنين بيقولوا نفس الحكاية ومابيغطوش الاسم ولا الأرقام.
             envelope.warning?.let { warning ->
                 Spacer(modifier = Modifier.height(6.dp))
-                EnvelopeStatusLine(warning = warning, ratio = envelope.ratio)
+                EnvelopeStatusLine(
+                    warning = warning,
+                    remainingPiastres = envelope.remainingPiastres,
+                    ratio = envelope.ratio
+                )
             }
             Spacer(modifier = Modifier.height(10.dp))
             EnvelopeBar(
                 progress = envelope.progress,
-                color = EnvelopeStatus.color(envelope.ratio)
+                color = EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
             )
         } else if (enabled) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -976,14 +980,17 @@ private fun StatePill(label: String) {
  * يقول «قرب يخلص» والشريط أخضر.
  */
 @Composable
-private fun EnvelopeStatusLine(warning: com.majek.hazmny.ui.model.EnvelopeWarning, ratio: Float) {
-    val color = EnvelopeStatus.color(ratio)
+private fun EnvelopeStatusLine(
+    warning: com.majek.hazmny.ui.model.EnvelopeWarning,
+    remainingPiastres: Long,
+    ratio: Float
+) {
+    val color = EnvelopeStatus.color(remainingPiastres, ratio)
     val label = when (warning) {
         com.majek.hazmny.ui.model.EnvelopeWarning.NEAR_LIMIT ->
             stringResource(R.string.envelope_warning_near)
-        com.majek.hazmny.ui.model.EnvelopeWarning.CRITICAL ->
-            if (ratio > EnvelopeStatus.FULL) stringResource(R.string.envelope_warning_over)
-            else stringResource(R.string.envelope_warning_covered)
+        com.majek.hazmny.ui.model.EnvelopeWarning.OVER ->
+            stringResource(R.string.envelope_warning_over)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
