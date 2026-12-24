@@ -564,6 +564,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
                     onOpenIncome = { navController.navigate(Routes.Income) },
+                    onOpenWallets = { navController.navigate(Routes.Wallets) },
                     onOpenLegacyImport = { navController.navigate(Routes.LegacyImport) },
                     onOpenMonthSetup = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenAppLock = { navController.navigate(Routes.AppLock) }
@@ -686,6 +687,7 @@ private fun DashboardRoute(
 private fun SettingsRoute(
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
@@ -700,7 +702,7 @@ private fun SettingsRoute(
 
     SettingsRouteContent(
         onOpenIncome = onOpenIncome,
-        onOpenWallets = { navController.navigate(Routes.Wallets) },
+        onOpenWallets = onOpenWallets,
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
