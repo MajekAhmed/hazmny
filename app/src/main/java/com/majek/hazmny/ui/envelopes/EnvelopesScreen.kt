@@ -804,7 +804,9 @@ fun EnvelopeCard(
     // تحت الأرقام، وكلمة واحدة في آخر سطر الأرقام. نفس ألوان الشريط بالظبط.
     val layoutDirection = LocalLayoutDirection.current
     val alertColor = EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
+    val style = com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current
     val showStrip = enabled && !editMode &&
+        style == com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP &&
         (envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT)
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -920,9 +922,11 @@ fun EnvelopeCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = HazmnyColors.TextSecondary
                     )
-                    envelope.warning?.let { warning ->
-                        Spacer(Modifier.weight(1f))
-                        EnvelopeStatusBadge(warning = warning, color = alertColor)
+                    if (style == com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP) {
+                        envelope.warning?.let { warning ->
+                            Spacer(Modifier.weight(1f))
+                            EnvelopeStatusBadge(warning = warning, color = alertColor)
+                        }
                     }
                 }
                 // Up or down against the same envelope last month, and by how much. One
@@ -943,6 +947,12 @@ fun EnvelopeCard(
                         color = HazmnyColors.TextSecondary,
                         modifier = Modifier.padding(top = 2.dp)
                     )
+                }
+            }
+            if (style == com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE) {
+                envelope.warning?.let { warning ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    EnvelopeStatusLine(warning = warning, color = alertColor)
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -986,6 +996,35 @@ private fun StatePill(label: String) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = HazmnyColors.TextSecondary
+        )
+    }
+}
+
+/** شكل ١: نقطة ملوّنة وكلمتين في سطر تحت الأرقام. */
+@Composable
+private fun EnvelopeStatusLine(
+    warning: com.majek.hazmny.ui.model.EnvelopeWarning,
+    color: androidx.compose.ui.graphics.Color
+) {
+    val label = when (warning) {
+        com.majek.hazmny.ui.model.EnvelopeWarning.NEAR_LIMIT ->
+            stringResource(R.string.envelope_warning_near)
+        com.majek.hazmny.ui.model.EnvelopeWarning.OVER ->
+            stringResource(R.string.envelope_warning_over)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = color
         )
     }
 }

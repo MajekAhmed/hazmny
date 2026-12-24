@@ -1685,6 +1685,16 @@ class LiveWalkthroughTest {
             awaitText("قرب يخلص")
             awaitText("تخطى المسموح")
         }
+        step("warn-02-envelope-tab-strip") {
+            // نفس الشاشة ونفس الأرقام، الشكل التاني بس: شريط على حرف الكارت
+            // وكلمة واحدة في سطر الأرقام.
+            com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current =
+                com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP
+            awaitText("ظرف البيت")
+            awaitText("قرب يخلص")
+            awaitText("تخطى المسموح")
+            device.waitForIdle()
+        }
 
         assertNoFailures()
     }
