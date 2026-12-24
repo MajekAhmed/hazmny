@@ -32,25 +32,32 @@ def row_bytes(data, width, y):
     return data[start:start + width * 3]
 
 
-def find_overlap(previous, previous_rows, current, current_rows, width, limit=600):
-    """أول صف في الصفحة الجديدة بيساوي صف في الصورة الملحومة: هو ده التداخل."""
+def find_overlap(previous, previous_rows, current, current_rows, width, probe=240):
+    """أول صف في الصفحة الجديدة بيطابق صف في الملحومة، مع ٢٤٠ صف بعده.
+
+    صف واحد مش دليل: بين الكروت فيه فراغات بيضا بتتطابق مع أي فراغ تاني، فالشرط إن
+    شريط طويل يتطابق، وإن الشريط ما يكونش لون واحد (ساعتها هو فراغ مش محتوى).
+    """
     index = {}
-    for y in range(max(0, previous_rows - 1400), previous_rows):
-        index.setdefault(row_bytes(previous, width, y), y)
-    # الصف لوحده مش دليل: بنتأكد إن اللي بعده كمان بيطابق، عشان ما نلحمش على صدفة.
-    probe = 40
-    for y in range(0, min(limit, current_rows)):
-        match = index.get(row_bytes(current, width, y))
-        if match is None:
+    for y in range(0, previous_rows):
+        index.setdefault(row_bytes(previous, width, y), []).append(y)
+
+    for y in range(0, max(0, current_rows - probe)):
+        first = row_bytes(current, width, y)
+        candidates = index.get(first)
+        if not candidates:
             continue
-        rows_to_check = min(probe, previous_rows - match, current_rows - y)
-        if rows_to_check <= 0:
-            continue
-        if all(
-            row_bytes(previous, width, match + i) == row_bytes(current, width, y + i)
-            for i in range(rows_to_check)
-        ):
-            return match, y
+        last = row_bytes(current, width, y + probe - 1)
+        if first == last:
+            continue  # شريط لون واحد: فراغ، مش محتوى
+        for match in candidates:
+            if match + probe > previous_rows:
+                continue
+            if all(
+                row_bytes(previous, width, match + i) == row_bytes(current, width, y + i)
+                for i in range(probe)
+            ):
+                return match, y
     return None, None
 
 
@@ -88,14 +95,18 @@ def main():
     # الحواف: شريط الحالة فوق وشريط التنقل تحت. بياخدو من متغيرات البيئة عشان
     # يتظبطو من غير ما نلمس السكربت لو المقاس اتغير.
     top_crop = int(os.environ.get('STITCH_TOP', '96'))
-    bottom_crop = int(os.environ.get('STITCH_BOTTOM', '230'))
+    bottom_crop = int(os.environ.get('STITCH_BOTTOM', '332'))
+    # الهيدر ثابت في كل إطار (مش جوه القايمة)، فبيتقصّ من الإطارات اللي بعد الأول
+    # ويفضل في الأول بس، وإلا بيطلع مكرر في نص الصورة.
+    header_crop = int(os.environ.get('STITCH_HEADER', '282'))
     merged = b''
     merged_rows = 0
     for index, page in enumerate(pages):
         data, rows = read_raw(page, width)
         rows = min(rows, height)
-        data = crop_rows(data, width, top_crop, bottom_crop)
-        rows = rows - top_crop - bottom_crop
+        top = top_crop + (0 if index == 0 else header_crop)
+        data = crop_rows(data, width, top, bottom_crop)
+        rows = rows - top - bottom_crop
         if index == 0:
             merged = data[:rows * width * 3]
             merged_rows = rows
