@@ -82,9 +82,10 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         )
         val recent = repository.getRecentActivity(month.id)
         val installments = repository.getInstallmentsOutstanding()
-        val cards = repository.getCards()
-        val card = cards.firstOrNull()
-        val cardSpent = repository.getCardSpending(month.id)
+        // One source for the card: the strip and the card's own screen read the same summary.
+        val cardSummary = repository.getCardSummary(month.id)
+        val card = cardSummary.card
+        val cardSpent = cardSummary.usedThisMonthPiastres
         val cardBills = repository.getCardBills(month.id)
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
@@ -135,6 +136,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             installmentsCount = installments.count,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
+            cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,
+            cardInstallmentsRemainingPiastres = cardSummary.installmentsRemainingPiastres,
             cardName = card?.name.orEmpty(),
             cardLastFour = card?.lastFour,
             cardLimitPiastres = card?.limitPiastres,

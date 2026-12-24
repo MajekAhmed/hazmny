@@ -95,6 +95,14 @@ class NumbersAgreeAcrossScreensTest {
             .first { it.obligationId == obligationId }
         repository.markOnlinePaid(payment.id, true, "card")
 
+        // قسط شهري على الكارت: ١٥٥ جنيه لمدة ١٤ شهر، بيتحسب مرة واحدة بس في «مستخدم».
+        repository.createInstallment(
+            name = "قسط المروحة العربي",
+            amountPiastres = 155_00L,
+            months = 14,
+            paymentTool = "card"
+        )
+
         repository.deleteEnvelope(belovedId)
     }
 
@@ -167,6 +175,38 @@ class NumbersAgreeAcrossScreensTest {
 
         // الكارت: صفوف الكارت بس (٣٠٠ ظرف + ٦٠٠ فاتورة)، من غير الكاش.
         assertEquals(90_000L, repository.getCardSpending(monthId))
+    }
+
+    @Test
+    fun theCardSaysTheSameThingOnTheDashboardAndOnItsOwnScreen() = runBlocking {
+        seedTheMonth()
+        val summary = repository.getCardSummary(monthId)
+
+        // القسط الشهري والمتبقي على الأقساط — نفس الرقمين اللي الشاشتين بيعرضوه.
+        assertEquals(155_00L, summary.installmentsMonthlyPiastres)
+        assertEquals(155_00L * 14, summary.installmentsRemainingPiastres)
+        assertEquals(1, summary.installmentsCount)
+
+        // «مستخدم» = مشتريات الكارت ٣٠٠ + الفواتير المستحقة على الكارت ٦٠٠ + القسط ١٥٥
+        // اللي مش محسوب فيهم. كل واحد مرة واحدة.
+        assertEquals(30_000L + 60_000L + 155_00L, summary.usedThisMonthPiastres)
+
+        // ولما القسط يتدفع بكارت بيدخل جوه الفواتير، فمايتضافش تاني.
+        val installmentPayment = repository.getOnlinePaymentsWithNames(monthId)
+            .first { it.obligationName == "قسط المروحة العربي" }
+        repository.markOnlinePaid(installmentPayment.id, true, "card")
+
+        val afterPaid = repository.getCardSummary(monthId)
+        assertEquals(
+            "مفيش ازدواج: القسط دخل الفواتير وخرج من الإضافة",
+            30_000L + 60_000L + 155_00L,
+            afterPaid.usedThisMonthPiastres
+        )
+        assertEquals(
+            "والمتبقي على الأقساط زي ما هو",
+            summary.installmentsRemainingPiastres,
+            afterPaid.installmentsRemainingPiastres
+        )
     }
 
     @Test

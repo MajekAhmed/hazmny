@@ -77,15 +77,20 @@ fun CardsRoute(onBack: () -> Unit) {
     var bills by remember { mutableLongStateOf(0L) }
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
+    var monthlyInstallments by remember { mutableLongStateOf(0L) }
+    var remainingInstallments by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(reload) {
         withContext(Dispatchers.IO) {
             val month = repository.getLatestMonth()
-            card = repository.getCards().firstOrNull()
-            if (month != null) {
-                spent = repository.getCardSpending(month.id)
-                bills = repository.getCardBills(month.id)
-            }
+            // The same summary the strip on الرئيسية reads: one source, so the two surfaces
+            // cannot show two different cards.
+            val summary = month?.let { repository.getCardSummary(it.id) }
+            card = summary?.card
+            spent = summary?.usedThisMonthPiastres ?: 0L
+            bills = month?.let { repository.getCardBills(it.id) } ?: 0L
+            monthlyInstallments = summary?.installmentsMonthlyPiastres ?: 0L
+            remainingInstallments = summary?.installmentsRemainingPiastres ?: 0L
         }
     }
 
@@ -147,6 +152,45 @@ fun CardsRoute(onBack: () -> Unit) {
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = SurfaceWhite.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // The two figures الرئيسية now carries as well, from the same summary: what the
+        // installments take every month and what is left of them all.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(SurfaceWhite)
+                .padding(HazmnySpacing.md)
+                .testTag("card-installments"),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.installments_monthly),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HazmnyColors.TextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                MoneyText(
+                    text = formatPiastres(monthlyInstallments),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = HazmnyColors.TextPrimary
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.installments_remaining),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HazmnyColors.TextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                MoneyText(
+                    text = formatPiastres(remainingInstallments),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = HazmnyColors.TextPrimary
                 )
             }
         }

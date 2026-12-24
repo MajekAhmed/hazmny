@@ -765,6 +765,39 @@ private fun CardStrip(state: DashboardUiState, onOpenCard: () -> Unit = {}) {
                             .background(HazmnyHues.Violet.base)
                     )
                 }
+                // The two figures the card's own screen shows, from the same summary: he saw
+                // «مستخدم ٠» here while ١٬٤٤٠ of installments was owed there.
+                if (state.cardInstallmentsMonthlyPiastres > 0L) {
+                    Spacer(Modifier.height(HazmnySpacing.xs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.installments_monthly),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = formatPiastres(state.cardInstallmentsMonthlyPiastres),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.installments_remaining),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = formatPiastres(state.cardInstallmentsRemainingPiastres),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                    }
+                }
             }
         }
     }

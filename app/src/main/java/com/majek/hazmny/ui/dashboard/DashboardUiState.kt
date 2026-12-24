@@ -45,6 +45,12 @@ data class DashboardUiState(
     /** What went on the cards this month, and the bills due on them. */
     val cardSpentPiastres: Long = 0L,
     val cardBillsPiastres: Long = 0L,
+    /**
+     * The two figures the card's own screen shows: what the installments take every month and
+     * what is left of them all. Same source, so the strip and the screen cannot disagree.
+     */
+    val cardInstallmentsMonthlyPiastres: Long = 0L,
+    val cardInstallmentsRemainingPiastres: Long = 0L,
     /** His card, when he has set one up. Nothing is shown as a ceiling until he does. */
     val cardName: String = "",
     val cardLastFour: String? = null,

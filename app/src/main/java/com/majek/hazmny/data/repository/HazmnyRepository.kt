@@ -1151,6 +1151,65 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
             monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
 
+    /**
+     * Everything about the purchase card for one month, in one place, so the strip on
+     * الرئيسية and the card's own screen can never say two different things.
+     *
+     * «مستخدم» is what the card carries this month: purchases charged to it, the bills due on
+     * it, and the installments due this month that those bills do not already include. An
+     * installment already marked paid by card sits inside the bills figure, so it is not
+     * added again - the same money is never counted twice.
+     */
+    data class CardSummary(
+        val card: com.majek.hazmny.data.database.entities.Card?,
+        val usedThisMonthPiastres: Long,
+        val limitPiastres: Long?,
+        /** What is left of the ceiling, or null when he has not set one. */
+        val availablePiastres: Long?,
+        /** What the installments take every month, and what is left of them all. */
+        val installmentsMonthlyPiastres: Long,
+        val installmentsRemainingPiastres: Long,
+        val installmentsCount: Int
+    )
+
+    suspend fun getCardSummary(monthId: Long): CardSummary {
+        val card = cardDao.getActive().firstOrNull()
+        val purchases = envelopeEntryDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
+            extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD)
+        val billsDueOnCard = monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
+
+        val installments = getInstallments()
+        val monthly = installments.sumOf { it.amount }
+        val remaining = installments.sumOf { obligation ->
+            val end = obligation.endDate ?: return@sumOf 0L
+            val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
+                LocalDate.now().withDayOfMonth(1),
+                end.withDayOfMonth(1)
+            ).toInt() + 1
+            obligation.amount * monthsLeft.coerceAtLeast(0)
+        }
+        // An installment already counted in the card's bills is not counted again.
+        val inBillsByCard = getOnlinePaymentsWithNames(monthId)
+            .filter { it.paymentMethod == PaymentMethod.CARD }
+            .map { it.obligationId }
+            .toSet()
+        val installmentsNotInBills = installments
+            .filter { it.id !in inBillsByCard }
+            .sumOf { it.amount }
+
+        val used = purchases + billsDueOnCard + installmentsNotInBills
+        val limit = card?.limitPiastres?.takeIf { it > 0L }
+        return CardSummary(
+            card = card,
+            usedThisMonthPiastres = used,
+            limitPiastres = limit,
+            availablePiastres = limit?.let { (it - used).coerceAtLeast(0L) },
+            installmentsMonthlyPiastres = monthly,
+            installmentsRemainingPiastres = remaining,
+            installmentsCount = installments.size
+        )
+    }
+
     /** The month's bills that are due on a card, on their own: they are not a purchase. */
     suspend fun getCardBills(monthId: Long): Long =
         monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
