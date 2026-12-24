@@ -206,7 +206,13 @@ private fun DashboardContent(
                 )
             }
         }
-        item { SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra) }
+        item {
+            // Tagged so the inset test can scroll the two KPI cards into full view: in a
+            // screenshot of the top of the list they sit half under the bar.
+            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
+                SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra)
+            }
+        }
         item {
             SpendingDonut(
                 state = state,
@@ -224,11 +230,13 @@ private fun DashboardContent(
         item { RecentTransactions(state = state, locale = locale) }
         item { EnvelopesHeader(onSeeAllEnvelopes = onSeeAllEnvelopes) }
         item {
-            EnvelopeTiles(
-                envelopes = state.envelopes,
-                onEnvelopeClick = onEnvelopeClick,
-                onAddEnvelope = onSeeAllEnvelopes
-            )
+            Box(modifier = Modifier.testTag("dashboard-last-card")) {
+                EnvelopeTiles(
+                    envelopes = state.envelopes,
+                    onEnvelopeClick = onEnvelopeClick,
+                    onAddEnvelope = onSeeAllEnvelopes
+                )
+            }
         }
     }
 }

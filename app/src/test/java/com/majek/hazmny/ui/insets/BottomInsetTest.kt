@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import com.majek.hazmny.ui.dashboard.DashboardPreviewState
+import com.majek.hazmny.ui.dashboard.DashboardScreen
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -125,6 +128,54 @@ class BottomInsetTest {
         assertTrue(
             "آخر كارت بينتهي عند ${card.bottom} والشريط بيبدأ عند ${bar.top}",
             card.bottom.value <= bar.top.value
+        )
+    }
+
+    @Test
+    fun theLastDashboardCardIsFullyVisibleAboveTheBar() {
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                HazmnyScaffold(
+                    currentRoute = Routes.Dashboard,
+                    onNavigate = {},
+                    bottomInset = 24.dp
+                ) { padding ->
+                    DashboardScreen(
+                        state = DashboardPreviewState,
+                        onEnvelopeClick = {},
+                        onSeeAllEnvelopes = {},
+                        onAddMonth = {},
+                        onRetry = {},
+                        modifier = Modifier.padding(padding),
+                        locale = arabic
+                    )
+                }
+            }
+        }
+
+        // كروت الـKPI اللي بتظهر مقطوعة في صورة أول القايمة: هنا كاملة بعد السكرول.
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("dashboard-kpi-cards"))
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/inset-dashboard-kpi.png")
+        val kpi = composeRule.onNodeWithTag("dashboard-kpi-cards").getUnclippedBoundsInRoot()
+        val barTop = composeRule.onNodeWithTag("bottom-bar").getUnclippedBoundsInRoot().top
+        assertTrue(
+            "كروت الـKPI بينتهي عند ${kpi.bottom} والشريط بيبدأ عند $barTop",
+            kpi.bottom.value <= barTop.value
+        )
+
+        // آخر القايمة: مفيش حاجة تحت الشريط.
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("dashboard-last-card"))
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/inset-dashboard-bottom.png")
+
+        val last = composeRule.onNodeWithTag("dashboard-last-card").getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag("bottom-bar").getUnclippedBoundsInRoot()
+        assertTrue(
+            "آخر كارت في الرئيسية بينتهي عند ${last.bottom} والشريط بيبدأ عند ${bar.top}",
+            last.bottom.value <= bar.top.value
         )
     }
 
