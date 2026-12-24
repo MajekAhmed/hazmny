@@ -91,11 +91,12 @@ data class EnvelopeDetailUiState(
     val itemTotalPiastres: Long get() = items.sumOf { it.amountPiastres }
 
     /**
-     * What the envelope is measured against: its بنود when it has any, the
-     * manual allocation otherwise (his rule, Telegram 74874254).
+     * المبلغ المخصص: what he set on the month's row, for either kind of envelope. A month
+     * that predates the field stores 0, so it keeps reading its بنود sum rather than
+     * showing an allocation of zero.
      */
     val allocatedPiastres: Long
-        get() = if (items.isNotEmpty()) itemTotalPiastres else manualAllocatedPiastres
+        get() = if (manualAllocatedPiastres > 0L) manualAllocatedPiastres else itemTotalPiastres
 
     /**
      * What he actually spent: the expenses plus the بنود he marked مسدد. تسوية rows are

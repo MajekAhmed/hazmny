@@ -354,9 +354,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             EnvelopeBalance(
                 monthEnvelopeId = row.id,
                 name = row.envelopeName,
-                // His rule: an envelope with بنود takes its amount from their sum,
-                // one without them keeps the manual amount.
-                allocatedPiastres = if (itemTotal > 0L) itemTotal else row.allocatedAmount,
+                // المبلغ المخصص is his to set now, for both kinds of envelope: what he typed
+                // wins, and the sum of the بنود is only offered as a one-tap fill. A month
+                // that predates the field has 0 stored, so it keeps reading its بنود sum
+                // instead of showing an allocation of zero.
+                allocatedPiastres = if (row.allocatedAmount > 0L) row.allocatedAmount else itemTotal,
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
                 spentPiastres = envelopeEntryDao.getTotalSpent(row.id) +
@@ -533,7 +535,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             name = envelope?.name.orEmpty(),
             icon = envelope?.icon,
             color = envelope?.color,
-            allocatedPiastres = if (itemTotal > 0L) itemTotal else monthEnvelope.allocatedAmount,
+            allocatedPiastres = if (monthEnvelope.allocatedAmount > 0L) monthEnvelope.allocatedAmount
+            else itemTotal,
             manualAllocatedPiastres = monthEnvelope.allocatedAmount,
             month = month?.month ?: 1,
             year = month?.year ?: 2026,
@@ -721,11 +724,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     }
 
     /**
-     * The amount a متغير envelope has for the month he is in.
+     * المبلغ المخصص for the month he is in, for either kind of envelope.
      *
      * The amount belongs to the month's row, not to the template: last month keeps the
-     * amount it was given. A ببنود envelope takes its amount from its بنود instead, so
-     * this writes nothing for one. A closed month keeps what it has.
+     * amount it was given, and a closed month keeps what it has. For an envelope with بنود
+     * this is his own number, which may sit above the بنود or equal them; nothing here
+     * touches spending, paid marks or the carry.
      */
     suspend fun setEnvelopeAmountForLatestMonth(templateId: Long, amountPiastres: Long) {
         require(amountPiastres >= 0) { "allocation cannot be negative" }
