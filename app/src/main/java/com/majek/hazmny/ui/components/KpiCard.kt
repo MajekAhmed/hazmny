@@ -94,9 +94,11 @@ fun KpiCard(
         return with(density) { px.toDp() }
     }
     val topRow = 16.dp
-    val labelSlot = lineHeight(labelStyle)
-    val valueSlot = lineHeight(valueStyle)
-    val captionSlot = lineHeight(labelStyle) * KpiGrid.captionLines
+    // الخانة أطول من سطر النص شوية: الحروف العربية بتنزل تحت السطر (ج، ع، ي)، وخانة
+    // بارتفاع السطر بالظبط كانت بتقصّ «على الكروت» و«متبقي أقساط» من تحت.
+    val labelSlot = lineHeight(labelStyle) * 1.35f
+    val valueSlot = lineHeight(valueStyle) * 1.2f
+    val captionSlot = lineHeight(labelStyle) * KpiGrid.captionLines * 1.2f
     val cardHeight = KpiGrid.padding * 2 + topRow + KpiGrid.gap + labelSlot + KpiGrid.gap +
         valueSlot + KpiGrid.gap + captionSlot + KpiGrid.gapBeforeBar + KpiGrid.barHeight
 
