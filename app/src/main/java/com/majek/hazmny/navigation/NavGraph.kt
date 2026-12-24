@@ -827,6 +827,7 @@ private fun ExtraRoute() {
         onDismissSheet = viewModel::dismissSheet,
         onDescriptionChange = viewModel::onDescriptionChange,
         onAmountChange = viewModel::onAmountChange,
+        onUseItemSum = viewModel::useItemSum,
         onSave = viewModel::save,
         onDelete = viewModel::delete,
         onUndoDelete = viewModel::undoDelete
@@ -1077,6 +1078,8 @@ private fun EnvelopeDetailRoute(
         onEditIconSelect = viewModel::onEditIconSelect,
         onEditColorSelect = viewModel::onEditColorSelect,
         onEditKindSelect = viewModel::onEditKindSelect,
+        onEditAmountChange = viewModel::onEditAmountChange,
+        onUseItemSum = viewModel::useEditItemSum,
         onSaveEdit = viewModel::saveEdit,
         onDeleteEnvelope = { viewModel.deleteEnvelope(onDeleted) },
         onReconcile = viewModel::openReconcile,

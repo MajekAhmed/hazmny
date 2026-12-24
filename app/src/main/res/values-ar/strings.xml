@@ -69,6 +69,8 @@
     <string name="envelope_rename">تعديل الظرف</string>
     <string name="envelope_name_required">اكتب اسم الظرف</string>
     <string name="month_setup_no_envelopes">مفيش أظرف لسه — أضف ظرف عشان توزّع عليه.</string>
+    <string name="envelope_items_total">مجموع البنود %1$s</string>
+    <string name="envelope_use_items_total">استخدم مجموع البنود</string>
     <string name="envelope_icon">الأيقونة</string>
     <string name="envelope_color">اللون</string>
     <string name="delete_envelope">حذف الظرف</string>
@@ -420,7 +422,7 @@
     <string name="envelope_warning_over">تخطى المسموح</string>
     <string name="envelope_warning_covered">خلص</string>
     <string name="envelope_warning_critical">تخطى المسموح</string>
-    <string name="envelope_amount">المبلغ هذا الشهر</string>
+    <string name="envelope_amount">المبلغ المخصص</string>
     <string name="envelope_amount_hint">مبلغ الظرف للشهر الحالي، وتقدر تغيّره في أي وقت</string>
     <string name="dashboard_available_label">المتاح للصرف بعد اللي اتخصص</string>
     <string name="dashboard_available_caption">من راتب %1$s · %2$s%% لسه مش متخصص</string>

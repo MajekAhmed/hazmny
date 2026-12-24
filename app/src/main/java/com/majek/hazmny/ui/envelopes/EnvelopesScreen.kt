@@ -145,6 +145,7 @@ fun EnvelopesScreen(
     onColorSelect: (String?) -> Unit = {},
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSaveTemplate: () -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -364,6 +365,7 @@ fun EnvelopesScreen(
                 onColorSelect = onColorSelect,
                 onKindSelect = onKindSelect,
                 onAmountChange = onAmountChange,
+                onUseItemSum = onUseItemSum,
                 onSave = onSaveTemplate,
                 onDelete = onDeleteTemplate
             )
@@ -427,6 +429,7 @@ internal fun EnvelopeEditSheet(
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -445,6 +448,7 @@ internal fun EnvelopeEditSheet(
             onColorSelect = onColorSelect,
             onKindSelect = onKindSelect,
             onAmountChange = onAmountChange,
+            onUseItemSum = onUseItemSum,
             onSave = onSave,
             onDelete = onDelete,
             onDismiss = onDismiss
@@ -461,6 +465,7 @@ internal fun EnvelopeEditSheetSurface(
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -551,33 +556,55 @@ internal fun EnvelopeEditSheetSurface(
                 color = HazmnyColors.TextSecondary
             )
             Spacer(Modifier.height(14.dp))
-            // A متغير envelope has an amount of its own for the month, so he sets it where
-            // he names the envelope. A ببنود one takes its amount from its بنود, and
-            // offering a figure that the بنود would then override would be a lie.
-            if (state.kind == Envelope.KIND_VARIABLE) {
-                TextField(
-                    value = state.amountText,
-                    onValueChange = onAmountChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(HazmnyStyle.CardRadius),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    label = { Text(stringResource(R.string.envelope_amount)) },
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedContainerColor = HazmnyColors.AppBackground,
-                        unfocusedContainerColor = HazmnyColors.AppBackground
+            // المبلغ المخصص: always here, for both kinds. He could not change an envelope's
+            // amount anywhere before this, so the only way was to delete it and make it
+            // again. For an envelope with بنود the total of those بنود sits under the field
+            // as a one-tap fill - it never writes itself.
+            TextField(
+                value = state.amountText,
+                onValueChange = onAmountChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                label = { Text(stringResource(R.string.envelope_amount)) },
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = HazmnyColors.AppBackground,
+                    unfocusedContainerColor = HazmnyColors.AppBackground
+                )
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.envelope_amount_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = HazmnyColors.TextSecondary
+            )
+            if (state.kind != Envelope.KIND_VARIABLE && state.sheetItemTotalPiastres > 0L) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            R.string.envelope_items_total,
+                            formatPiastres(state.sheetItemTotalPiastres)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HazmnyColors.TextSecondary,
+                        modifier = Modifier.weight(1f)
                     )
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.envelope_amount_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HazmnyColors.TextSecondary
-                )
-                Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.envelope_use_items_total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.BlueAccent,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onUseItemSum)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.envelope_icon),
                 style = MaterialTheme.typography.labelMedium,

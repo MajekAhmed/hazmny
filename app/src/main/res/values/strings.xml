@@ -69,6 +69,8 @@
     <string name="envelope_rename">Edit envelope</string>
     <string name="month_setup_no_envelopes">No envelopes yet — add one to put money into.</string>
     <string name="envelope_name">Name</string>
+    <string name="envelope_items_total">Items total %1$s</string>
+    <string name="envelope_use_items_total">Use the items total</string>
     <string name="envelope_icon">Icon</string>
     <string name="envelope_color">Colour</string>
     <string name="delete_envelope">Delete envelope</string>
@@ -409,8 +411,8 @@
     <string name="envelope_warning_over">Over budget</string>
     <string name="envelope_warning_covered">Spent</string>
     <string name="envelope_warning_critical">Almost used up</string>
-    <string name="envelope_amount">Amount this month</string>
-    <string name="envelope_amount_hint">The envelope\'s amount for this month. You can change it any time.</string>
+    <string name="envelope_amount">Allocated amount</string>
+    <string name="envelope_amount_hint">The envelope's amount for this month. You can change it any time.</string>
     <string name="dashboard_available_label">Available to spend</string>
     <string name="dashboard_available_caption">From %1$s income · %2$s%% still unassigned</string>
     <string name="dashboard_legend_envelopes">Envelopes</string>

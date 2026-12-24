@@ -66,6 +66,8 @@ data class EnvelopeDetailUiState(
     val editIconKey: String? = null,
     val editColorKey: String? = null,
     val editKind: String = "items",
+    /** المبلغ المخصص typed in the edit sheet, for either kind of envelope. */
+    val editAmountText: String = "",
     val editError: String? = null
 ) {
     /**
@@ -133,6 +135,8 @@ data class EnvelopeDetailUiState(
             iconKey = editIconKey,
             colorKey = editColorKey,
             kind = editKind,
+            amountText = editAmountText,
+            sheetItemTotalPiastres = itemTotalPiastres,
             sheetError = editError
         )
 

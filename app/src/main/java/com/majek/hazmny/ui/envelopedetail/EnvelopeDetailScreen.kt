@@ -96,6 +96,8 @@ fun EnvelopeDetailScreen(
     onEditIconSelect: (String?) -> Unit = {},
     onEditColorSelect: (String?) -> Unit = {},
     onEditKindSelect: (String) -> Unit = {},
+    onEditAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSaveEdit: () -> Unit = {},
     onDeleteEnvelope: () -> Unit = {},
     // تسوية: he counted what is left, and the difference goes in as its own row.
@@ -286,6 +288,8 @@ fun EnvelopeDetailScreen(
                 onIconSelect = onEditIconSelect,
                 onColorSelect = onEditColorSelect,
                 onKindSelect = onEditKindSelect,
+                onAmountChange = onEditAmountChange,
+                onUseItemSum = onUseItemSum,
                 onSave = onSaveEdit,
                 onDelete = { onDeleteEnvelope() }
             )

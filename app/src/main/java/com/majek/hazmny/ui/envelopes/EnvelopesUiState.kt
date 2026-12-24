@@ -33,8 +33,10 @@ data class EnvelopesUiState(
     val colorKey: String? = null,
     /** ببنود or متغير, chosen in the sheet and changeable later. */
     val kind: String = "items",
-    /** The amount typed in the sheet for this month; a متغير envelope only. */
+    /** المبلغ المخصص typed in the sheet for this month, for either kind of envelope. */
     val amountText: String = "",
+    /** What the envelope's بنود add up to right now, so the sheet can offer it in one tap. */
+    val sheetItemTotalPiastres: Long = 0L,
     val sheetError: String? = null,
     val templates: List<EnvelopeTemplateUi> = emptyList()
 ) {
