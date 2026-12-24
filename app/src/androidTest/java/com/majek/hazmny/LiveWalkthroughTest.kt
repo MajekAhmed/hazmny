@@ -1652,7 +1652,7 @@ class LiveWalkthroughTest {
                 salaryPiastres = 1_000_000L,
                 payday = 25
             )
-            val row = repo.getMonthEnvelopes(monthId).first { it.envelopeId == env.id }
+            val row = repo.getMonthEnvelopes(monthId).first { it.envelopeId == env }
             repo.setEnvelopeAllocation(row.id, allocated)
             repo.addEnvelopeEntry(row.id, "مصروف", spent)
         }
@@ -1671,7 +1671,7 @@ class LiveWalkthroughTest {
         toDashboard()
         tab("الأظرف")
         awaitText("ظرف البيت")
-        device.waitForIdle()
+        rule.waitForIdle()
     }
 
     /**
