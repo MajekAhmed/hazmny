@@ -83,9 +83,9 @@ class WalletMockupShotsTest {
                             )
                         }
                         Spacer(Modifier.height(12.dp))
-                        TotalCard()
+                        TotalCard(1_045_000L)
                         Spacer(Modifier.height(10.dp))
-                        BridgeLine()
+                        BridgeLine("متبقي الأظرف 5,500 · في إيدك 2,450 · الفرق 3,050 لسه في البنك")
                         Spacer(Modifier.height(14.dp))
                         WalletCard(
                             name = "كاش",
@@ -243,9 +243,11 @@ class WalletMockupShotsTest {
                             color = HazmnyColors.TextPrimary
                         )
                         Spacer(Modifier.height(12.dp))
-                        TotalCard()
+                        TotalCard(790_000L)
                         Spacer(Modifier.height(10.dp))
-                        BridgeLine()
+                        BridgeLine(
+                            "متبقي الأظرف 5,500 · الكاش 100− · حوّل من البنك قبل ما تصرف"
+                        )
                         Spacer(Modifier.height(14.dp))
                         WalletCard(
                             name = "كاش",
@@ -368,7 +370,7 @@ class WalletMockupShotsTest {
     }
 
     @Composable
-    private fun TotalCard() {
+    private fun TotalCard(amount: Long) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,7 +385,7 @@ class WalletMockupShotsTest {
             )
             Spacer(Modifier.height(4.dp))
             MoneyText(
-                text = formatPiastres(1_045_000L),
+                text = formatPiastres(amount),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = HazmnyColors.SurfaceWhite
             )
@@ -401,7 +403,7 @@ class WalletMockupShotsTest {
      * في إيدك رقم تاني. بيعرضوا جنب بعض بالكلام، ومابيتجمعوش في رقم واحد.
      */
     @Composable
-    private fun BridgeLine() {
+    private fun BridgeLine(text: String) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -411,7 +413,7 @@ class WalletMockupShotsTest {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "متبقي الأظرف 5,500 · في إيدك 2,450 · الفرق 3,050 لسه في البنك",
+                text = text,
                 style = MaterialTheme.typography.labelSmall,
                 color = HazmnyColors.NavyPrimary
             )
