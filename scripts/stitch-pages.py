@@ -21,6 +21,12 @@ def read_raw(path, width):
     return data, rows
 
 
+def crop_rows(data, width, top, bottom):
+    """قصّ شريط الحالة من فوق وشريط التنقل من تحت، قبل اللحام مش بعده."""
+    keep = data[top * width * 3:len(data) - bottom * width * 3]
+    return keep
+
+
 def row_bytes(data, width, y):
     start = y * width * 3
     return data[start:start + width * 3]
@@ -29,11 +35,21 @@ def row_bytes(data, width, y):
 def find_overlap(previous, previous_rows, current, current_rows, width, limit=600):
     """أول صف في الصفحة الجديدة بيساوي صف في الصورة الملحومة: هو ده التداخل."""
     index = {}
-    for y in range(max(0, previous_rows - 1200), previous_rows):
+    for y in range(max(0, previous_rows - 1400), previous_rows):
         index.setdefault(row_bytes(previous, width, y), y)
+    # الصف لوحده مش دليل: بنتأكد إن اللي بعده كمان بيطابق، عشان ما نلحمش على صدفة.
+    probe = 40
     for y in range(0, min(limit, current_rows)):
         match = index.get(row_bytes(current, width, y))
-        if match is not None:
+        if match is None:
+            continue
+        rows_to_check = min(probe, previous_rows - match, current_rows - y)
+        if rows_to_check <= 0:
+            continue
+        if all(
+            row_bytes(previous, width, match + i) == row_bytes(current, width, y + i)
+            for i in range(rows_to_check)
+        ):
             return match, y
     return None, None
 
@@ -69,11 +85,17 @@ def main():
         return 0
 
     width, height = (int(x) for x in open(size_file).read().split())
+    # الحواف: شريط الحالة فوق وشريط التنقل تحت. بياخدو من متغيرات البيئة عشان
+    # يتظبطو من غير ما نلمس السكربت لو المقاس اتغير.
+    top_crop = int(os.environ.get('STITCH_TOP', '96'))
+    bottom_crop = int(os.environ.get('STITCH_BOTTOM', '230'))
     merged = b''
     merged_rows = 0
     for index, page in enumerate(pages):
         data, rows = read_raw(page, width)
         rows = min(rows, height)
+        data = crop_rows(data, width, top_crop, bottom_crop)
+        rows = rows - top_crop - bottom_crop
         if index == 0:
             merged = data[:rows * width * 3]
             merged_rows = rows
