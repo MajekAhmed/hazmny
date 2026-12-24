@@ -80,6 +80,7 @@ import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.ui.preview.PreviewMonth
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.EnvelopeWarningPill
+import com.majek.hazmny.ui.style.EnvelopeStatus
 import com.majek.hazmny.ui.style.envelopeVisuals
 import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
