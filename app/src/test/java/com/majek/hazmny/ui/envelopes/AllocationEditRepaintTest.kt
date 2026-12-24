@@ -83,7 +83,7 @@ class AllocationEditRepaintTest {
         afterCapture: String
     ): EnvelopeRow {
         var envelope by mutableStateOf(initial)
-        var sheet by mutableStateOf(sheetFor(initial, typedAmount))
+        var sheet by mutableStateOf<EnvelopesUiState?>(sheetFor(initial, typedAmount))
         val overLabel = ApplicationProvider.getApplicationContext<Context>()
             .getString(R.string.envelope_warning_over)
         val saveLabel = ApplicationProvider.getApplicationContext<Context>()
@@ -162,7 +162,7 @@ class AllocationEditRepaintTest {
         assertNull(EnvelopeStatus.warning(fresh.remainingPiastres, fresh.ratio))
 
         var envelope by mutableStateOf(fresh)
-        var sheet by mutableStateOf(sheetFor(fresh, "1005"))
+        var sheet by mutableStateOf<EnvelopesUiState?>(sheetFor(fresh, "1005"))
         val saveLabel = ApplicationProvider.getApplicationContext<Context>()
             .getString(R.string.save)
         val overLabel = ApplicationProvider.getApplicationContext<Context>()
