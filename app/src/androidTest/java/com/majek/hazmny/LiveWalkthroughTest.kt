@@ -1490,12 +1490,6 @@ class LiveWalkthroughTest {
             )
         }
 
-        // 23c. الشهر الجديد عنده شهر سابق اتصرف فيه فعلاً، فسطر المقارنة لازم يظهر.
-        step("journey-23c-month-comparison") {
-            scrollDashboardTo("من الشهر اللي فات")
-            awaitText("من الشهر اللي فات")
-        }
-
         // 23d. تسوية: بيعدّ اللي فاضل فعلاً، والتطبيق بيسجل الفرق كحركة لوحدها.
         step("journey-23d-envelope-reconcile") {
             tab("الأظرف")
@@ -1508,6 +1502,15 @@ class LiveWalkthroughTest {
             // المتبقي بقى اللي هو عدّه بنفسه، والحركة اتسجلت باسمها.
             awaitText("2,000")
             awaitText("تسوية")
+        }
+
+        // 23c. الشهر الجديد بقى فيه صرف، واللي قبله فيه صرف كمان: سطر المقارنة لازم يظهر.
+        // (الشهر اللي لسه من غير صرف بيعرض حالة «لسه مفيش مصاريف» بدل الدونات، ومفيش سطر
+        // مقارنة تحتها، وده المقصود.)
+        step("journey-23c-month-comparison") {
+            tab("الرئيسية")
+            scrollDashboardTo("من الشهر اللي فات")
+            awaitText("من الشهر اللي فات")
         }
 
         step("journey-24-search-reaches-the-closed-month") {
