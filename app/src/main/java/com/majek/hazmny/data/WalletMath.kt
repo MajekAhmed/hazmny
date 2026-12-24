@@ -26,5 +26,5 @@ object WalletMath {
         Balance(wallet = wallet, openingPiastres = opening, inPiastres = inflow, outPiastres = outflow)
 
     /** مجموع اللي معاه: كاش + بنك − اللي على الكارت (الكارت رصيده سالب أصلاً). */
-    fun total(balances: Collection<Balance>): Long = balances.sumOf { it.piestres }
+    fun total(balances: Collection<Balance>): Long = balances.sumOf { it.piastres }
 }

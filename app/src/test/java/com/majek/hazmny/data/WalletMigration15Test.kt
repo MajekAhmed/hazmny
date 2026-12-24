@@ -87,6 +87,6 @@ class WalletMigration15Test {
             Wallet.BANK, Wallet.CASH, 50_000L, LocalDate.of(2027, 2, 2)
         )
         val cash = repository.walletBalances().first { it.wallet == Wallet.CASH }
-        assertTrue("المحفظة بتتحسب بعد الترقية", cash.piestres == 150_000L)
+        assertTrue("المحفظة بتتحسب بعد الترقية", cash.piastres == 150_000L)
     }
 }

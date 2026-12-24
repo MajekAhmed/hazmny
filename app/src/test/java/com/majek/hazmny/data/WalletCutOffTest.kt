@@ -48,7 +48,7 @@ class WalletCutOffTest {
     }
 
     private fun balance(wallet: Wallet): Long = runBlocking {
-        repository.walletBalances().first { it.wallet == wallet }.piestres
+        repository.walletBalances().first { it.wallet == wallet }.piastres
     }
 
     private suspend fun seedMonth(): Long {
@@ -135,7 +135,7 @@ class WalletCutOffTest {
         )
 
         val cash = repository.walletBalances().first { it.wallet == Wallet.CASH }
-        assertEquals(-5_000L, cash.piestres)
+        assertEquals(-5_000L, cash.piastres)
         assertTrue("المحفظة بتقول إنها بالسالب", cash.isNegative)
     }
 

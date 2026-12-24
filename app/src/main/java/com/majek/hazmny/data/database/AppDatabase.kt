@@ -275,11 +275,6 @@ abstract class AppDatabase : RoomDatabase() {
          * months get a label from PaydayCalendar, and that label stays put when the month closes.
          */
         /**
-         * v13 -> v14: تسوية. Every envelope entry can now be a reconciliation row, which is
-         * the one row whose amount may be negative. Existing rows are all real spends, so
-         * they migrate as 0 and nothing about his history changes.
-         */
-        /**
          * v14 -> v15: المحافظ. جدولين جديدين بس، ومفيش صف قديم بيتغير: الأرصدة
          * الافتتاحية بتتكتب أول مرة من الشاشة، والتحويلات بتبدأ فاضية.
          */
@@ -319,6 +314,11 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v13 -> v14: تسوية. Every envelope entry can now be a reconciliation row, which is
+         * the one row whose amount may be negative. Existing rows are all real spends, so
+         * they migrate as 0 and nothing about his history changes.
+         */
         val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Defensive on purpose: the rewind tests rebuild older shapes out of today's
