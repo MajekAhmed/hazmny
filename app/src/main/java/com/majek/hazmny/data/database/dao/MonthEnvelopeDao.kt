@@ -30,6 +30,14 @@ interface MonthEnvelopeDao {
     @Query("SELECT * FROM MonthEnvelope WHERE month_id = :monthId AND envelope_id = :envelopeId")
     suspend fun getByMonthAndEnvelope(monthId: Long, envelopeId: Long): MonthEnvelope?
 
+    /**
+     * The month's envelopes with their template's name and colours.
+     *
+     * A deleted envelope is not one of them: deleting it removes it from every list that
+     * draws envelopes, not only from the envelopes tab. Its month row stays in the file
+     * (the history keeps pointing at it), so restoring it from الإعدادات brings the row,
+     * its allocation and its spends back exactly as they were.
+     */
     @Query(
         """
         SELECT me.id, me.month_id, me.envelope_id, me.allocated_amount, me.created_at, me.updated_at,
@@ -38,7 +46,7 @@ interface MonthEnvelopeDao {
                e.icon AS envelope_icon, e.color AS envelope_color
         FROM MonthEnvelope me
         JOIN Envelope e ON me.envelope_id = e.id
-        WHERE me.month_id = :monthId
+        WHERE me.month_id = :monthId AND e.deleted_at IS NULL
         ORDER BY e.sort_order ASC, e.name ASC
         """
     )
@@ -67,7 +75,8 @@ interface MonthEnvelopeDao {
     /**
      * Spending per envelope across a run of months, keyed by the month's year-month
      * number (year * 100 + month) so one query covers "the last three months" without
-     * a query per month.
+     * a query per month. A deleted envelope is left out, the same rule the month's own
+     * envelope list follows.
      */
     @Query(
         """
@@ -77,12 +86,43 @@ interface MonthEnvelopeDao {
         JOIN Month m ON m.id = me.month_id
         JOIN Envelope e ON e.id = me.envelope_id
         WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
-          AND ee.is_adjustment = 0
+          AND ee.is_adjustment = 0 AND e.deleted_at IS NULL
         GROUP BY me.envelope_id, e.name
         ORDER BY spent DESC
         """
     )
     suspend fun getSpentByEnvelopeBetween(fromKey: Int, toKey: Int): List<EnvelopePeriodSpend>
+
+    /**
+     * Spending that belongs to an envelope he deleted: it still counts in المنصرف, under
+     * «بدون ظرف», so the totals keep adding up to what is in the ledger while no screen
+     * draws the deleted envelope again.
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(ee.amount), 0)
+        FROM EnvelopeEntry ee
+        JOIN MonthEnvelope me ON me.id = ee.month_envelope_id
+        JOIN Envelope e ON e.id = me.envelope_id
+        WHERE me.month_id = :monthId AND ee.deleted_at IS NULL AND ee.is_adjustment = 0
+          AND e.deleted_at IS NOT NULL
+        """
+    )
+    suspend fun orphanEnvelopeSpend(monthId: Long): Long
+
+    /** The same orphan spending over a run of months, for الدونات وتقرير السنة. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(ee.amount), 0)
+        FROM EnvelopeEntry ee
+        JOIN MonthEnvelope me ON me.id = ee.month_envelope_id
+        JOIN Envelope e ON e.id = me.envelope_id
+        JOIN Month m ON m.id = me.month_id
+        WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND ee.deleted_at IS NULL AND ee.is_adjustment = 0 AND e.deleted_at IS NOT NULL
+        """
+    )
+    suspend fun orphanEnvelopeSpendBetween(fromKey: Int, toKey: Int): Long
 
     /** One envelope's total spend over a period, for the dashboard's ring. */
     data class EnvelopePeriodSpend(

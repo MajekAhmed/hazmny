@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.backup.DatabaseBackup
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.HAZMNY_SCHEMA_VERSION
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -22,7 +23,7 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * الترقية ١٣→١٤ على شهر كامل بشكل حقيقي، وبالأرقام قبل وبعد.
+ * الترقية من ١٣ لآخر إصدار على شهر كامل بشكل حقيقي، وبالأرقام قبل وبعد.
  *
  * The file is built by the app itself - a month with a salary, four envelopes with their
  * allocations and bills, spends on cash/online/card with real dates, an extra expense, an
@@ -30,8 +31,8 @@ import java.time.LocalDate
  * (EnvelopeEntry without `is_adjustment`, user_version 13). It is opened again the way the
  * release build opens his file, and every number has to come out identical.
  *
- * The same v13 file is exported as a backup, and that backup is restored into a fresh v14
- * database: nothing may be lost on the way back either.
+ * The same v13 file is exported as a backup, and that backup is restored into a fresh
+ * database at the current schema: nothing may be lost on the way back either.
  *
  * The before/after table is written to build/reports/tests/upgrade-13-14-evidence.txt so it
  * travels with the run instead of living only in a log.
@@ -288,7 +289,7 @@ class RealMonthUpgrade13To14Test {
     }
 
     private fun writeEvidence(before: Figures, after: Figures, note: String) {
-        evidence.appendLine("== ترقية ١٣→١٤ على شهر كامل ==")
+        evidence.appendLine("== ترقية ١٣→$HAZMNY_SCHEMA_VERSION على شهر كامل ==")
         evidence.appendLine("إصدار المخطط قبل: 13 · بعد: ${raw().version}")
         evidence.appendLine("الراتب (باليش): ${before.salary} → ${after.salary}")
         evidence.appendLine("يوم القبض: ${before.payday} → ${after.payday}")
@@ -348,7 +349,11 @@ class RealMonthUpgrade13To14Test {
         database = open()
         repository = HazmnyRepository(database)
 
-        assertEquals("الترقية وصلت ١٤", 14, raw().version)
+        assertEquals(
+            "الترقية وصلت آخر إصدار ($HAZMNY_SCHEMA_VERSION)",
+            HAZMNY_SCHEMA_VERSION,
+            raw().version
+        )
         val after = figures()
 
         // ١. نفس الأرقام بالحرف.
@@ -374,15 +379,20 @@ class RealMonthUpgrade13To14Test {
             assertTrue("كل الحركات القديمة is_adjustment = 0", entries.none { it.isAdjustment })
         }
 
-        // ٣. الصفوف نفسها، والفرق الوحيد عمود جديد بقيمة صفر.
+        // ٣. الصفوف نفسها، والفرق الوحيد عمود جديد بقيمة صفر وجداول جديدة فاضية.
         val rowsAfter = dumpTables(raw(), skipColumns = setOf("is_adjustment"))
+            .filterKeys { it in rowsBefore.keys }
         assertEquals(rowsBefore, rowsAfter)
 
         // ٤. الباك أب اللي اتاخد من ملف ١٣ يترجع على ١٤ من غير فقد.
         val restored = open(restoredName)
         val report = DatabaseBackup.restore(restored.openHelper.writableDatabase, backupJson)
         assertEquals("الباك أب جاي من ١٣", 13, report.fromVersion)
-        assertEquals("والملف اللي استقبله ١٤", 14, report.toVersion)
+        assertEquals(
+            "والملف اللي استقبله $HAZMNY_SCHEMA_VERSION",
+            HAZMNY_SCHEMA_VERSION,
+            report.toVersion
+        )
         assertTrue("مفيش جدول اتساب", report.skippedTables.isEmpty())
         assertTrue("مفيش عمود اتشال", report.droppedColumns.isEmpty())
         before.rows.filterValues { it > 0 }.forEach { (table, n) ->

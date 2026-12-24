@@ -294,6 +294,11 @@ class EnvelopeDetailViewModel(
             editIconKey = current.iconKey,
             editColorKey = current.colorKey,
             editKind = current.kind,
+            editAmountText = if (current.allocatedPiastres > 0L) {
+                poundsText(current.allocatedPiastres)
+            } else {
+                ""
+            },
             editError = null
         )
     }
@@ -312,6 +317,17 @@ class EnvelopeDetailViewModel(
 
     fun onEditColorSelect(key: String?) {
         _state.value = _state.value.copy(editColorKey = key)
+    }
+
+    fun onEditAmountChange(text: String) {
+        _state.value = _state.value.copy(editAmountText = text, editError = null)
+    }
+
+    /** The بنود total as the amount, in one tap; he can still type over it. */
+    fun useEditItemSum() {
+        val total = _state.value.itemTotalPiastres
+        if (total <= 0L) return
+        _state.value = _state.value.copy(editAmountText = poundsText(total), editError = null)
     }
 
     /** ببنود or متغير. The repository refuses the direction that would hide بنود he entered. */
@@ -335,6 +351,12 @@ class EnvelopeDetailViewModel(
                 if (current.editKind != current.kind) {
                     repository.setEnvelopeKind(current.templateId, current.editKind)
                 }
+                // المبلغ المخصص, written to this month's row: spending, paid marks and the
+                // carry are untouched, and a closed month refuses it in the repository.
+                repository.setEnvelopeAmountForLatestMonth(
+                    current.templateId,
+                    parsePiastres(current.editAmountText)
+                )
                 _state.value = _state.value.copy(isEditSheetOpen = false, editError = null)
                 refresh()
             } catch (invalid: IllegalArgumentException) {

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
@@ -25,6 +26,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyActivity
 import com.majek.hazmny.ui.splash.SPLASH_TAG
 import org.junit.Assert.assertEquals
@@ -156,6 +159,203 @@ class LiveWalkthroughTest {
             save("$base.png", out.toByteArray())
         }
         save("$base.txt", tree().toByteArray())
+    }
+
+    /**
+     * الرئيسية من فوق لتحت، صفحة واحدة: كل خطوة سكرول بتتصوّر لوحدها، والسكربت اللي
+     * بره بيلحمهم على اللحامات. التصوير هنا من الشاشة نفسها (takeScreenshot) مش من شجرة
+     * الكومبوز، فاللي بيتحفظ هو اللي ماجيك شايفه بالظبط.
+     */
+    @Test
+    fun dashboardFullPage() {
+        runCatching { rule.onNodeWithText("الرئيسية").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        val list = rule.onNodeWithTag("dashboard-list")
+
+        // ١) لأول الصفحة الأول. قبل كده الجولة صوّرت والقايمة أصلاً على آخرها، فكل
+        // الإطارات طلعت نفس المحتوى والسكرول لتحت رجّع false.
+        runCatching {
+            list.performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+            ) { it(0f, -20000f) }
+        }
+        rule.waitForIdle()
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        // منطقة الكونتنت بس (تحت الهيدر الثابت وفوق شريط التنقل) هي اللي بتتقارن.
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val content = contentOf(raw, w, 378, 2008)
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("dashboard-page-%02d.bin".format(page), raw)
+            save("dashboard-size.txt", "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("dashboard-pages.txt", "0".toByteArray())
+            return
+        }
+
+        // ٢) ننزل ٦٠٠ بكسل كل خطوة، ونقف أول ما المحتوى مايتغيّرش.
+        for (index in 1..24) {
+            val scrolled = runCatching {
+                list.performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, 600f) }
+                true
+            }.getOrDefault(false)
+            rule.waitForIdle()
+            settle()
+            if (!scrolled) break
+            if (!capturePage()) break
+        }
+        save("dashboard-pages.txt", page.toString().toByteArray())
+    }
+
+    /**
+     * تبويب الأظرف من فوق لتحت بنفس طريقة الرئيسية: لأول القايمة، وبعدين ٦٠٠ بكسل كل
+     * خطوة، ووقف أول ما منطقة الكونتنت ما تتغيّرش. الإطارات الخام بتتحفظ زي ما هي
+     * (envelopes-page-NN.bin) واللحام مش هنا.
+     */
+    @Test
+    fun envelopesFullPage() {
+        runCatching { rule.onNodeWithText("الأظرف").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        val list = rule.onNodeWithTag("envelopes-list")
+
+        runCatching {
+            list.performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+            ) { it(0f, -20000f) }
+        }
+        rule.waitForIdle()
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val top = 378
+            val bottom = minOf(2008, h - 1)
+            val content = contentOf(raw, w, top, bottom)
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("envelopes-page-%02d.bin".format(page), raw)
+            save("envelopes-size.txt", "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("envelopes-pages.txt", "0".toByteArray())
+            return
+        }
+
+        for (index in 1..24) {
+            val scrolled = runCatching {
+                list.performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, 600f) }
+                true
+            }.getOrDefault(false)
+            rule.waitForIdle()
+            settle()
+            if (!scrolled) break
+            if (!capturePage()) break
+        }
+        save("envelopes-pages.txt", page.toString().toByteArray())
+    }
+
+    /**
+     * كل الأظرف من الداتابيز مش من الشاشة: الاسم، المخصص المخزّن، مجموع البنود، المخصص
+     * الفعلي (اللي الشاشات بتحسب بيه)، اللي اتصرف، والمتبقي. الفرق بين المخزّن والفعلي
+     * هو اللي بيفسّر أي رقمين مش متطابقين.
+     */
+    @Test
+    fun envelopesFromDatabase() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(ctx))
+        val csv = kotlinx.coroutines.runBlocking {
+            val month = repository.getLatestMonth()
+            if (month == null) {
+                "month,مفيش شهر مفتوح\n"
+            } else {
+                val rows = repository.getEnvelopeBalances(month.id)
+                buildString {
+                    appendLine(
+                        "month,${month.year}-${month.month},salary_piastres=${month.salaryAmount}," +
+                            "payday=${month.salaryDay},closed=${month.isClosed},envelopes=${rows.size}"
+                    )
+                    appendLine(
+                        "name,allocated_stored,item_total,allocated_effective,spent,remaining,stopped"
+                    )
+                    rows.forEach { row ->
+                        appendLine(
+                            listOf(
+                                row.name,
+                                row.manualAllocatedPiastres,
+                                row.itemTotalPiastres,
+                                row.allocatedPiastres,
+                                row.spentPiastres,
+                                row.remainingPiastres,
+                                row.isStopped
+                            ).joinToString(",")
+                        )
+                    }
+                    appendLine(
+                        "total,${rows.sumOf { it.manualAllocatedPiastres }}," +
+                            "${rows.sumOf { it.itemTotalPiastres }}," +
+                            "${rows.sumOf { it.allocatedPiastres }}," +
+                            "${rows.sumOf { it.spentPiastres }}," +
+                            "${rows.sumOf { it.remainingPiastres }},"
+                    )
+                }
+            }
+        }
+        save("envelopes-db.csv", csv.toByteArray())
     }
 
     private fun step(name: String, block: () -> Unit) {

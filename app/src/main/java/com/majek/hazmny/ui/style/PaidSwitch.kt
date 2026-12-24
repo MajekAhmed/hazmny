@@ -1,18 +1,11 @@
 package com.majek.hazmny.ui.style
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,25 +14,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.R
 import com.majek.hazmny.theme.HazmnyColors
 
-private val TrackWidth = 116.dp
-private val TrackHeight = 34.dp
-private val Inset = 3.dp
-private val ThumbWidth = (TrackWidth - Inset * 2) / 2
-
 /**
- * A بند's paid state as a sliding switch: the thumb sits under the label it belongs to, so
- * the state is a position you can see rather than a word you have to read. مسدد is the far
- * side and غير مسدد the near one, and the thumb springs between them.
+ * A بند's paid state, as one pill that says where it stands: «مسدد» in white on green when
+ * the money is out, «غير مسدد» in grey on the page's own background when it is not.
  *
- * The whole track is the target: one tap flips it, which is also what a screen reader needs.
+ * It used to be a two-label track with a thumb sliding between them. The labels were each
+ * given half a fixed width, and «غير مسدد» is wider than half of it, so the two words were
+ * drawn on top of each other on his phone (1.7.0 bug report). One label cannot overlap
+ * another, and its width follows the text at whatever font size he reads at.
+ *
+ * The whole pill is the target: one tap flips it, which is also what a screen reader needs.
  */
 @Composable
 fun PaidSwitch(
@@ -47,85 +38,40 @@ fun PaidSwitch(
     enabled: Boolean = true,
     onToggle: () -> Unit
 ) {
-    val travel by animateDpAsState(
-        targetValue = if (isPaid) ThumbWidth else 0.dp,
-        animationSpec = spring(
-            dampingRatio = 0.78f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "paidThumb"
+    val background by animateColorAsState(
+        targetValue = if (isPaid) HazmnyColors.EmeraldGreen else HazmnyColors.AppBackground,
+        label = "paidPillBackground"
     )
-    val trackColor by animateColorAsState(
-        targetValue = if (isPaid) HazmnyColors.EnvelopeLight else HazmnyColors.AppBackground,
-        label = "paidTrack"
+    val content by animateColorAsState(
+        targetValue = if (isPaid) androidx.compose.ui.graphics.Color.White else HazmnyColors.TextSecondary,
+        label = "paidPillContent"
     )
 
     Box(
         modifier = Modifier
-            .width(TrackWidth)
-            .height(TrackHeight)
             .clip(CircleShape)
-            .background(trackColor)
-            .clickable(enabled = enabled, onClick = onToggle)
-    ) {
-        // The thumb, under the labels rather than beside them.
-        Box(
-            modifier = Modifier
-                .padding(Inset)
-                .offset(x = travel)
-                .width(ThumbWidth)
-                .height(TrackHeight - Inset * 2)
-                // A white thumb on a near-white track needs its own edge to read as a thumb.
-                .shadow(elevation = 1.dp, shape = CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(if (isPaid) HazmnyColors.EmeraldGreen else Color.White)
-        )
-        Row(
-            modifier = Modifier
-                .padding(Inset)
-                .fillMaxSize()
-        ) {
-            // First child is the start of the track: غير مسدد in Arabic, where start is right.
-            PaidSwitchLabel(
-                text = stringResource(R.string.item_unpaid_switch),
-                active = !isPaid,
-                onThumb = Color.White,
-                modifier = Modifier.weight(1f)
+            .background(background)
+            .clickable(
+                enabled = enabled,
+                onClickLabel = stringResource(
+                    if (isPaid) R.string.item_unpaid else R.string.item_paid
+                ),
+                role = Role.Switch,
+                onClick = onToggle
             )
-            PaidSwitchLabel(
-                text = stringResource(R.string.item_paid_switch),
-                active = isPaid,
-                onThumb = HazmnyColors.EmeraldGreen,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun PaidSwitchLabel(
-    text: String,
-    active: Boolean,
-    onThumb: Color,
-    modifier: Modifier = Modifier
-) {
-    val color by animateColorAsState(
-        targetValue = when {
-            !active -> HazmnyColors.TextSecondary
-            onThumb == Color.White -> HazmnyColors.TextPrimary
-            else -> Color.White
-        },
-        label = "paidLabel"
-    )
-    Box(
-        modifier = modifier.fillMaxSize(),
+            // A pill, not a fixed box: the words decide the width, so a long label or a
+            // larger font scale grows the pill instead of pushing into anything beside it.
+            .defaultMinSize(minWidth = 76.dp)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text,
+            text = stringResource(if (isPaid) R.string.item_paid_switch else R.string.item_unpaid_switch),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = color
+            fontWeight = if (isPaid) FontWeight.Bold else FontWeight.Normal,
+            color = content,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

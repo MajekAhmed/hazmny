@@ -114,6 +114,7 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
             colorKey = null,
             kind = Envelope.KIND_ITEMS,
             amountText = "",
+            sheetItemTotalPiastres = 0L,
             sheetError = null
         )
     }
@@ -122,10 +123,8 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
         val template = _state.value.templates.firstOrNull { it.id == templateId } ?: return
         // The amount this sheet can change is this month's, so it comes from this month's
         // row rather than from the template.
-        val currentAmount = _state.value.envelopes
-            .firstOrNull { it.templateId == templateId }
-            ?.allocatedPiastres
-            ?: 0L
+        val row = _state.value.envelopes.firstOrNull { it.templateId == templateId }
+        val currentAmount = row?.allocatedPiastres ?: 0L
         _state.value = _state.value.copy(
             isSheetOpen = true,
             editingTemplateId = templateId,
@@ -134,6 +133,8 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
             colorKey = template.colorKey,
             kind = template.kind,
             amountText = if (currentAmount > 0L) formatPiastres(currentAmount) else "",
+            // Offered as a one-tap fill under the field, never written on its own.
+            sheetItemTotalPiastres = row?.itemTotalPiastres ?: 0L,
             sheetError = null
         )
     }
@@ -157,6 +158,13 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
 
     fun onAmountChange(text: String) {
         _state.value = _state.value.copy(amountText = text, sheetError = null)
+    }
+
+    /** The بنود total as the amount, in one tap. He can still type over it. */
+    fun useItemSum() {
+        val total = _state.value.sheetItemTotalPiastres
+        if (total <= 0L) return
+        _state.value = _state.value.copy(amountText = formatPiastres(total), sheetError = null)
     }
 
     fun dismissSheet() {
@@ -191,11 +199,9 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                     }
                     id
                 }
-                // A متغير envelope carries its own amount for this month. A ببنود one takes
-                // its amount from its بنود, so the sheet never offers it one.
-                if (current.kind == Envelope.KIND_VARIABLE) {
-                    repository.setEnvelopeAmountForLatestMonth(templateId, current.amountPiastres)
-                }
+                // المبلغ المخصص is his number for this month, for either kind of envelope:
+                // the بنود total is only a suggestion he can accept in one tap.
+                repository.setEnvelopeAmountForLatestMonth(templateId, current.amountPiastres)
                 _state.value = _state.value.copy(isSheetOpen = false, sheetError = null)
                 loadTemplates()
                 refresh()

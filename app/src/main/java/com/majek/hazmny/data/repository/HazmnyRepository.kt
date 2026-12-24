@@ -31,6 +31,10 @@ import com.majek.hazmny.data.legacy.LegacyImportPlan
 import com.majek.hazmny.data.legacy.LegacyPlanner
 import com.majek.hazmny.data.database.entities.ExtraExpense
 import com.majek.hazmny.data.database.entities.Month
+import com.majek.hazmny.data.database.entities.WalletTransfer
+import com.majek.hazmny.data.database.entities.WalletOpening
+import com.majek.hazmny.data.WalletMath
+import com.majek.hazmny.data.Wallet
 import com.majek.hazmny.data.database.entities.MonthEnvelope
 import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import com.majek.hazmny.data.database.entities.OnlineObligation
@@ -58,6 +62,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     private val monthIncomeDao: MonthIncomeDao = appDatabase.monthIncomeDao()
     private val profileDao = appDatabase.profileDao()
     private val cardDao = appDatabase.cardDao()
+    private val walletDao = appDatabase.walletDao()
     private val legacyImportDao: LegacyImportDao = appDatabase.legacyImportDao()
 
     // ==================== Months ====================
@@ -210,7 +215,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // never say 9,760 while its own envelope rows add up to something else.
         val balances = getEnvelopeBalances(monthId)
         val cashAllocated = balances.sumOf { it.allocatedPiastres }
-        val cashSpent = balances.sumOf { it.spentPiastres }
+        // A deleted envelope's rows leave the month, but the money it spent does not: it
+        // stays in المنصرف under «بدون ظرف» so the totals still match the ledger.
+        val cashSpent = balances.sumOf { it.spentPiastres } + getOrphanEnvelopeSpend(monthId)
         val extraSpent = extraExpenseDao.getTotalSpent(monthId)
         // What came in: the month's own income rows, the same rows the income page sums.
         // A month with none keeps its stored salary figure, so an older month shows what it
@@ -338,17 +345,24 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // entries: the list screen must not run a query per card.
         val itemTotals = envelopeItemDao.getTotalsByMonth(monthId)
             .associate { it.monthEnvelopeId to it.total }
+        // What he marked مسدد is money that left: it counts as spent, so المنصرف and
+        // المتبقي on every screen follow the same number.
+        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId)
+            .associate { it.monthEnvelopeId to it.total }
         return monthEnvelopeDao.getMonthEnvelopesWithNames(monthId).map { row ->
             val itemTotal = itemTotals[row.id] ?: 0L
             EnvelopeBalance(
                 monthEnvelopeId = row.id,
                 name = row.envelopeName,
-                // His rule: an envelope with بنود takes its amount from their sum,
-                // one without them keeps the manual amount.
-                allocatedPiastres = if (itemTotal > 0L) itemTotal else row.allocatedAmount,
+                // المبلغ المخصص is his to set now, for both kinds of envelope: what he typed
+                // wins, and the sum of the بنود is only offered as a one-tap fill. A month
+                // that predates the field has 0 stored, so it keeps reading its بنود sum
+                // instead of showing an allocation of zero.
+                allocatedPiastres = if (row.allocatedAmount > 0L) row.allocatedAmount else itemTotal,
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
-                spentPiastres = envelopeEntryDao.getTotalSpent(row.id),
+                spentPiastres = envelopeEntryDao.getTotalSpent(row.id) +
+                    (paidItemTotals[row.id] ?: 0L),
                 adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
                 isStopped = row.envelopeDeletedAt != null,
                 templateId = row.envelopeId,
@@ -357,6 +371,15 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             )
         }
     }
+
+    /**
+     * Spending of envelopes he deleted, in one month. It is money that left, so it stays in
+     * المنصرف under «بدون ظرف» - the same idea as a spend with no payment method: the totals
+     * keep adding up to the ledger while no list draws the deleted envelope again.
+     */
+    suspend fun getOrphanEnvelopeSpend(monthId: Long): Long =
+        monthEnvelopeDao.orphanEnvelopeSpend(monthId) +
+            envelopeItemDao.orphanPaidItems(monthId)
 
     /** Which month the comparison is against, and what each envelope spent in it. */
     data class PreviousEnvelopeSpend(
@@ -389,8 +412,17 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * What each envelope of a month spent, keyed by the envelope, in one query. تسوية rows are
      * left out: a correction is not a purchase.
      */
-    suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> =
-        envelopeEntryDao.getSpentByEnvelope(monthId).associate { it.envelopeId to it.spent }
+    suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> {
+        val totals = mutableMapOf<Long, Long>()
+        envelopeEntryDao.getSpentByEnvelope(monthId).forEach { row ->
+            totals[row.envelopeId] = (totals[row.envelopeId] ?: 0L) + row.spent
+        }
+        // بنود marked مسدد are spending too, so الترحيل carries what the card shows.
+        envelopeItemDao.getPaidByEnvelope(monthId).forEach { row ->
+            totals[row.envelopeId] = (totals[row.envelopeId] ?: 0L) + row.spent
+        }
+        return totals
+    }
 
     /** What تسوية moved in each envelope of a month, keyed by the envelope. */
     suspend fun getEnvelopeAdjustmentTotals(monthId: Long): Map<Long, Long> =
@@ -449,10 +481,33 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val month = monthDao.getById(monthId) ?: return emptyList()
         val end = java.time.YearMonth.of(month.year, month.month)
         val start = end.minusMonths((months - 1).toLong())
-        return monthEnvelopeDao.getSpentByEnvelopeBetween(
-            fromKey = start.year * 100 + start.monthValue,
-            toKey = end.year * 100 + end.monthValue
+        val fromKey = start.year * 100 + start.monthValue
+        val toKey = end.year * 100 + end.monthValue
+        return mergePeriodSpend(
+            monthEnvelopeDao.getSpentByEnvelopeBetween(fromKey, toKey),
+            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey),
+            orphan = monthEnvelopeDao.orphanEnvelopeSpendBetween(fromKey, toKey) +
+                envelopeItemDao.orphanPaidItemsBetween(fromKey, toKey)
         )
+    }
+
+    /**
+     * Spending per envelope over a window: the expense rows plus the بنود he marked مسدد,
+     * summed by name so one envelope is one slice.
+     */
+    private fun mergePeriodSpend(
+        entries: List<MonthEnvelopeDao.EnvelopePeriodSpend>,
+        paidItems: List<MonthEnvelopeDao.EnvelopePeriodSpend>,
+        orphan: Long = 0L
+    ): List<MonthEnvelopeDao.EnvelopePeriodSpend> {
+        val totals = LinkedHashMap<String, Long>()
+        (entries + paidItems).forEach { row ->
+            totals[row.name] = (totals[row.name] ?: 0L) + row.spent
+        }
+        if (orphan > 0L) {
+            totals[ORPHAN_ENVELOPE_LABEL] = (totals[ORPHAN_ENVELOPE_LABEL] ?: 0L) + orphan
+        }
+        return totals.map { (name, spent) -> MonthEnvelopeDao.EnvelopePeriodSpend(name, spent) }
     }
 
     /**
@@ -460,9 +515,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * months draw, summed over the twelve months of that year.
      */
     suspend fun getYearEnvelopeTotals(year: Int): List<MonthEnvelopeDao.EnvelopePeriodSpend> =
-        monthEnvelopeDao.getSpentByEnvelopeBetween(
-            fromKey = year * 100 + 1,
-            toKey = year * 100 + 12
+        mergePeriodSpend(
+            monthEnvelopeDao.getSpentByEnvelopeBetween(year * 100 + 1, year * 100 + 12),
+            envelopeItemDao.getPaidByEnvelopeBetween(year * 100 + 1, year * 100 + 12),
+            orphan = monthEnvelopeDao.orphanEnvelopeSpendBetween(year * 100 + 1, year * 100 + 12) +
+                envelopeItemDao.orphanPaidItemsBetween(year * 100 + 1, year * 100 + 12)
         )
 
     /** One envelope of a month with its expenses, for the detail screen. */
@@ -478,7 +535,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             name = envelope?.name.orEmpty(),
             icon = envelope?.icon,
             color = envelope?.color,
-            allocatedPiastres = if (itemTotal > 0L) itemTotal else monthEnvelope.allocatedAmount,
+            allocatedPiastres = if (monthEnvelope.allocatedAmount > 0L) monthEnvelope.allocatedAmount
+            else itemTotal,
             manualAllocatedPiastres = monthEnvelope.allocatedAmount,
             month = month?.month ?: 1,
             year = month?.year ?: 2026,
@@ -549,7 +607,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
-    /** تم الدفع is a status only: it never moves money or changes the total. */
+    /**
+     * تم الدفع means the money left: a paid بند counts in المنصرف and drops المتبقي, and
+     * unpaying it takes the amount back out. The mark writes no expense row, so the same
+     * amount can never be counted twice.
+     */
     suspend fun setEnvelopeItemPaid(id: Long, paid: Boolean) {
         val item = envelopeItemDao.getById(id) ?: return
         requireItemEditable(item)
@@ -662,11 +724,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     }
 
     /**
-     * The amount a متغير envelope has for the month he is in.
+     * المبلغ المخصص for the month he is in, for either kind of envelope.
      *
      * The amount belongs to the month's row, not to the template: last month keeps the
-     * amount it was given. A ببنود envelope takes its amount from its بنود instead, so
-     * this writes nothing for one. A closed month keeps what it has.
+     * amount it was given, and a closed month keeps what it has. For an envelope with بنود
+     * this is his own number, which may sit above the بنود or equal them; nothing here
+     * touches spending, paid marks or the carry.
      */
     suspend fun setEnvelopeAmountForLatestMonth(templateId: Long, amountPiastres: Long) {
         require(amountPiastres >= 0) { "allocation cannot be negative" }
@@ -883,6 +946,157 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         return clean
     }
 
+    // ==================== Wallets ====================
+
+    /**
+     * الأرصدة الافتتاحية وتاريخ السريان، بيتكتبوا مع بعض في معاملة واحدة.
+     *
+     * التاريخ واحد لكل المحافظ عمدًا: لو كل محفظة ليها تاريخ، أي جملة عن «الفلوس اللي
+     * معاك» بتبقى مستحيلة تتقرأ. والرصيد ده صحيح **لحد آخر يوم** في [asOf]، فأي حركة
+     * بتاريخ أحدث منه بتحرّكه، وأي حركة في نفس اليوم أو قبله جوّه الرقم اللي كتبه.
+     */
+    suspend fun setWalletOpenings(amounts: Map<Wallet, Long>, asOf: LocalDate) {
+        require(amounts.keys.isNotEmpty()) { "no wallets given" }
+        appDatabase.withTransaction {
+            walletDao.clearOpenings()
+            val now = LocalDate.now()
+            amounts.forEach { (wallet, amount) ->
+                walletDao.saveOpening(
+                    WalletOpening(
+                        wallet = wallet.key,
+                        openingPiastres = amount,
+                        asOf = asOf,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+    }
+
+    /** تاريخ سريان الأرصدة، أو null لو مفيش أرصدة افتتاحية اتكتبت لسه. */
+    suspend fun walletCutOff(): LocalDate? = walletDao.openings().firstOrNull()?.asOf
+
+    /**
+     * أرصدة المحافظ كلها. كل رقم بيتجمع من الصفوف نفسها، فمفيش رقم مخزّن يقدر يختلف
+     * عن السجل: الافتتاحي + المرتبات اللي بدأت بعد تاريخ السريان + التحويلات الداخلة
+     * − مصاريف الأظرف والإضافي والفواتير المسددة اللي دُفعت من المحفظة − التحويلات الخارجة.
+     */
+    suspend fun walletBalances(): List<WalletMath.Balance> {
+        val openings = walletDao.openings().associateBy { it.wallet }
+        val asOf = openings.values.firstOrNull()?.asOf ?: return Wallet.entries.map {
+            WalletMath.balance(it, opening = 0L, inflow = 0L, outflow = 0L)
+        }
+
+        val out = mutableMapOf<Wallet, Long>()
+        fun addOut(rows: List<com.majek.hazmny.data.database.dao.WalletFlowRow>) {
+            rows.forEach { row ->
+                val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+                out[wallet] = (out[wallet] ?: 0L) + row.total
+            }
+        }
+        addOut(walletDao.envelopeSpendAfter(asOf))
+        addOut(walletDao.paidItemsAfter(asOf))
+        addOut(walletDao.extraSpendAfter(asOf))
+        addOut(walletDao.transfersOutAfter(asOf))
+        addOut(
+            walletDao.billsPaidAfter(
+                asOf.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            )
+        )
+
+        val inflow = mutableMapOf<Wallet, Long>()
+        walletDao.transfersInAfter(asOf).forEach { row ->
+            val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+            inflow[wallet] = (inflow[wallet] ?: 0L) + row.total
+        }
+        // المرتب بينزل البنك في أول يوم من نافذة الشهر (يوم القبض).
+        walletDao.allMonths().forEach { month ->
+            val start = com.majek.hazmny.data.PaydayCalendar.startOf(
+                month.year, month.month, com.majek.hazmny.data.PaydayCalendar.validOrDefault(month.salaryDay)
+            )
+            if (start > asOf) {
+                inflow[Wallet.BANK] = (inflow[Wallet.BANK] ?: 0L) + month.salaryAmount
+            }
+        }
+
+        return Wallet.entries.map { wallet ->
+            WalletMath.balance(
+                wallet = wallet,
+                opening = openings[wallet.key]?.openingPiastres ?: 0L,
+                inflow = inflow[wallet] ?: 0L,
+                outflow = out[wallet] ?: 0L
+            )
+        }
+    }
+
+    /** حركة محفظة واحدة، للعرض: الوصف والمبلغ والتاريخ. */
+    data class WalletMovement(
+        val description: String,
+        val piastres: Long,
+        val date: LocalDate
+    )
+
+    /**
+     * آخر حركة في كل محفظة، من كل المصادر اللي بتحرّك رصيد: مصاريف الأظرف، الإضافي،
+     * والتحويلات. الصفوف بتيجي مرتبة، وأول صف لكل محفظة هو الأحدث.
+     */
+    suspend fun lastWalletMovements(): Map<Wallet, WalletMovement> {
+        val asOf = walletCutOff() ?: return emptyMap()
+        val rows = walletDao.lastEnvelopeMovementsAfter(asOf) +
+            walletDao.lastExtraMovementsAfter(asOf) +
+            walletDao.lastTransfersAfter(asOf)
+        val latest = mutableMapOf<Wallet, WalletMovement>()
+        rows.sortedByDescending { it.date }.forEach { row ->
+            val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+            if (latest[wallet] == null && row.description.isNotBlank()) {
+                latest[wallet] = WalletMovement(
+                    description = row.description,
+                    piastres = row.amount,
+                    date = row.date
+                )
+            }
+        }
+        return latest
+    }
+
+    /** اللي مالوش طريقة دفع: بيتعرض ومابيدخلش أي رصيد. */
+    suspend fun unspecifiedWalletSpend(): Pair<Int, Long> {
+        val asOf = walletCutOff() ?: return 0 to 0L
+        val count = walletDao.unspecifiedEnvelopeCountAfter(asOf) +
+            walletDao.unspecifiedPaidItemsCountAfter(asOf)
+        val total = walletDao.unspecifiedEnvelopeTotalAfter(asOf) +
+            walletDao.unspecifiedExtraTotalAfter(asOf) +
+            walletDao.unspecifiedPaidItemsTotalAfter(asOf)
+        return count to total
+    }
+
+    /**
+     * تحويل بين محفظتين: بيحرّك فلوس، ومابيخصمش من أي ظرف. [monthEnvelopeId] وسم
+     * اختياري بيقول الفلوس دي من مخصص أنهي ظرف.
+     */
+    suspend fun addWalletTransfer(
+        from: Wallet,
+        to: Wallet,
+        amountPiastres: Long,
+        date: LocalDate = LocalDate.now(),
+        note: String? = null,
+        monthEnvelopeId: Long? = null
+    ): Long {
+        require(from != to) { "transfer needs two different wallets" }
+        require(amountPiastres > 0) { "transfer amount must be positive" }
+        return walletDao.insertTransfer(
+            WalletTransfer(
+                fromWallet = from.key,
+                toWallet = to.key,
+                amount = amountPiastres,
+                date = date,
+                note = note,
+                monthEnvelopeId = monthEnvelopeId
+            )
+        )
+    }
+
     // ==================== Online obligations ====================
 
     suspend fun getActiveOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getActive()
@@ -966,6 +1180,65 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         envelopeEntryDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
             extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
             monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
+
+    /**
+     * Everything about the purchase card for one month, in one place, so the strip on
+     * الرئيسية and the card's own screen can never say two different things.
+     *
+     * «مستخدم» is what the card carries this month: purchases charged to it, the bills due on
+     * it, and the installments due this month that those bills do not already include. An
+     * installment already marked paid by card sits inside the bills figure, so it is not
+     * added again - the same money is never counted twice.
+     */
+    data class CardSummary(
+        val card: com.majek.hazmny.data.database.entities.Card?,
+        val usedThisMonthPiastres: Long,
+        val limitPiastres: Long?,
+        /** What is left of the ceiling, or null when he has not set one. */
+        val availablePiastres: Long?,
+        /** What the installments take every month, and what is left of them all. */
+        val installmentsMonthlyPiastres: Long,
+        val installmentsRemainingPiastres: Long,
+        val installmentsCount: Int
+    )
+
+    suspend fun getCardSummary(monthId: Long): CardSummary {
+        val card = cardDao.getActive().firstOrNull()
+        val purchases = envelopeEntryDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
+            extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD)
+        val billsDueOnCard = monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
+
+        val installments = getInstallments()
+        val monthly = installments.sumOf { it.amount }
+        val remaining = installments.sumOf { obligation ->
+            val end = obligation.endDate ?: return@sumOf 0L
+            val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
+                LocalDate.now().withDayOfMonth(1),
+                end.withDayOfMonth(1)
+            ).toInt() + 1
+            obligation.amount * monthsLeft.coerceAtLeast(0)
+        }
+        // An installment already counted in the card's bills is not counted again.
+        val inBillsByCard = getOnlinePaymentsWithNames(monthId)
+            .filter { it.paymentMethod == PaymentMethod.CARD }
+            .map { it.obligationId }
+            .toSet()
+        val installmentsNotInBills = installments
+            .filter { it.id !in inBillsByCard }
+            .sumOf { it.amount }
+
+        val used = purchases + billsDueOnCard + installmentsNotInBills
+        val limit = card?.limitPiastres?.takeIf { it > 0L }
+        return CardSummary(
+            card = card,
+            usedThisMonthPiastres = used,
+            limitPiastres = limit,
+            availablePiastres = limit?.let { (it - used).coerceAtLeast(0L) },
+            installmentsMonthlyPiastres = monthly,
+            installmentsRemainingPiastres = remaining,
+            installmentsCount = installments.size
+        )
+    }
 
     /** The month's bills that are due on a card, on their own: they are not a purchase. */
     suspend fun getCardBills(monthId: Long): Long =
@@ -1470,6 +1743,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 }
 
 /** One envelope inside a month with its allocation and spending, in piastres. */
+/**
+ * The bucket a deleted envelope's spending is counted under. The screens show this name,
+ * so it is one string in one place: no screen may draw a deleted envelope's own name again.
+ */
+const val ORPHAN_ENVELOPE_LABEL = "بدون ظرف"
+
 data class EnvelopeBalance(
     val monthEnvelopeId: Long,
     val name: String,

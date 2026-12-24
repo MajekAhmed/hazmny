@@ -145,6 +145,7 @@ fun EnvelopesScreen(
     onColorSelect: (String?) -> Unit = {},
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSaveTemplate: () -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -196,7 +197,11 @@ fun EnvelopesScreen(
 
                 else -> LazyColumn(
                     modifier = Modifier
-                        .fillMaxSize()
+                        // The list sits under the header, so it takes what is left of the
+                        // column. fillMaxSize() claimed the whole height and pushed its own
+                        // end past the window: the last card could not be scrolled into view.
+                        .weight(1f)
+                        .fillMaxWidth()
                         // The FAB's band is kept out of the scrolling area itself, not only
                         // out of the content: with three cards the list is shorter than the
                         // screen, and a content padding at the end cannot lift them off a
@@ -360,6 +365,7 @@ fun EnvelopesScreen(
                 onColorSelect = onColorSelect,
                 onKindSelect = onKindSelect,
                 onAmountChange = onAmountChange,
+                onUseItemSum = onUseItemSum,
                 onSave = onSaveTemplate,
                 onDelete = onDeleteTemplate
             )
@@ -423,6 +429,7 @@ internal fun EnvelopeEditSheet(
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -441,6 +448,7 @@ internal fun EnvelopeEditSheet(
             onColorSelect = onColorSelect,
             onKindSelect = onKindSelect,
             onAmountChange = onAmountChange,
+            onUseItemSum = onUseItemSum,
             onSave = onSave,
             onDelete = onDelete,
             onDismiss = onDismiss
@@ -457,6 +465,7 @@ internal fun EnvelopeEditSheetSurface(
     onColorSelect: (String?) -> Unit,
     onKindSelect: (String) -> Unit = {},
     onAmountChange: (String) -> Unit = {},
+    onUseItemSum: () -> Unit = {},
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -547,33 +556,55 @@ internal fun EnvelopeEditSheetSurface(
                 color = HazmnyColors.TextSecondary
             )
             Spacer(Modifier.height(14.dp))
-            // A متغير envelope has an amount of its own for the month, so he sets it where
-            // he names the envelope. A ببنود one takes its amount from its بنود, and
-            // offering a figure that the بنود would then override would be a lie.
-            if (state.kind == Envelope.KIND_VARIABLE) {
-                TextField(
-                    value = state.amountText,
-                    onValueChange = onAmountChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(HazmnyStyle.CardRadius),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    label = { Text(stringResource(R.string.envelope_amount)) },
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedContainerColor = HazmnyColors.AppBackground,
-                        unfocusedContainerColor = HazmnyColors.AppBackground
+            // المبلغ المخصص: always here, for both kinds. He could not change an envelope's
+            // amount anywhere before this, so the only way was to delete it and make it
+            // again. For an envelope with بنود the total of those بنود sits under the field
+            // as a one-tap fill - it never writes itself.
+            TextField(
+                value = state.amountText,
+                onValueChange = onAmountChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(HazmnyStyle.CardRadius),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                label = { Text(stringResource(R.string.envelope_amount)) },
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = HazmnyColors.AppBackground,
+                    unfocusedContainerColor = HazmnyColors.AppBackground
+                )
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.envelope_amount_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = HazmnyColors.TextSecondary
+            )
+            if (state.kind != Envelope.KIND_VARIABLE && state.sheetItemTotalPiastres > 0L) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            R.string.envelope_items_total,
+                            formatPiastres(state.sheetItemTotalPiastres)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HazmnyColors.TextSecondary,
+                        modifier = Modifier.weight(1f)
                     )
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.envelope_amount_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HazmnyColors.TextSecondary
-                )
-                Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.envelope_use_items_total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.BlueAccent,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onUseItemSum)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.envelope_icon),
                 style = MaterialTheme.typography.labelMedium,
@@ -992,19 +1023,23 @@ private fun StatePill(label: String) {
 
 @Composable
 private fun EnvelopeBar(progress: Float, color: Color) {
+    // المسار نفسه بياخد لون الحالة بشفافية، واللي اتصرف بيتحط فوقه بلون كامل. قبل كده
+    // المسار كان رمادي ثابت واللون ماكانش بيظهر خالص لما المنصرف يبقى صفر، فالظرف
+    // الجديد كان بيبان رمادي فاضي حتى وهو أخضر. اللون هنا هو نفس اللون اللي بيرسم
+    // الشريط على الحرف والكبسولة، من حالة واحدة.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(8.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(color.copy(alpha = 0.18f))
     ) {
         if (progress > 0f) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .fillMaxWidth(progress)
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .clip(RoundedCornerShape(4.dp))
                     .background(color)
             )
@@ -1013,15 +1048,15 @@ private fun EnvelopeBar(progress: Float, color: Color) {
 }
 
 /**
- * PROJECT.md §8's colour for the money figure: under 70% emerald, 70–90% amber, 90% and
- * over red. It no longer colours the bar, which keeps the envelope's own colour; the
- * «running low» pill says the same thing in words.
+ * The colour of the envelope's money figure, and of its bar.
+ *
+ * It is [EnvelopeStatus.color] itself, not a second set of thresholds: the figure, the
+ * strip on the card's edge, the capsule and the bar all read one state, so they cannot
+ * disagree about the same envelope. (They used to: 70/90 here and 80/100 there, which
+ * put an amber figure over a green strip at 85%.)
  */
-internal fun envelopeStatusColor(envelope: EnvelopeRow): Color = when {
-    envelope.progress >= 0.9f -> HazmnyColors.RedAlert
-    envelope.progress >= 0.7f -> HazmnyColors.Amber
-    else -> HazmnyColors.EmeraldGreen
-}
+internal fun envelopeStatusColor(envelope: EnvelopeRow): Color =
+    EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
 
 /** One of the envelope's two kinds, as a pill you can see is chosen. */
 @Composable

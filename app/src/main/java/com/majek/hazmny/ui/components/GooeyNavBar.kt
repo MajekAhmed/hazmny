@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.majek.hazmny.theme.HazmnyColors
@@ -72,6 +73,26 @@ data class NavTab(
  * [showLabels] draws the Arabic tab names under the icons; the reference has
  * none, he asked for them to stay.
  */
+/**
+ * The bar's own geometry, in one place: the shell has to reserve exactly the height the bar
+ * draws, or a list's last row ends up under it. [totalHeight] is what a screen's content
+ * area must clear; the bar uses the same numbers to lay itself out.
+ */
+object GooeyNavGeometry {
+
+    /** The surface's height as a share of the screen width, so it scales with the phone. */
+    const val WIDTH_FRACTION = 0.155f
+
+    /** How far the selected tab's bubble rises above the surface. */
+    val Raise = 17.dp
+
+    fun surfaceHeight(screenWidth: Dp): Dp = screenWidth * WIDTH_FRACTION
+
+    /** Everything the bar occupies, from the top of the bubble to the bottom of the window. */
+    fun totalHeight(screenWidth: Dp, systemInset: Dp): Dp =
+        surfaceHeight(screenWidth) + Raise + systemInset
+}
+
 @Composable
 fun GooeyNavBar(
     tabs: List<NavTab>,
@@ -154,10 +175,12 @@ private fun GooeyNavBarContent(
     )
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("bottom-bar")
     ) {
         val width = constraints.maxWidth.toFloat()
-        val barHeight = width * 0.155f
+        val barHeight = with(density) { GooeyNavGeometry.surfaceHeight(width.toDp()).toPx() }
         val radius = width * 0.065f
         // The white surface runs to the very bottom of the window, under the
         // system navigation area, while everything drawn on it stays above that

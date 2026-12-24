@@ -1,5 +1,12 @@
 package com.majek.hazmny.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.majek.hazmny.ui.components.GooeyNavGeometry
 import com.majek.hazmny.data.crash.ScreenTrace
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -94,11 +101,15 @@ import com.majek.hazmny.ui.monthsetup.MonthSetupViewModel
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.extra.ExtraScreen
 import com.majek.hazmny.ui.settings.SettingsRouteContent
+import com.majek.hazmny.ui.wallets.WalletsRoute
 import com.majek.hazmny.ui.settings.SettingsViewModel
 import com.majek.hazmny.ui.history.HistoryScreen
 import com.majek.hazmny.ui.addtransaction.AddTransactionRoute
 import com.majek.hazmny.ui.about.AboutLinks
 import com.majek.hazmny.ui.about.AboutScreen
+import com.majek.hazmny.ui.legal.LegalLinks
+import com.majek.hazmny.ui.legal.PrivacyScreen
+import com.majek.hazmny.ui.legal.TermsScreen
 import com.majek.hazmny.ui.importer.LegacyImportRoute
 import com.majek.hazmny.ui.income.IncomeRoute
 import com.majek.hazmny.ui.cards.CardsRoute
@@ -147,11 +158,20 @@ object Routes {
     /** الكروت: the card he spends from and its ceiling, reached from the كارت المشتريات strip. */
     const val Cards = "cards"
 
+    /** المحافظ: الكاش والبنك والكارت، وأرصدتهم، والتحويل بينهم. من الإعدادات. */
+    const val Wallets = "wallets"
+
     /** مصادر الدخل: the salary row and the sources he adds, reached from الإعدادات. */
     const val Income = "income"
 
     /** عن التطبيق: who wrote it and how to reach him, at the foot of الإعدادات. */
     const val About = "about"
+
+    /** سياسة الخصوصية: إيه اللي بيتخزن وفين، من الإعدادات. */
+    const val Privacy = "privacy"
+
+    /** الشروط والأحكام: استخدام التطبيق وحدود المسؤولية، من الإعدادات. */
+    const val Terms = "terms"
 
     /** استيراد بيانات النسخة القديمة: pick his 1.2 file, see the dry run, then agree. */
     const val LegacyImport = "legacy_import"
@@ -186,7 +206,10 @@ private fun titleFor(route: String?): Int = when (route) {
     Routes.Reports -> R.string.reports_title
     Routes.Cards -> R.string.cards_title
     Routes.Income -> R.string.income_title
+    Routes.Wallets -> R.string.wallets_title
     Routes.About -> R.string.about_title
+    Routes.Privacy -> R.string.legal_privacy_title
+    Routes.Terms -> R.string.legal_terms_title
     Routes.LegacyImport -> R.string.legacy_import_title
     Routes.AppLock -> R.string.lock_settings_title
     Routes.YearReport -> R.string.year_report_title
@@ -203,6 +226,8 @@ private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Reports -> Routes.Dashboard
     Routes.Income -> Routes.Dashboard
     Routes.About -> Routes.Dashboard
+    Routes.Privacy -> Routes.Dashboard
+    Routes.Terms -> Routes.Dashboard
     Routes.LegacyImport -> Routes.Dashboard
     Routes.AppLock -> Routes.Dashboard
     Routes.YearReport -> Routes.Dashboard
@@ -310,7 +335,24 @@ fun HazmnyScaffold(
                 } else null
             )
         },
-        content = content
+        content = { inner ->
+            // What the bar actually draws, from the one place that knows: the surface, the
+            // bubble's rise and the system inset under it. The Scaffold's own measurement is
+            // used when it is bigger, never when it is smaller - a screen's last row must
+            // clear the bar on every phone, whatever inset the window reports.
+            val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+            val systemInset = bottomInset ?: WindowInsets.navigationBars
+                .asPaddingValues()
+                .calculateBottomPadding()
+            val reserved = GooeyNavGeometry.totalHeight(screenWidth, systemInset)
+            val safe = PaddingValues(
+                start = inner.calculateStartPadding(LocalLayoutDirection.current),
+                end = inner.calculateEndPadding(LocalLayoutDirection.current),
+                top = inner.calculateTopPadding(),
+                bottom = maxOf(inner.calculateBottomPadding(), reserved)
+            )
+            content(safe)
+        }
     )
 }
 
@@ -394,6 +436,11 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     onOpenCard = { navController.navigate(Routes.Cards) },
+                    onOpenWallets = { navController.navigate(Routes.Wallets) },
+                    // مصروف الشهر بيفتح تبويب التاريخ، وهو نفسه شاشة المعاملات: بيفتح على
+                    // الشهر الحالي من غير فلتر، مش قايمة مفلترة أو فاضية.
+                    onOpenTransactions = { navController.navigateToTab(Routes.History) },
+                    onOpenInstallments = { navController.navigateToTab(Routes.Installments) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )
@@ -475,6 +522,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             // مصادر الدخل opens from الإعدادات. The route and the navigate call existed with
             // no destination behind them, so tapping it threw IllegalArgumentException and
             // took the app down. NavRoutesCoverageTest now fails the build if that returns.
+            composable(Routes.Wallets) {
+                WalletsRoute(onBack = { navController.popBackStack() })
+            }
             composable(Routes.Income) {
                 IncomeRoute(locale = LocalConfiguration.current.locales[0])
             }
@@ -485,6 +535,17 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenWhatsApp = { context.openUrl(AboutLinks.WhatsApp) },
                     onOpenProject = { context.openUrl(AboutLinks.Project) }
                 )
+            }
+            // The full policy opens in the browser: the app asks for no internet permission,
+            // so the page is never loaded inside it.
+            composable(Routes.Privacy) {
+                val context = LocalContext.current
+                PrivacyScreen(
+                    onOpenFullPolicy = { context.openUrl(LegalLinks.PrivacyPolicy) }
+                )
+            }
+            composable(Routes.Terms) {
+                TermsScreen()
             }
             composable(Routes.Online) {
                 OnlineRoute(onOpenInstallments = { navController.navigate(Routes.Installments) })
@@ -531,7 +592,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                 SettingsRoute(
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
+                    onOpenPrivacy = { navController.navigate(Routes.Privacy) },
+                    onOpenTerms = { navController.navigate(Routes.Terms) },
                     onOpenIncome = { navController.navigate(Routes.Income) },
+                    onOpenWallets = { navController.navigate(Routes.Wallets) },
                     onOpenLegacyImport = { navController.navigate(Routes.LegacyImport) },
                     onOpenMonthSetup = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenAppLock = { navController.navigate(Routes.AppLock) }
@@ -571,6 +635,9 @@ private fun DashboardRoute(
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {
@@ -618,6 +685,9 @@ private fun DashboardRoute(
         onPeriodChange = viewModel::setPeriod,
         onOpenReports = onOpenReports,
         onOpenCard = onOpenCard,
+        onOpenWallets = onOpenWallets,
+        onOpenTransactions = onOpenTransactions,
+        onOpenInstallments = onOpenInstallments,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
         onDismissSetup = {
@@ -654,7 +724,10 @@ private fun DashboardRoute(
 private fun SettingsRoute(
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     onOpenMonthSetup: () -> Unit = {}
@@ -668,7 +741,10 @@ private fun SettingsRoute(
 
     SettingsRouteContent(
         onOpenIncome = onOpenIncome,
+        onOpenWallets = onOpenWallets,
         onOpenAbout = onOpenAbout,
+        onOpenPrivacy = onOpenPrivacy,
+        onOpenTerms = onOpenTerms,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
         onOpenMonthSetup = onOpenMonthSetup,
@@ -915,6 +991,7 @@ private fun EnvelopesRoute(
         onColorSelect = viewModel::onColorSelect,
         onKindSelect = viewModel::onKindSelect,
         onAmountChange = viewModel::onAmountChange,
+        onUseItemSum = viewModel::useItemSum,
         onSaveTemplate = viewModel::saveTemplate,
         onDeleteTemplate = viewModel::deleteTemplate
     )
@@ -1053,6 +1130,8 @@ private fun EnvelopeDetailRoute(
         onEditIconSelect = viewModel::onEditIconSelect,
         onEditColorSelect = viewModel::onEditColorSelect,
         onEditKindSelect = viewModel::onEditKindSelect,
+        onEditAmountChange = viewModel::onEditAmountChange,
+        onUseItemSum = viewModel::useEditItemSum,
         onSaveEdit = viewModel::saveEdit,
         onDeleteEnvelope = { viewModel.deleteEnvelope(onDeleted) },
         onReconcile = viewModel::openReconcile,

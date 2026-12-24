@@ -31,14 +31,30 @@ data class DashboardUiState(
      */
     val comparisonPercent: Int? = null,
     val envelopes: List<EnvelopeBalanceUi> = emptyList(),
+    /**
+     * Spending that belongs to an envelope he deleted. It is not a row in [envelopes] - a
+     * deleted envelope is gone from every list - but the money is still spent, so the ring
+     * counts it under «بدون ظرف» and its total matches المنصرف.
+     */
+    val orphanSpentPiastres: Long = 0L,
 
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
+    /** إجمالي اللي معاه في المحافظ: كاش + بنك − اللي على الكارت. */
+    val walletsTotalPiastres: Long = 0L,
+    /** مفيش محافظ متسجلة لسه، فالكارت مايظهرش برقم صفر مضلل. */
+    val hasWallets: Boolean = false,
     val installmentsCount: Int = 0,
 
     /** What went on the cards this month, and the bills due on them. */
     val cardSpentPiastres: Long = 0L,
     val cardBillsPiastres: Long = 0L,
+    /**
+     * The two figures the card's own screen shows: what the installments take every month and
+     * what is left of them all. Same source, so the strip and the screen cannot disagree.
+     */
+    val cardInstallmentsMonthlyPiastres: Long = 0L,
+    val cardInstallmentsRemainingPiastres: Long = 0L,
     /** His card, when he has set one up. Nothing is shown as a ceiling until he does. */
     val cardName: String = "",
     val cardLastFour: String? = null,

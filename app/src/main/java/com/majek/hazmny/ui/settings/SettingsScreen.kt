@@ -89,7 +89,10 @@ fun SettingsScreen(
     onMoveEnvelope: (Long, Int) -> Unit = { _, _ -> },
     onOpenOnline: () -> Unit = {},
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     fontScale: Float = 1f,
@@ -145,424 +148,6 @@ fun SettingsScreen(
                     color = HazmnyColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
-            }
-
-            // ==================== اللغة ====================
-            item { SectionTitle(stringResource(R.string.settings_language)) }
-            item {
-                SectionCard {
-                    LanguageRow(
-                        label = stringResource(R.string.language_arabic),
-                        selected = language == LanguagePrefs.ARABIC,
-                        onClick = { onLanguageChange(LanguagePrefs.ARABIC) }
-                    )
-                    LanguageRow(
-                        label = stringResource(R.string.language_english),
-                        selected = language == LanguagePrefs.ENGLISH,
-                        onClick = { onLanguageChange(LanguagePrefs.ENGLISH) }
-                    )
-                }
-            }
-
-            // ==================== حجم الخط ====================
-            item {
-                SectionTitle(stringResource(R.string.font_size_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    FontScaleRow(
-                        label = stringResource(R.string.font_size_small),
-                        scale = FontScalePrefs.SMALL,
-                        selected = fontScale == FontScalePrefs.SMALL,
-                        onClick = onFontScaleChange
-                    )
-                    FontScaleRow(
-                        label = stringResource(R.string.font_size_normal),
-                        scale = FontScalePrefs.NORMAL,
-                        selected = fontScale == FontScalePrefs.NORMAL,
-                        onClick = onFontScaleChange
-                    )
-                    FontScaleRow(
-                        label = stringResource(R.string.font_size_large),
-                        scale = FontScalePrefs.LARGE,
-                        selected = fontScale == FontScalePrefs.LARGE,
-                        onClick = onFontScaleChange
-                    )
-                    FontScaleRow(
-                        label = stringResource(R.string.font_size_largest),
-                        scale = FontScalePrefs.LARGEST,
-                        selected = fontScale == FontScalePrefs.LARGEST,
-                        onClick = onFontScaleChange
-                    )
-                }
-            }
-
-            // ==================== الأظرف ====================
-            item {
-                SectionTitle(stringResource(R.string.settings_envelopes), Modifier.padding(top = 8.dp))
-            }
-            items(state.envelopes, key = { it.id }) { envelope ->
-                EnvelopeRow(
-                    row = envelope,
-                    canMoveUp = state.envelopes.firstOrNull()?.id != envelope.id,
-                    canMoveDown = state.envelopes.lastOrNull()?.id != envelope.id,
-                    onClick = { onOpenEnvelope(envelope.id) },
-                    onMove = { direction -> onMoveEnvelope(envelope.id, direction) }
-                )
-            }
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(HazmnyColors.NavyPrimary.copy(alpha = 0.08f))
-                        .clickable(onClick = onAddEnvelope)
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = HazmnyColors.NavyPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.settings_add_envelope),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = HazmnyColors.NavyPrimary
-                        )
-                    }
-                }
-            }
-
-            // ==================== مصادر الدخل ====================
-            item {
-                SectionTitle(stringResource(R.string.income_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenIncome)
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.income_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.income_settings_caption),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
-                    }
-                }
-            }
-
-            // ==================== الاستيراد من النسخة القديمة ====================
-            item {
-                SectionTitle(stringResource(R.string.legacy_import_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenLegacyImport)
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.legacy_import_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.legacy_import_caption),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
-                    }
-                }
-            }
-
-            // ==================== الإشعارات ====================
-            item {
-                SectionTitle(stringResource(R.string.notifications_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .testTag("settings-notifications"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.notifications_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = HazmnyColors.TextPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.notifications_hint),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = HazmnyColors.TextSecondary
-                            )
-                        }
-                        Switch(
-                            checked = notificationsEnabled,
-                            onCheckedChange = onNotificationsChange
-                        )
-                    }
-                    // «الشهر خلص» is not a bill reminder, so it has its own switch under the
-                    // master one and its own channel in the phone's settings.
-                    if (notificationsEnabled) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(HazmnyColors.BarEdge.copy(alpha = 0.5f))
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .testTag("settings-payday-notice"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.settings_payday_notice),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = HazmnyColors.TextPrimary
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_payday_notice_hint),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HazmnyColors.TextSecondary
-                                )
-                            }
-                            Switch(
-                                checked = paydayNoticeEnabled,
-                                onCheckedChange = onPaydayNoticeChange
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ==================== قفل التطبيق ====================
-            item {
-                SectionTitle(stringResource(R.string.lock_settings_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenAppLock)
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                            .testTag("settings-lock"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lock_settings_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.lock_settings_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
-                    }
-                }
-            }
-
-            // ==================== عن التطبيق ====================
-            item {
-                SectionTitle(stringResource(R.string.about_title), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenAbout)
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.about_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.about_settings_caption),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
-                    }
-                }
-            }
-
-            // ==================== الالتزامات أون لاين ====================
-            item {
-                SectionTitle(stringResource(R.string.settings_obligations), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenOnline)
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_manage_obligations),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_manage_obligations_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary
-                        )
-                    }
-                }
-            }
-
-            // ==================== الملف الشخصي ====================
-            item {
-                SectionTitle(stringResource(R.string.settings_profile), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(R.string.settings_profile_name),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary,
-                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp)
-                        )
-                        Text(
-                            text = profileName.ifBlank {
-                                stringResource(R.string.settings_profile_name_empty)
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onChangeName)
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_profile_photo),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = HazmnyColors.TextSecondary,
-                            modifier = Modifier.padding(start = 14.dp, end = 14.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_profile_photo_pick),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onPickPhoto)
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
-                        if (hasPhoto) {
-                            Text(
-                                text = stringResource(R.string.settings_profile_photo_remove),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = HazmnyColors.RedAlert,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onRemovePhoto)
-                                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp, top = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ==================== النسخة الاحتياطية ====================
-            item {
-                SectionTitle(stringResource(R.string.settings_backup), Modifier.padding(top = 8.dp))
-            }
-            item {
-                SectionCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(R.string.settings_backup_export),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onExportBackup)
-                                .padding(horizontal = 14.dp, vertical = 14.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_share_month),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onShareMonthSummary)
-                                .padding(horizontal = 14.dp, vertical = 14.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_backup_share),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onShareBackup)
-                                .padding(horizontal = 14.dp, vertical = 14.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_backup_restore),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HazmnyColors.NavyPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CircleShape)
-                                .clickable(onClick = onImportBackup)
-                                .padding(horizontal = 14.dp, vertical = 14.dp)
-                        )
-                        if (state.backupMessage != null) {
-                            Text(
-                                text = state.backupMessage,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = HazmnyColors.TextSecondary,
-                                modifier = Modifier.padding(
-                                    start = 14.dp,
-                                    end = 14.dp,
-                                    bottom = 12.dp
-                                )
-                            )
-                        }
-                    }
-                }
             }
 
             // ==================== الشهر ====================
@@ -673,6 +258,507 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // ==================== الأظرف ====================
+            item {
+                SectionTitle(stringResource(R.string.settings_envelopes), Modifier.padding(top = 8.dp))
+            }
+            items(state.envelopes, key = { it.id }) { envelope ->
+                EnvelopeRow(
+                    row = envelope,
+                    canMoveUp = state.envelopes.firstOrNull()?.id != envelope.id,
+                    canMoveDown = state.envelopes.lastOrNull()?.id != envelope.id,
+                    onClick = { onOpenEnvelope(envelope.id) },
+                    onMove = { direction -> onMoveEnvelope(envelope.id, direction) }
+                )
+            }
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(HazmnyColors.NavyPrimary.copy(alpha = 0.08f))
+                        .clickable(onClick = onAddEnvelope)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = HazmnyColors.NavyPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_add_envelope),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = HazmnyColors.NavyPrimary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الالتزامات أون لاين ====================
+            item {
+                SectionTitle(stringResource(R.string.settings_obligations), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenOnline)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_manage_obligations),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_manage_obligations_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== المحافظ ====================
+            // المحفظة مكان الفلوس، والظرف ميزانية: عشان كده ليهم شاشة لوحدهم، والأرقام
+            // فيها بتتجمع من نفس الحركات اللي الرئيسية بتقراها.
+            item {
+                SectionTitle(stringResource(R.string.wallets_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenWallets)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.wallets_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.wallets_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== مصادر الدخل ====================
+            item {
+                SectionTitle(stringResource(R.string.income_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenIncome)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.income_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.income_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الإشعارات ====================
+            item {
+                SectionTitle(stringResource(R.string.notifications_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("settings-notifications"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.notifications_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = HazmnyColors.TextPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.notifications_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HazmnyColors.TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = onNotificationsChange
+                        )
+                    }
+                    // «الشهر خلص» is not a bill reminder, so it has its own switch under the
+                    // master one and its own channel in the phone's settings.
+                    if (notificationsEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(HazmnyColors.BarEdge.copy(alpha = 0.5f))
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("settings-payday-notice"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_payday_notice),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = HazmnyColors.TextPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_payday_notice_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HazmnyColors.TextSecondary
+                                )
+                            }
+                            Switch(
+                                checked = paydayNoticeEnabled,
+                                onCheckedChange = onPaydayNoticeChange
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ==================== النسخة الاحتياطية ====================
+            item {
+                SectionTitle(stringResource(R.string.settings_backup), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.settings_backup_export),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onExportBackup)
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_share_month),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onShareMonthSummary)
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_backup_share),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onShareBackup)
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_backup_restore),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onImportBackup)
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                        if (state.backupMessage != null) {
+                            Text(
+                                text = state.backupMessage,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HazmnyColors.TextSecondary,
+                                modifier = Modifier.padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    bottom = 12.dp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ==================== الملف الشخصي ====================
+            item {
+                SectionTitle(stringResource(R.string.settings_profile), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.settings_profile_name),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp)
+                        )
+                        Text(
+                            text = profileName.ifBlank {
+                                stringResource(R.string.settings_profile_name_empty)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onChangeName)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_profile_photo),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_profile_photo_pick),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.NavyPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .clickable(onClick = onPickPhoto)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                        if (hasPhoto) {
+                            Text(
+                                text = stringResource(R.string.settings_profile_photo_remove),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = HazmnyColors.RedAlert,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onRemovePhoto)
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp, top = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ==================== قفل التطبيق ====================
+            item {
+                SectionTitle(stringResource(R.string.lock_settings_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenAppLock)
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            .testTag("settings-lock"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lock_settings_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.lock_settings_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== اللغة ====================
+            item { SectionTitle(stringResource(R.string.settings_language)) }
+            item {
+                SectionCard {
+                    LanguageRow(
+                        label = stringResource(R.string.language_arabic),
+                        selected = language == LanguagePrefs.ARABIC,
+                        onClick = { onLanguageChange(LanguagePrefs.ARABIC) }
+                    )
+                    LanguageRow(
+                        label = stringResource(R.string.language_english),
+                        selected = language == LanguagePrefs.ENGLISH,
+                        onClick = { onLanguageChange(LanguagePrefs.ENGLISH) }
+                    )
+                }
+            }
+
+            // ==================== حجم الخط ====================
+            item {
+                SectionTitle(stringResource(R.string.font_size_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_small),
+                        scale = FontScalePrefs.SMALL,
+                        selected = fontScale == FontScalePrefs.SMALL,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_normal),
+                        scale = FontScalePrefs.NORMAL,
+                        selected = fontScale == FontScalePrefs.NORMAL,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_large),
+                        scale = FontScalePrefs.LARGE,
+                        selected = fontScale == FontScalePrefs.LARGE,
+                        onClick = onFontScaleChange
+                    )
+                    FontScaleRow(
+                        label = stringResource(R.string.font_size_largest),
+                        scale = FontScalePrefs.LARGEST,
+                        selected = fontScale == FontScalePrefs.LARGEST,
+                        onClick = onFontScaleChange
+                    )
+                }
+            }
+
+            // ==================== الاستيراد من النسخة القديمة ====================
+            item {
+                SectionTitle(stringResource(R.string.legacy_import_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenLegacyImport)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legacy_import_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legacy_import_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== عن التطبيق ====================
+            item {
+                SectionTitle(stringResource(R.string.about_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenAbout)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.about_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.about_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الخصوصية والشروط ====================
+            // Two pages, not a dialog: each one is read to the end once, so it gets a screen
+            // with its own back arrow instead of a sheet that can be swiped away.
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenPrivacy)
+                            .testTag("settings_privacy_row")
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legal_privacy_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legal_privacy_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTerms)
+                            .testTag("settings_terms_row")
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legal_terms_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legal_terms_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
         }
 
         if (state.isSheetOpen) {
@@ -1289,7 +1375,10 @@ fun SettingsRouteContent(
     state: SettingsUiState,
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     onOpenMonthSetup: () -> Unit = {},
@@ -1375,12 +1464,15 @@ fun SettingsRouteContent(
         onMoveEnvelope = viewModel::moveEnvelope,
         onOpenOnline = onOpenOnline,
         onOpenIncome = onOpenIncome,
+        onOpenWallets = onOpenWallets,
         onOpenMonthSetup = onOpenMonthSetup,
         onOpenPayday = viewModel::openPayday,
         onDismissPayday = viewModel::dismissPayday,
         onStepPayday = viewModel::stepPayday,
         onSavePayday = viewModel::savePayday,
         onOpenAbout = onOpenAbout,
+        onOpenPrivacy = onOpenPrivacy,
+        onOpenTerms = onOpenTerms,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
         fontScale = fontScale,

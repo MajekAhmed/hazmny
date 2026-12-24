@@ -66,6 +66,8 @@ data class EnvelopeDetailUiState(
     val editIconKey: String? = null,
     val editColorKey: String? = null,
     val editKind: String = "items",
+    /** المبلغ المخصص typed in the edit sheet, for either kind of envelope. */
+    val editAmountText: String = "",
     val editError: String? = null
 ) {
     /**
@@ -91,14 +93,21 @@ data class EnvelopeDetailUiState(
     val itemTotalPiastres: Long get() = items.sumOf { it.amountPiastres }
 
     /**
-     * What the envelope is measured against: its بنود when it has any, the
-     * manual allocation otherwise (his rule, Telegram 74874254).
+     * المبلغ المخصص: what he set on the month's row, for either kind of envelope. A month
+     * that predates the field stores 0, so it keeps reading its بنود sum rather than
+     * showing an allocation of zero.
      */
     val allocatedPiastres: Long
-        get() = if (items.isNotEmpty()) itemTotalPiastres else manualAllocatedPiastres
+        get() = if (manualAllocatedPiastres > 0L) manualAllocatedPiastres else itemTotalPiastres
 
-    /** What he actually bought. تسوية rows are corrections and are counted separately. */
-    val spentPiastres: Long get() = entries.filterNot { it.isAdjustment }.sumOf { it.amountPiastres }
+    /**
+     * What he actually spent: the expenses plus the بنود he marked مسدد. تسوية rows are
+     * corrections and are counted separately. A paid بند writes no expense row, so the
+     * two lists never describe the same money twice.
+     */
+    val spentPiastres: Long
+        get() = entries.filterNot { it.isAdjustment }.sumOf { it.amountPiastres } +
+            items.filter { it.isPaid }.sumOf { it.amountPiastres }
 
     /** What تسوية moved in this envelope: positive took money out, negative put it back. */
     val adjustmentPiastres: Long get() = entries.filter { it.isAdjustment }.sumOf { it.amountPiastres }
@@ -126,6 +135,8 @@ data class EnvelopeDetailUiState(
             iconKey = editIconKey,
             colorKey = editColorKey,
             kind = editKind,
+            amountText = editAmountText,
+            sheetItemTotalPiastres = itemTotalPiastres,
             sheetError = editError
         )
 

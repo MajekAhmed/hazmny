@@ -127,7 +127,13 @@ fun DashboardScreen(
     /** The month chip in the salary card opens the month sheet. */
     onOpenMonthSheet: () -> Unit = {},
     /** كارت المشتريات: the strip opens the card screen. */
-    onOpenCard: () -> Unit = {}
+    onOpenCard: () -> Unit = {},
+    /** كارت المحافظ: بيفتح شاشة المحافظ. */
+    onOpenWallets: () -> Unit = {},
+    /** كارت الأقساط: بيفتح شاشة الأقساط والجمعيات. */
+    onOpenInstallments: () -> Unit = {},
+    /** كارت المصروف: بيفتح المعاملات على الشهر الحالي. */
+    onOpenTransactions: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -148,7 +154,10 @@ fun DashboardScreen(
                 onRecordFirstExpense = onRecordFirstExpense,
                 onDismissSetup = onDismissSetup,
                 onOpenMonthSheet = onOpenMonthSheet,
-                onOpenCard = onOpenCard
+                onOpenCard = onOpenCard,
+                onOpenWallets = onOpenWallets,
+                onOpenInstallments = onOpenInstallments,
+                onOpenTransactions = onOpenTransactions
             )
         }
 
@@ -168,7 +177,10 @@ private fun DashboardContent(
     onRecordFirstExpense: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
     onOpenMonthSheet: () -> Unit = {},
-    onOpenCard: () -> Unit = {}
+    onOpenCard: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -206,7 +218,22 @@ private fun DashboardContent(
                 )
             }
         }
-        item { SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra) }
+        item {
+            // Tagged so the inset test can scroll the two KPI cards into full view: in a
+            // screenshot of the top of the list they sit half under the bar.
+            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
+                SummaryCounters(
+                    state = state,
+                    locale = locale,
+                    onOpenExtra = onOpenExtra,
+                    onOpenWallets = onOpenWallets,
+                    onOpenEnvelopes = onSeeAllEnvelopes,
+                    onOpenInstallments = onOpenInstallments,
+                    onOpenTransactions = onOpenTransactions,
+                    onOpenCard = onOpenCard
+                )
+            }
+        }
         item {
             SpendingDonut(
                 state = state,
@@ -224,11 +251,13 @@ private fun DashboardContent(
         item { RecentTransactions(state = state, locale = locale) }
         item { EnvelopesHeader(onSeeAllEnvelopes = onSeeAllEnvelopes) }
         item {
-            EnvelopeTiles(
-                envelopes = state.envelopes,
-                onEnvelopeClick = onEnvelopeClick,
-                onAddEnvelope = onSeeAllEnvelopes
-            )
+            Box(modifier = Modifier.testTag("dashboard-last-card")) {
+                EnvelopeTiles(
+                    envelopes = state.envelopes,
+                    onEnvelopeClick = onEnvelopeClick,
+                    onAddEnvelope = onSeeAllEnvelopes
+                )
+            }
         }
     }
 }
@@ -498,7 +527,16 @@ private fun SpendingDonut(
 ) {
     // The ring's figures: this month's envelopes, or the totals over the chosen window.
     val periodRows: List<Pair<String, Long>> = if (state.periodMonths == 1) {
-        state.envelopes.filter { it.spentPiastres > 0L }.map { it.name to it.spentPiastres }
+        state.envelopes.filter { it.spentPiastres > 0L }.map { it.name to it.spentPiastres } +
+            // Money spent inside a deleted envelope keeps its place in the total, under a
+            // name that is not the one he removed.
+            if (state.orphanSpentPiastres > 0L) {
+                listOf(
+                    stringResource(R.string.dashboard_no_envelope) to state.orphanSpentPiastres
+                )
+            } else {
+                emptyList()
+            }
     } else {
         state.periodSpending.map { it.name to it.spentPiastres }.filter { it.second > 0L }
     }
@@ -756,6 +794,39 @@ private fun CardStrip(state: DashboardUiState, onOpenCard: () -> Unit = {}) {
                             .background(HazmnyHues.Violet.base)
                     )
                 }
+                // The two figures the card's own screen shows, from the same summary: he saw
+                // «مستخدم ٠» here while ١٬٤٤٠ of installments was owed there.
+                if (state.cardInstallmentsMonthlyPiastres > 0L) {
+                    Spacer(Modifier.height(HazmnySpacing.xs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.installments_monthly),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = formatPiastres(state.cardInstallmentsMonthlyPiastres),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.installments_remaining),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = formatPiastres(state.cardInstallmentsRemainingPiastres),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = HazmnyColors.TextPrimary
+                        )
+                    }
+                }
             }
         }
     }
@@ -856,7 +927,12 @@ private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
 private fun SummaryCounters(
     state: DashboardUiState,
     locale: Locale,
-    onOpenExtra: () -> Unit = {}
+    onOpenExtra: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
+    onOpenEnvelopes: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpenCard: () -> Unit = {}
 ) {
     val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
     val income = state.incomePiastres.coerceAtLeast(1L)
@@ -883,8 +959,11 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Navy.tint,
                 accent = HazmnyHues.Navy.base,
                 progress = envelopeProgress,
-                showChevron = false,
-                modifier = Modifier.weight(1f)
+                showChevron = true,
+                onClick = onOpenEnvelopes,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-envelopes")
             )
             KpiCard(
                 label = stringResource(R.string.dashboard_kpi_cards),
@@ -896,8 +975,11 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Blue.tint,
                 accent = HazmnyHues.Blue.base,
                 progress = cardsProgress,
-                showChevron = false,
-                modifier = Modifier.weight(1f)
+                showChevron = true,
+                onClick = onOpenCard,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-cards")
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
@@ -910,8 +992,11 @@ private fun SummaryCounters(
                 ),
                 tint = HazmnyHues.Violet.tint,
                 accent = HazmnyHues.Violet.base,
-                showChevron = false,
-                modifier = Modifier.weight(1f)
+                showChevron = true,
+                onClick = onOpenInstallments,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-installments")
             )
             KpiCard(
                 label = stringResource(R.string.dashboard_kpi_spend),
@@ -927,8 +1012,24 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Orange.tint,
                 accent = HazmnyHues.Orange.base,
                 progress = spentProgress,
-                showChevron = false,
-                modifier = Modifier.weight(1f)
+                showChevron = true,
+                onClick = onOpenTransactions,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-spend")
+            )
+        }
+        // إجمالي اللي معاك: نفس الرقم اللي في شاشة المحافظ، وضغطة عليه بتفتحها.
+        if (state.hasWallets) {
+            KpiCard(
+                label = stringResource(R.string.dashboard_kpi_wallets),
+                amount = formatPiastres(state.walletsTotalPiastres),
+                caption = stringResource(R.string.dashboard_kpi_wallets_caption),
+                tint = HazmnyHues.Navy.tint,
+                accent = HazmnyHues.Navy.base,
+                showChevron = true,
+                onClick = onOpenWallets,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         // مصروف إضافي used to be reached through the remaining card; it keeps its way in.
@@ -1377,6 +1478,9 @@ val DashboardPreviewState = DashboardUiState(
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,
     remainingPiastres = PreviewMonth.remainingPiastres,
+    // كارت المحافظ في المعاينة: نفس الرقم اللي شاشة المحافظ بتعرضه (10,450).
+    walletsTotalPiastres = 1_045_000L,
+    hasWallets = true,
     // Every figure above is a sum of PreviewMonth's rows, so the hero, the three cards,
     // the ring and المعاملات cannot disagree about the same November.
     envelopes = PreviewMonth.envelopes.map { envelope ->

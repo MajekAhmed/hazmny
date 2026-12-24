@@ -52,4 +52,12 @@ done
 ls -la shots > perf/pulled.txt 2>&1
 
 adb pull /storage/emulated/0/walkthrough.mp4 ./walkthrough.mp4 >> perf/pull.txt 2>&1
+
+# ---------------------------------------------------------------------------------------
+# الرئيسية صفحة واحدة: الجولة بتسكرول القايمة بالـsemantics وبتصوّر الشاشة عند كل خطوة،
+# واللحام في scripts/stitch-pages.py (بايثون، بدون مكتبات) عشان الرانر ماعندهوش
+# ImageMagick ولا PIL.
+python3 scripts/stitch-pages.py shots > perf/stitch.txt 2>&1 || echo "اللحام فشل" >> perf/stitch.txt
+ls -la shots/dashboard-full-page.png >> perf/stitch.txt 2>&1
+
 exit $TEST_STATUS

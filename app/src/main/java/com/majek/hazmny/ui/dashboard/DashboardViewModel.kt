@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.crash.CrashLog
 import com.majek.hazmny.data.PaydayCalendar
+import com.majek.hazmny.data.WalletMath
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,19 +83,24 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         )
         val recent = repository.getRecentActivity(month.id)
         val installments = repository.getInstallmentsOutstanding()
-        val cards = repository.getCards()
-        val card = cards.firstOrNull()
-        val cardSpent = repository.getCardSpending(month.id)
+        // نفس الحساب اللي شاشة المحافظ بتقراه: مصدر واحد، فالكارت والرقم مايختلفوش.
+        val wallets = repository.walletBalances()
+        val walletsTotal = WalletMath.total(wallets)
+        // One source for the card: the strip and the card's own screen read the same summary.
+        val cardSummary = repository.getCardSummary(month.id)
+        val card = cardSummary.card
+        val cardSpent = cardSummary.usedThisMonthPiastres
         val cardBills = repository.getCardBills(month.id)
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
                 .map { PeriodSpendUi(it.name, it.spent) }
 
-        val monthEnvelopes = repository.getMonthEnvelopes(month.id)
+        val orphanSpent = repository.getOrphanEnvelopeSpend(month.id)
         val setup = SetupChecklistUi(
             salaryDone = month.salaryAmount > 0L,
-            envelopesDone = monthEnvelopes.any { it.allocatedAmount > 0L },
+            // من نفس الصفوف اللي الشاشة بترسمها: ظرف محذوف مايخليش الخطوة «خلصت».
+            envelopesDone = balances.any { it.allocatedPiastres > 0L },
             obligationsDone = repository.getOnlineObligations().any { it.isActive },
             installmentsDone = repository.getInstallments().isNotEmpty(),
             firstExpenseDone = recent.isNotEmpty()
@@ -131,9 +137,13 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                 it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres
             },
             installmentsOutstandingPiastres = installments.totalPiastres,
+            walletsTotalPiastres = walletsTotal,
+            hasWallets = repository.walletCutOff() != null || wallets.any { it.piastres != 0L },
             installmentsCount = installments.count,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
+            cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,
+            cardInstallmentsRemainingPiastres = cardSummary.installmentsRemainingPiastres,
             cardName = card?.name.orEmpty(),
             cardLastFour = card?.lastFour,
             cardLimitPiastres = card?.limitPiastres,
@@ -168,6 +178,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                     paymentMethod = it.paymentMethod
                 )
             },
+            orphanSpentPiastres = orphanSpent,
             envelopes = balances.map {
                 EnvelopeBalanceUi(
                     monthEnvelopeId = it.monthEnvelopeId,

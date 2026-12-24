@@ -43,6 +43,10 @@ import com.majek.hazmny.R
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.ui.model.EnvelopeRow
+import com.majek.hazmny.ui.style.EnvelopeStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,6 +160,79 @@ class EnvelopesScreenshotTest {
         composeRule.onNodeWithTag("press-pair")
             .captureRoboImage("build/screenshots/envelopes-press-pair-ar.png")
     }
+    /**
+     * ماجيك في ١.٨.٠ (الملاحظة ٩): ظرف منصرفه صفر كان بيطلع شريطه رمادي فاضي.
+     *
+     * الصورة بتورّي الكارت اللي شكله زي اللي في صورته بالظبط: مخصص 1,005، منصرف 0،
+     * متبقي 1,005 — الشريط تحت أخضر دلوقتي، ومفيش كبسولة ولا شريط على الحرف، لأنه
+     * ساكت. الاختبار بيقيس الحالة كمان، مش بس بيرسم.
+     */
+    @Test
+    fun zeroSpendCardIsGreenAndSilent() {
+        val fresh = envelope(20, "ظرف الفواتير", 1_005, 0)
+        assertEquals(0f, fresh.progress, 0.001f)
+        assertEquals(HazmnyColors.EmeraldGreen, envelopeStatusColor(fresh))
+        assertNull(EnvelopeStatus.warning(fresh.remainingPiastres, fresh.ratio))
+
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(HazmnyColors.AppBackground)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .testTag("zero-spend")
+                            .padding(20.dp)
+                    ) {
+                        EnvelopeCard(envelope = fresh, onClick = {})
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("zero-spend")
+            .captureRoboImage("build/screenshots/envelopes-zero-spend-bar-ar.png")
+    }
+
+    /**
+     * نفس الكارت قبل وبعد تعديل التخصيص: متخطي (أحمر) وبعده بقى أخضر. الحالة بتتغيّر
+     * على الشاشة من غير تنقّل، والصورة بتورّي الحالتين جنب بعض.
+     */
+    @Test
+    fun raisingTheAllocationTurnsTheCardGreenOnTheSameScreen() {
+        val before = envelope(21, "ظرف الفواتير", 1_000, 1_000)
+        val after = envelope(21, "ظرف الفواتير", 2_000, 1_000)
+        assertEquals(HazmnyColors.RedAlert, envelopeStatusColor(before))
+        assertNotNull(EnvelopeStatus.warning(before.remainingPiastres, before.ratio))
+        assertEquals(HazmnyColors.EmeraldGreen, envelopeStatusColor(after))
+        assertNull(EnvelopeStatus.warning(after.remainingPiastres, after.ratio))
+
+        composeRule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(HazmnyColors.AppBackground)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .testTag("allocation-edit")
+                            .padding(20.dp)
+                    ) {
+                        Text(text = "قبل", style = MaterialTheme.typography.labelSmall)
+                        EnvelopeCard(envelope = before, onClick = {})
+                        Spacer(Modifier.height(24.dp))
+                        Text(text = "بعد", style = MaterialTheme.typography.labelSmall)
+                        EnvelopeCard(envelope = after, onClick = {})
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("allocation-edit")
+            .captureRoboImage("build/screenshots/envelopes-allocation-edit-ar.png")
+    }
+
     /** Edit mode: the list becomes something he arranges, with add and restore. */
     @Test
     fun envelopesEditMode() {
