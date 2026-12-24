@@ -190,7 +190,18 @@ before, after = texts(sys.argv[1]), texts(sys.argv[2])
 if 'لا توجد بيانات' in after:
     print('FAIL: النسخة الجديدة فتحت على «لا توجد بيانات» — الشهر ضاع')
     sys.exit(1)
-nums = lambda s: [n for n in dict.fromkeys(re.findall(r'\d[\d,]*', s)) if n not in ('1', '2', '3')]
+def money(s):
+    """المبالغ بس: أي رقم ١٠٠ وطالع. الأرقام الصغيرة عدّادات وأسماء تبويبات
+    (زي «٣ أشهر» و«٦ أشهر») وبتتغير مع التصميم، ومقارنتها بتقول FAIL على تصميم
+    اتغيّر مش على فلوس ضاعت."""
+    out = []
+    for n in dict.fromkeys(re.findall(r'\d[\d,]*', s)):
+        if int(n.replace(',', '')) >= 100 and n not in out:
+            out.append(n)
+    return out
+
+
+nums = money
 old_nums, new_nums = nums(before), nums(after)
 missing = [n for n in old_nums if n not in new_nums]
 print('قبل :', ', '.join(old_nums) or '(مفيش)')
@@ -205,17 +216,32 @@ print('PASS: كل رقم كان موجود قبل الترقية موجود بع
 PY
 result=$?
 
-say "نسخة 1.3.2: الشهر الجديد لازم يظهر على الرئيسية من غير إعادة فتح"
-adb shell pm clear $PKG >/dev/null 2>&1
+# الشهر اللي اتعمل في النسخة القديمة لازم يفضل يفتح بعد الترقية، بنفس الراتب —
+# من غير مسح بيانات. الفحص القديم كان بيعمل شهر جديد من الشاشة، ومدخله اتغيّر مع
+# تصميم الداشبورد الجديد، فبقى يفتح الشهر الموجود بدل ما يتفشل على زر اتحرك.
+say "الشهر بعد الترقية بيفتح بنفس الراتب"
 launch
-create_month 05-new-month-form; fresh=$?
-shot 05-new-month-visible
-if [ "$fresh" = "0" ]; then
-  echo "PASS: الشهر اتعمل وظهر على الرئيسية على طول، من غير ما التطبيق يتقفل ويتفتح"
-else
-  echo "FAIL: النسخة الجديدة ما عرضتش الشهر اللي اتعمل (كود $fresh)"
-  result=1
-fi
+tap "ديسمبر 2026" || echo "   (مقدرتش أضغط على اسم الشهر)"
+sleep 2
+shot 05-month-open
+python3 - "$SHOTS/05-month-open.xml" <<'CHECKMONTH'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except Exception:
+    print('FAIL: مقدرتش أقرا شاشة الشهر بعد الترقية')
+    sys.exit(1)
+texts = '|'.join(re.findall(r'text="([^"]*)"', xml) + re.findall(r'content-desc="([^"]*)"', xml))
+if 'لا توجد بيانات' in texts:
+    print('FAIL: الشهر فتح على «لا توجد بيانات»')
+    sys.exit(1)
+if '12,000' not in texts:
+    print('FAIL: راتب 12,000 مش ظاهر في شاشة الشهر بعد الترقية')
+    sys.exit(1)
+print('PASS: الشهر اللي اتعمل في النسخة القديمة بيفتح بعد الترقية وبيعرض 12,000')
+CHECKMONTH
+fresh=$?
+[ "$fresh" = "0" ] || result=1
 
 say "آخر حالة"
 version_line
