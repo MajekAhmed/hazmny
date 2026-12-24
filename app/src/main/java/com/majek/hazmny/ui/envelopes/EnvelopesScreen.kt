@@ -76,6 +76,7 @@ import com.majek.hazmny.ui.style.HazmnyStyle
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.MoneyText
 import com.majek.hazmny.ui.style.EnvelopeStatus
+import com.majek.hazmny.ui.style.drawEnvelopeStrip
 import com.majek.hazmny.ui.style.envelopeVisuals
 import java.util.Locale
 
@@ -829,7 +830,7 @@ fun EnvelopeCard(
             )
             .drawBehind {
                 if (!showStrip) return@drawBehind
-                com.majek.hazmny.ui.style.drawEnvelopeStrip(
+                drawEnvelopeStrip(
                     color = alertColor,
                     isRtl = layoutDirection == LayoutDirection.Rtl,
                     widthPx = 4.dp.toPx()
