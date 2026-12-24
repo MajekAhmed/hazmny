@@ -31,6 +31,10 @@ import com.majek.hazmny.data.legacy.LegacyImportPlan
 import com.majek.hazmny.data.legacy.LegacyPlanner
 import com.majek.hazmny.data.database.entities.ExtraExpense
 import com.majek.hazmny.data.database.entities.Month
+import com.majek.hazmny.data.database.entities.WalletTransfer
+import com.majek.hazmny.data.database.entities.WalletOpening
+import com.majek.hazmny.data.WalletMath
+import com.majek.hazmny.data.Wallet
 import com.majek.hazmny.data.database.entities.MonthEnvelope
 import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import com.majek.hazmny.data.database.entities.OnlineObligation
@@ -58,6 +62,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     private val monthIncomeDao: MonthIncomeDao = appDatabase.monthIncomeDao()
     private val profileDao = appDatabase.profileDao()
     private val cardDao = appDatabase.cardDao()
+    private val walletDao = appDatabase.walletDao()
     private val legacyImportDao: LegacyImportDao = appDatabase.legacyImportDao()
 
     // ==================== Months ====================
@@ -881,6 +886,124 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         require(clean.isNotEmpty()) { "name is required" }
         require(clean.length <= 30) { "name is too long" }
         return clean
+    }
+
+    // ==================== Wallets ====================
+
+    /**
+     * الأرصدة الافتتاحية وتاريخ السريان، بيتكتبوا مع بعض في معاملة واحدة.
+     *
+     * التاريخ واحد لكل المحافظ عمدًا: لو كل محفظة ليها تاريخ، أي جملة عن «الفلوس اللي
+     * معاك» بتبقى مستحيلة تتقرأ. والرصيد ده صحيح **لحد آخر يوم** في [asOf]، فأي حركة
+     * بتاريخ أحدث منه بتحرّكه، وأي حركة في نفس اليوم أو قبله جوّه الرقم اللي كتبه.
+     */
+    suspend fun setWalletOpenings(amounts: Map<Wallet, Long>, asOf: LocalDate) {
+        require(amounts.keys.isNotEmpty()) { "no wallets given" }
+        appDatabase.withTransaction {
+            walletDao.clearOpenings()
+            val now = LocalDate.now()
+            amounts.forEach { (wallet, amount) ->
+                walletDao.saveOpening(
+                    WalletOpening(
+                        wallet = wallet.key,
+                        openingPiastres = amount,
+                        asOf = asOf,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+    }
+
+    /** تاريخ سريان الأرصدة، أو null لو مفيش أرصدة افتتاحية اتكتبت لسه. */
+    suspend fun walletCutOff(): LocalDate? = walletDao.openings().firstOrNull()?.asOf
+
+    /**
+     * أرصدة المحافظ كلها. كل رقم بيتجمع من الصفوف نفسها، فمفيش رقم مخزّن يقدر يختلف
+     * عن السجل: الافتتاحي + المرتبات اللي بدأت بعد تاريخ السريان + التحويلات الداخلة
+     * − مصاريف الأظرف والإضافي والفواتير المسددة اللي دُفعت من المحفظة − التحويلات الخارجة.
+     */
+    suspend fun walletBalances(): List<WalletMath.Balance> {
+        val openings = walletDao.openings().associateBy { it.wallet }
+        val asOf = openings.values.firstOrNull()?.asOf ?: return Wallet.entries.map {
+            WalletMath.balance(it, opening = 0L, inflow = 0L, outflow = 0L)
+        }
+
+        val out = mutableMapOf<Wallet, Long>()
+        fun addOut(rows: List<com.majek.hazmny.data.database.dao.WalletFlowRow>) {
+            rows.forEach { row ->
+                val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+                out[wallet] = (out[wallet] ?: 0L) + row.total
+            }
+        }
+        addOut(walletDao.envelopeSpendAfter(asOf))
+        addOut(walletDao.extraSpendAfter(asOf))
+        addOut(walletDao.transfersOutAfter(asOf))
+        addOut(
+            walletDao.billsPaidAfter(
+                asOf.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            )
+        )
+
+        val inflow = mutableMapOf<Wallet, Long>()
+        walletDao.transfersInAfter(asOf).forEach { row ->
+            val wallet = Wallet.ofKey(row.wallet) ?: return@forEach
+            inflow[wallet] = (inflow[wallet] ?: 0L) + row.total
+        }
+        // المرتب بينزل البنك في أول يوم من نافذة الشهر (يوم القبض).
+        walletDao.allMonths().forEach { month ->
+            val start = com.majek.hazmny.data.PaydayCalendar.startOf(
+                month.year, month.month, com.majek.hazmny.data.PaydayCalendar.validOrDefault(month.salaryDay)
+            )
+            if (start > asOf) {
+                inflow[Wallet.BANK] = (inflow[Wallet.BANK] ?: 0L) + month.salaryAmount
+            }
+        }
+
+        return Wallet.entries.map { wallet ->
+            WalletMath.balance(
+                wallet = wallet,
+                opening = openings[wallet.key]?.openingPiastres ?: 0L,
+                inflow = inflow[wallet] ?: 0L,
+                outflow = out[wallet] ?: 0L
+            )
+        }
+    }
+
+    /** اللي مالوش طريقة دفع: بيتعرض ومابيدخلش أي رصيد. */
+    suspend fun unspecifiedWalletSpend(): Pair<Int, Long> {
+        val asOf = walletCutOff() ?: return 0 to 0L
+        val count = walletDao.unspecifiedEnvelopeCountAfter(asOf)
+        val total = walletDao.unspecifiedEnvelopeTotalAfter(asOf) +
+            walletDao.unspecifiedExtraTotalAfter(asOf)
+        return count to total
+    }
+
+    /**
+     * تحويل بين محفظتين: بيحرّك فلوس، ومابيخصمش من أي ظرف. [monthEnvelopeId] وسم
+     * اختياري بيقول الفلوس دي من مخصص أنهي ظرف.
+     */
+    suspend fun addWalletTransfer(
+        from: Wallet,
+        to: Wallet,
+        amountPiastres: Long,
+        date: LocalDate = LocalDate.now(),
+        note: String? = null,
+        monthEnvelopeId: Long? = null
+    ): Long {
+        require(from != to) { "transfer needs two different wallets" }
+        require(amountPiastres > 0) { "transfer amount must be positive" }
+        return walletDao.insertTransfer(
+            WalletTransfer(
+                fromWallet = from.key,
+                toWallet = to.key,
+                amount = amountPiastres,
+                date = date,
+                note = note,
+                monthEnvelopeId = monthEnvelopeId
+            )
+        )
     }
 
     // ==================== Online obligations ====================

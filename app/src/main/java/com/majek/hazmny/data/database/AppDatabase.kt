@@ -9,6 +9,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.TypeConverters
 import com.majek.hazmny.data.database.dao.CardDao
+import com.majek.hazmny.data.database.dao.WalletDao
 import com.majek.hazmny.data.database.dao.EnvelopeDao
 import com.majek.hazmny.data.database.dao.EnvelopeEntryDao
 import com.majek.hazmny.data.database.dao.EnvelopeItemDao
@@ -22,6 +23,8 @@ import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
 import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
 import com.majek.hazmny.data.database.dao.OnlineObligationDao
 import com.majek.hazmny.data.database.entities.Card
+import com.majek.hazmny.data.database.entities.WalletOpening
+import com.majek.hazmny.data.database.entities.WalletTransfer
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.database.entities.LegacyImportRow
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
@@ -37,7 +40,7 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
 /** The schema version this build writes. Tests compare against it instead of a literal. */
-const val HAZMNY_SCHEMA_VERSION = 14
+const val HAZMNY_SCHEMA_VERSION = 15
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -58,7 +61,9 @@ const val HAZMNY_SCHEMA_VERSION = 14
         IncomeSource::class,
         MonthIncome::class,
         Profile::class,
-        Card::class
+        Card::class,
+        WalletOpening::class,
+        WalletTransfer::class
     ],
     version = HAZMNY_SCHEMA_VERSION,
     exportSchema = true
@@ -91,6 +96,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
 
     abstract fun cardDao(): CardDao
+
+    abstract fun walletDao(): WalletDao
 
     companion object {
         private const val DATABASE_NAME = "hazmny_database"
@@ -272,6 +279,46 @@ abstract class AppDatabase : RoomDatabase() {
          * the one row whose amount may be negative. Existing rows are all real spends, so
          * they migrate as 0 and nothing about his history changes.
          */
+        /**
+         * v14 -> v15: المحافظ. جدولين جديدين بس، ومفيش صف قديم بيتغير: الأرصدة
+         * الافتتاحية بتتكتب أول مرة من الشاشة، والتحويلات بتبدأ فاضية.
+         */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `WalletOpening` (" +
+                        "`wallet` TEXT NOT NULL, " +
+                        "`opening_piastres` INTEGER NOT NULL, " +
+                        "`as_of` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`wallet`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `WalletTransfer` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`from_wallet` TEXT NOT NULL, " +
+                        "`to_wallet` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`date` INTEGER NOT NULL, " +
+                        "`note` TEXT, " +
+                        "`month_envelope_id` INTEGER, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "`deleted_at` INTEGER)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_WalletTransfer_date` ON `WalletTransfer` (`date`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_WalletTransfer_from_wallet` " +
+                        "ON `WalletTransfer` (`from_wallet`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_WalletTransfer_to_wallet` " +
+                        "ON `WalletTransfer` (`to_wallet`)"
+                )
+            }
+        }
+
         val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Defensive on purpose: the rewind tests rebuild older shapes out of today's
@@ -517,7 +564,7 @@ abstract class AppDatabase : RoomDatabase() {
         val allMigrations: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
             MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
         )
 
         /**

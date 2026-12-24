@@ -1,0 +1,131 @@
+package com.majek.hazmny.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.majek.hazmny.data.database.entities.WalletOpening
+import com.majek.hazmny.data.database.entities.WalletTransfer
+import java.time.LocalDate
+
+/** صف مجموع لحركة من محفظة واحدة. */
+data class WalletFlowRow(
+    val wallet: String,
+    val total: Long
+)
+
+@Dao
+interface WalletDao {
+
+    // ---------------------------------------------------------------- opening balances
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveOpening(row: WalletOpening)
+
+    @Query("DELETE FROM WalletOpening")
+    suspend fun clearOpenings()
+
+    @Query("SELECT * FROM WalletOpening")
+    suspend fun openings(): List<WalletOpening>
+
+    // ---------------------------------------------------------------- transfers
+
+    @Insert
+    suspend fun insertTransfer(row: WalletTransfer): Long
+
+    @Query(
+        """
+        SELECT from_wallet AS wallet, COALESCE(SUM(amount), 0) AS total FROM WalletTransfer
+        WHERE deleted_at IS NULL AND date > :after
+        GROUP BY from_wallet
+        """
+    )
+    suspend fun transfersOutAfter(after: LocalDate): List<WalletFlowRow>
+
+    @Query(
+        """
+        SELECT to_wallet AS wallet, COALESCE(SUM(amount), 0) AS total FROM WalletTransfer
+        WHERE deleted_at IS NULL AND date > :after
+        GROUP BY to_wallet
+        """
+    )
+    suspend fun transfersInAfter(after: LocalDate): List<WalletFlowRow>
+
+    @Query(
+        """
+        SELECT * FROM WalletTransfer WHERE deleted_at IS NULL ORDER BY date DESC, id DESC
+        """
+    )
+    suspend fun allTransfers(): List<WalletTransfer>
+
+    // ---------------------------------------------------------------- money going out
+
+    /** مصاريف الأظرف اللي اتدفعت من محفظة، من بعد تاريخ السريان. التسويات مش مصروف. */
+    @Query(
+        """
+        SELECT e.payment_method AS wallet, COALESCE(SUM(e.amount), 0) AS total
+        FROM EnvelopeEntry e
+        WHERE e.deleted_at IS NULL AND e.is_adjustment = 0
+          AND e.payment_method IS NOT NULL AND e.date > :after
+        GROUP BY e.payment_method
+        """
+    )
+    suspend fun envelopeSpendAfter(after: LocalDate): List<WalletFlowRow>
+
+    /** المصاريف الإضافية اللي اتدفعت من محفظة. */
+    @Query(
+        """
+        SELECT payment_method AS wallet, COALESCE(SUM(amount), 0) AS total
+        FROM ExtraExpense
+        WHERE deleted_at IS NULL AND payment_method IS NOT NULL AND date > :after
+        GROUP BY payment_method
+        """
+    )
+    suspend fun extraSpendAfter(after: LocalDate): List<WalletFlowRow>
+
+    /** الفواتير اللي اتسددت من محفظة. */
+    @Query(
+        """
+        SELECT payment_method AS wallet, COALESCE(SUM(amount_paid), 0) AS total
+        FROM MonthOnlinePayment
+        WHERE is_paid = 1 AND payment_method IS NOT NULL AND paid_date IS NOT NULL
+          AND paid_date > :afterMillis
+        GROUP BY payment_method
+        """
+    )
+    suspend fun billsPaidAfter(afterMillis: Long): List<WalletFlowRow>
+
+    // ---------------------------------------------------------------- money coming in
+
+    /** المرتبات اللي بدأت بعد تاريخ السريان، بتروح البنك. */
+    @Query("SELECT * FROM Month")
+    suspend fun allMonths(): List<com.majek.hazmny.data.database.entities.Month>
+
+    /**
+     * الحركات اللي مالها طريقة دفع: بتفضل في السجل والظرف، ومابتدخلش أي رصيد محفظة.
+     * الرقم ده بيتعرض على شاشة المحافظ عشان الإجمالي يفضل صادق.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM EnvelopeEntry
+        WHERE deleted_at IS NULL AND is_adjustment = 0 AND payment_method IS NULL AND date > :after
+        """
+    )
+    suspend fun unspecifiedEnvelopeCountAfter(after: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
+        WHERE deleted_at IS NULL AND is_adjustment = 0 AND payment_method IS NULL AND date > :after
+        """
+    )
+    suspend fun unspecifiedEnvelopeTotalAfter(after: LocalDate): Long
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM ExtraExpense
+        WHERE deleted_at IS NULL AND payment_method IS NULL AND date > :after
+        """
+    )
+    suspend fun unspecifiedExtraTotalAfter(after: LocalDate): Long
+}
