@@ -1023,19 +1023,23 @@ private fun StatePill(label: String) {
 
 @Composable
 private fun EnvelopeBar(progress: Float, color: Color) {
+    // المسار نفسه بياخد لون الحالة بشفافية، واللي اتصرف بيتحط فوقه بلون كامل. قبل كده
+    // المسار كان رمادي ثابت واللون ماكانش بيظهر خالص لما المنصرف يبقى صفر، فالظرف
+    // الجديد كان بيبان رمادي فاضي حتى وهو أخضر. اللون هنا هو نفس اللون اللي بيرسم
+    // الشريط على الحرف والكبسولة، من حالة واحدة.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(8.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(color.copy(alpha = 0.18f))
     ) {
         if (progress > 0f) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .fillMaxWidth(progress)
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
                     .clip(RoundedCornerShape(4.dp))
                     .background(color)
             )
@@ -1044,15 +1048,15 @@ private fun EnvelopeBar(progress: Float, color: Color) {
 }
 
 /**
- * PROJECT.md §8's colour for the money figure: under 70% emerald, 70–90% amber, 90% and
- * over red. It no longer colours the bar, which keeps the envelope's own colour; the
- * «running low» pill says the same thing in words.
+ * The colour of the envelope's money figure, and of its bar.
+ *
+ * It is [EnvelopeStatus.color] itself, not a second set of thresholds: the figure, the
+ * strip on the card's edge, the capsule and the bar all read one state, so they cannot
+ * disagree about the same envelope. (They used to: 70/90 here and 80/100 there, which
+ * put an amber figure over a green strip at 85%.)
  */
-internal fun envelopeStatusColor(envelope: EnvelopeRow): Color = when {
-    envelope.progress >= 0.9f -> HazmnyColors.RedAlert
-    envelope.progress >= 0.7f -> HazmnyColors.Amber
-    else -> HazmnyColors.EmeraldGreen
-}
+internal fun envelopeStatusColor(envelope: EnvelopeRow): Color =
+    EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
 
 /** One of the envelope's two kinds, as a pill you can see is chosen. */
 @Composable
