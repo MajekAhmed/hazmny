@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -223,7 +225,7 @@ private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Extra -> Routes.Dashboard
     // الإعدادات opens from the gear in الرئيسية's header, so الرئيسية stays lit.
     Routes.Settings -> Routes.Dashboard
-    Routes.Reports -> Routes.Dashboard
+    Routes.Reports -> Routes.Reports
     Routes.Income -> Routes.Dashboard
     Routes.About -> Routes.Dashboard
     Routes.Privacy -> Routes.Dashboard
@@ -236,11 +238,16 @@ private fun activeTabFor(route: String?): String? = when (route) {
     else -> route
 }
 
+/**
+ * The bar the approved design asks for: الرئيسية · الأظرف · **+** · التقارير · الحركات.
+ * الأون لاين left the bar: it is a monthly errand, not a place he lives in, and its entry is
+ * the «الالتزامات أون لاين» row in الإعدادات.
+ */
 private val bottomDestinations = listOf(
     BottomDestination(Routes.Dashboard, R.string.dashboard, Icons.Filled.Home),
     BottomDestination(Routes.Envelopes, R.string.envelopes, Icons.AutoMirrored.Filled.List),
-    BottomDestination(Routes.Online, R.string.online, Icons.Filled.ShoppingCart),
-    BottomDestination(Routes.History, R.string.history, Icons.Filled.DateRange)
+    BottomDestination(Routes.Reports, R.string.reports_title, Icons.Filled.BarChart),
+    BottomDestination(Routes.History, R.string.history, Icons.Filled.History)
 )
 
 /**
@@ -330,9 +337,9 @@ fun HazmnyScaffold(
                 // The dashboard's add action lives in the bar's middle slot. Until the
                 // add-transaction sheet exists it opens مصروف إضافي, the one standalone
                 // entry the app has today.
-                onAdd = if (currentRoute == Routes.Dashboard) {
-                    onAdd ?: { onNavigate(Routes.Extra) }
-                } else null
+                // One add, everywhere: the sheet is the app's single way to record a spend,
+                // so the middle of the bar carries it on every tab.
+                onAdd = onAdd ?: { onNavigate(Routes.Extra) }
             )
         },
         content = { inner ->

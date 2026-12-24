@@ -802,6 +802,20 @@ class LiveWalkthroughTest {
     }
 
     /** A bottom-bar tab. The bar's own tap targets have no text, but its icons are named. */
+
+    /**
+     * الأون لاين left the bottom bar in the approved design: its door is now the
+     * «إدارة الالتزامات» row in الإعدادات. The tab is gone, so the journey walks through
+     * settings instead of tapping a label that no longer exists.
+     */
+    private fun openOnline() {
+        tapDescription("الإعدادات")
+        awaitSettings()
+        scrollSettingsTo("إدارة الالتزامات")
+        tapText("إدارة الالتزامات")
+        awaitText("إجمالي أون لاين")
+    }
+
     private fun tab(label: String) {
         tapDescription(label)
         rule.waitForIdle()
@@ -1031,7 +1045,7 @@ class LiveWalkthroughTest {
     @Test
     fun b_onlineTab() {
         step("online-tab") {
-            tab("الأون لاين")
+            openOnline()
             awaitText("إجمالي أون لاين")
         }
 
@@ -1047,7 +1061,7 @@ class LiveWalkthroughTest {
     @Test
     fun c_historyTab() {
         step("history-tab") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
         }
 
@@ -1572,7 +1586,7 @@ class LiveWalkthroughTest {
         }
 
         step("home-02-from-months-list") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tapText("السجل الكامل")
             rule.waitForIdle()
@@ -1583,7 +1597,7 @@ class LiveWalkthroughTest {
         }
 
         step("home-03-from-month-detail") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tapText("السجل الكامل")
             rule.waitForIdle()
@@ -1615,11 +1629,11 @@ class LiveWalkthroughTest {
             awaitText("ظرف البيت")
             tab("الرئيسية")
             awaitText("يوم القبض")
-            tab("الأون لاين")
+            openOnline()
             awaitText("إجمالي أون لاين")
             tab("الرئيسية")
             awaitText("يوم القبض")
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tab("الرئيسية")
             awaitText("يوم القبض")
@@ -1897,7 +1911,7 @@ class LiveWalkthroughTest {
             toDashboard()
         }
         step("journey-17-history-groups-the-days") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             awaitText("بقالة")
             awaitText("26 نوفمبر")
@@ -1905,7 +1919,7 @@ class LiveWalkthroughTest {
             awaitText("20 ديسمبر")
         }
         step("journey-18-online") {
-            tab("الأون لاين")
+            openOnline()
             awaitText("إجمالي أون لاين")
         }
 
@@ -2078,7 +2092,7 @@ class LiveWalkthroughTest {
         step("journey-24-search-reaches-the-closed-month") {
             // إحنا دلوقتي في يناير 2027، ومصروف «بقالة» اتسجل في نوفمبر. البحث لازم يلاقيه،
             // وتحت اسم الشهر القديم مش تحت الشهر اللي إحنا فيه.
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             typeInto(0, "بقالة")
             awaitText("بقالة")

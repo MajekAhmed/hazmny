@@ -4,7 +4,7 @@
     <string name="dashboard">Dashboard</string>
     <string name="envelopes">Envelopes</string>
     <string name="online">Online bills</string>
-    <string name="history">History</string>
+    <string name="history">Activity</string>
     <string name="settings">Settings</string>
     <string name="add_expense">Add expense</string>
     <string name="add_month">Add month</string>
