@@ -520,4 +520,8 @@
     <string name="legal_terms_updates_body">بنصلّح ونطوّر، وممكن الشكل يتغيّر. أي تغيير في البيانات بيتعمل بترقية بتحافظ على اللي عندك، ومفيش حاجة بتتمسح من غير علمك.</string>
     <string name="legal_terms_disclaimer_title">إخلاء المسؤولية</string>
     <string name="legal_terms_disclaimer_body">التطبيق بيتقدّم «زي ما هو» من غير أي ضمان. MIT بتحدد حدود المسؤولية.</string>
+    <!-- Where the month stands: the day of the payday cycle and the days left to the next one. -->
+    <string name="dashboard_day_of_period">يوم %1$s من %2$s</string>
+    <string name="dashboard_days_to_payday">فاضل %1$s يوم للقبض</string>
+    <string name="dashboard_payday_today">يوم القبض النهارده</string>
 </resources>

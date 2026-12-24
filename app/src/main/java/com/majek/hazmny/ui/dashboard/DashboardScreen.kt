@@ -90,6 +90,7 @@ import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
 import com.majek.hazmny.theme.RedAlert
 import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatNumber
 import com.majek.hazmny.ui.format.formatPiastres
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.motion.pressable
@@ -386,6 +387,38 @@ private fun AvailableHero(
             color = HazmnyColors.TextSecondary,
             style = MaterialTheme.typography.labelSmall
         )
+        // Where the month stands, in two chips: the day of the cycle and the days left to
+        // the next payday. Both come from the same window the bar is drawn from.
+        if (state.dayOfPeriod > 0 && state.periodLengthDays > 0) {
+            Spacer(Modifier.height(HazmnySpacing.xs))
+            Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+                PeriodChip(
+                    text = stringResource(
+                        R.string.dashboard_day_of_period,
+                        formatNumber(state.dayOfPeriod),
+                        formatNumber(state.periodLengthDays)
+                    ),
+                    tint = HazmnyHues.Navy.tint,
+                    textColor = HazmnyHues.Navy.deep,
+                    tag = "period-day-chip"
+                )
+                if (state.daysToPayday >= 0) {
+                    PeriodChip(
+                        text = if (state.daysToPayday == 0) {
+                            stringResource(R.string.dashboard_payday_today)
+                        } else {
+                            stringResource(
+                                R.string.dashboard_days_to_payday,
+                                formatNumber(state.daysToPayday)
+                            )
+                        },
+                        tint = HazmnyHues.Amber.tint,
+                        textColor = HazmnyHues.Amber.deep,
+                        tag = "period-payday-chip"
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(HazmnySpacing.sm))
         Row(
             modifier = Modifier
@@ -441,6 +474,21 @@ private fun AvailableHero(
  * The ring's window as one segmented control: this month, three months, six months.
  * One control, one row, so the choice reads as a mode of the same chart.
  */
+/** One small pill of the month's own arithmetic: the day it is, or the days left to payday. */
+@Composable
+private fun PeriodChip(text: String, tint: Color, textColor: Color, tag: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = textColor,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(tint)
+            .padding(horizontal = HazmnySpacing.xs, vertical = 4.dp)
+            .testTag(tag)
+    )
+}
+
 @Composable
 private fun PeriodControl(selected: Int, onSelect: (Int) -> Unit) {
     val options = listOf(

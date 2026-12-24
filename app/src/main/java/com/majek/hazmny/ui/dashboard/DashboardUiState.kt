@@ -88,6 +88,14 @@ data class DashboardUiState(
     /** The days the month on screen covers: payday to the day before the next one. */
     val periodStart: java.time.LocalDate? = null,
     val periodEnd: java.time.LocalDate? = null,
+    /**
+     * Where today sits inside that window: day 3 of 31, say. Zero when today is outside it,
+     * which is also when the two chips under the amount stay away.
+     */
+    val dayOfPeriod: Int = 0,
+    val periodLengthDays: Int = 0,
+    /** Days left until the next payday; -1 when the month has no window on screen. */
+    val daysToPayday: Int = -1,
     val nextMonth: Int = 1,
     val nextYear: Int = 2026,
 

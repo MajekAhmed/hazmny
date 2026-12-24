@@ -509,4 +509,7 @@
     <string name="legal_terms_updates_body">We fix and build on it, so the look may change. Any change to the data is done by an upgrade that keeps what you have, and nothing is deleted without you knowing.</string>
     <string name="legal_terms_disclaimer_title">Disclaimer</string>
     <string name="legal_terms_disclaimer_body">The app is provided as is, without warranty of any kind. The MIT licence sets the limits of liability.</string>
+    <string name="dashboard_day_of_period">Day %1$s of %2$s</string>
+    <string name="dashboard_days_to_payday">%1$s days to payday</string>
+    <string name="dashboard_payday_today">Payday is today</string>
 </resources>

@@ -124,6 +124,11 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             year = month.displayYear,
             periodStart = periodStart,
             periodEnd = periodEnd,
+            dayOfPeriod = if (today < periodStart || today >= nextStart) 0
+            else java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1,
+            periodLengthDays = java.time.temporal.ChronoUnit.DAYS.between(periodStart, nextStart).toInt(),
+            daysToPayday = if (today < periodStart) -1
+            else java.time.temporal.ChronoUnit.DAYS.between(today, nextStart).toInt().coerceAtLeast(0),
             incomePiastres = summary.income,
             payday = month.salaryDay,
             onlineDuePiastres = summary.onlineDue,
