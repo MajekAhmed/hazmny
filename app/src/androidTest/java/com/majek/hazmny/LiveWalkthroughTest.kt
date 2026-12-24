@@ -358,6 +358,128 @@ class LiveWalkthroughTest {
         save("envelopes-db.csv", csv.toByteArray())
     }
 
+    /**
+     * تاب «الأون لاين» من فوق لتحت بنفس طريقة الأظرف: لأول القايمة، ٦٠٠ بكسل كل خطوة،
+     * ووقف أول ما منطقة الكونتنت ما تتغيّرش. الإطارات الخام online-page-NN.bin.
+     */
+    @Test
+    fun onlineFullPage() {
+        runCatching { rule.onNodeWithText("الأون لاين").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        val list = rule.onNodeWithTag("online-list")
+
+        runCatching {
+            list.performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+            ) { it(0f, -20000f) }
+        }
+        rule.waitForIdle()
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val content = contentOf(raw, w, 378, minOf(2008, h - 1))
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("online-page-%02d.bin".format(page), raw)
+            save("online-size.txt", "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("online-pages.txt", "0".toByteArray())
+            return
+        }
+        for (index in 1..24) {
+            val scrolled = runCatching {
+                list.performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, 600f) }
+                true
+            }.getOrDefault(false)
+            rule.waitForIdle()
+            settle()
+            if (!scrolled) break
+            if (!capturePage()) break
+        }
+        save("online-pages.txt", page.toString().toByteArray())
+    }
+
+    /**
+     * الالتزامات أون لاين من الداتابيز: كل التزام باسمه ومبلغه ومفعول ولا لأ، من إمتى
+     * لمتى (النهاية موجودة = قسط، مفيش نهاية = فاتورة ثابتة)، وصف الشهر ده: المبلغ
+     * المطلوب ومدفوع ولا لأ.
+     */
+    @Test
+    fun onlineFromDatabase() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(ctx))
+        val csv = kotlinx.coroutines.runBlocking {
+            val month = repository.getLatestMonth()
+            val obligations = repository.getOnlineObligations()
+            val payments = month?.let { repository.getOnlinePaymentsWithNames(it.id) } ?: emptyList()
+            val installments = repository.getInstallments()
+            buildString {
+                appendLine(
+                    "month,${month?.year}-${month?.month},obligations=${obligations.size}," +
+                        "payments_this_month=${payments.size},installments=${installments.size}," +
+                        "installments_monthly_piastres=${installments.sumOf { it.amount }}"
+                )
+                appendLine(
+                    "name,amount_piastres,is_active,start_date,end_date,deleted,kind," +
+                        "this_month_amount,paid,remaining"
+                )
+                obligations.forEach { obligation ->
+                    val payment = payments.firstOrNull { it.obligationId == obligation.id }
+                    val amount = payment?.amountPaid ?: obligation.amount
+                    val paid = payment?.isPaid ?: false
+                    appendLine(
+                        listOf(
+                            obligation.name,
+                            obligation.amount,
+                            obligation.isActive,
+                            obligation.startDate ?: "",
+                            obligation.endDate ?: "",
+                            obligation.deletedAt != null,
+                            if (obligation.endDate != null) "installment" else "fixed",
+                            payment?.let { amount } ?: "",
+                            paid,
+                            if (payment == null) "" else amount - (if (paid) amount else 0L)
+                        ).joinToString(",")
+                    )
+                }
+                appendLine(
+                    "total,${obligations.sumOf { it.amount }}," +
+                        "${payments.sumOf { it.amountPaid }}," +
+                        "${payments.filter { it.isPaid }.sumOf { it.amountPaid }},"
+                )
+            }
+        }
+        save("online-db.csv", csv.toByteArray())
+    }
+
     private fun step(name: String, block: () -> Unit) {
         try {
             block()
