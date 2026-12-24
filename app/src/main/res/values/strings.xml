@@ -412,7 +412,7 @@
     <string name="envelope_warning_covered">Spent</string>
     <string name="envelope_warning_critical">Almost used up</string>
     <string name="envelope_amount">Allocated amount</string>
-    <string name="envelope_amount_hint">The envelope's amount for this month. You can change it any time.</string>
+    <string name="envelope_amount_hint">The envelope\'s amount for this month. You can change it any time.</string>
     <string name="dashboard_available_label">Available to spend</string>
     <string name="dashboard_available_caption">From %1$s income · %2$s%% still unassigned</string>
     <string name="dashboard_legend_envelopes">Envelopes</string>
