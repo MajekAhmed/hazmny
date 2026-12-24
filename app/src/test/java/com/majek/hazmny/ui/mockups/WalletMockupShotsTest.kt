@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -103,8 +104,8 @@ class WalletMockupShotsTest {
                         WalletCard(
                             name = "كارت المشتريات",
                             amount = -200_000L,
-                            caption = "عليه 2,000 · متاح من السقف 3,000 من 5,000",
-                            accent = RedAlert
+                            caption = "مستحق 2,000 · متاح من السقف 3,000 من 5,000",
+                            accent = HazmnyColors.TextSecondary
                         )
                         Spacer(Modifier.height(16.dp))
                         Button(
@@ -250,7 +251,8 @@ class WalletMockupShotsTest {
                             name = "كاش",
                             amount = -10_000L,
                             caption = "صرفت أكتر من اللي في جيبك · حوّل من البنك",
-                            accent = RedAlert
+                            accent = RedAlert,
+                            alert = "عليه فلوس"
                         )
                         Spacer(Modifier.height(10.dp))
                         WalletCard(
@@ -421,13 +423,30 @@ class WalletMockupShotsTest {
         name: String,
         amount: Long,
         caption: String,
-        accent: androidx.compose.ui.graphics.Color
+        accent: androidx.compose.ui.graphics.Color,
+        alert: String? = null
     ) {
+        val stripColor = if (alert != null) RedAlert else accent
+        val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(HazmnyColors.SurfaceWhite)
+                .drawBehind {
+                    if (alert == null) return@drawBehind
+                    val width = 4.dp.toPx()
+                    val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                        size.width - width
+                    } else {
+                        0f
+                    }
+                    drawRect(
+                        color = stripColor,
+                        topLeft = androidx.compose.ui.geometry.Offset(x, 0f),
+                        size = androidx.compose.ui.geometry.Size(width, size.height)
+                    )
+                }
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -459,6 +478,22 @@ class WalletMockupShotsTest {
                     style = MaterialTheme.typography.labelSmall,
                     color = HazmnyColors.TextSecondary
                 )
+                if (alert != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(RedAlert.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = alert,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = RedAlert
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(8.dp))
             MoneyText(
