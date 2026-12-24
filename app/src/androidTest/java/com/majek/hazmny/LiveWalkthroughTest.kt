@@ -198,8 +198,14 @@ class LiveWalkthroughTest {
             }
             previous = bytes
             val moved = runCatching {
+                // السحب جوه القايمة نفسها: من ٨٠٪ لـ٢٠٪ من ارتفاعها. السحب من تحت
+                // خالص كان بيبدأ على شريط التنقل فماكانش بيسحب حاجة.
                 rule.onNodeWithTag("dashboard-list").performTouchInput {
-                    swipeUp(startY = bottom - 10f, endY = top + 10f, durationMillis = 400)
+                    swipeUp(
+                        startY = height * 0.8f,
+                        endY = height * 0.2f,
+                        durationMillis = 400
+                    )
                 }
             }.isSuccess
             if (!moved) break

@@ -109,25 +109,28 @@ class KpiGridAlignmentTest {
 
         // خانة الاسم والقيمة والتعليق على نفس الارتفاع في الأربعة.
         // الاسم جوه الكارت نفسه: «الأظرف» لوحدها بتطابق كذا حاجة (خطوة الإعداد
-        // «وزّع الأظرف»)، فبندوّر جوه الكارت بالـtag بتاعه.
-        val labelTops = listOf(
-            "kpi-envelopes" to "الأظرف",
-            "kpi-cards" to "على الكروت",
-            "kpi-installments" to "متبقي أقساط"
-        ).map { (tag, text) ->
-            composeRule.onNode(
-                hasText(text) and hasAnyAncestor(hasTestTag(tag)),
+        // «وزّع الأظرف»)، فبندوّر جوه الكارت بالـtag بتاعه. والمقارنة على **موضعه جوه
+        // الكارت** مش على الإحداثي المطلق، لأن الصف التاني تحت الأول بطبيعته.
+        val slots = listOf(
+            Triple("kpi-envelopes", "الأظرف", "2,360"),
+            Triple("kpi-cards", "على الكروت", "1,190"),
+            Triple("kpi-installments", "متبقي أقساط", "0")
+        ).map { (tag, label, value) ->
+            val card = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            val labelTop = composeRule.onNode(
+                hasText(label) and hasAnyAncestor(hasTestTag(tag)),
                 useUnmergedTree = true
             ).getUnclippedBoundsInRoot().top
+            val valueTop = composeRule.onNode(
+                hasText(value) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true
+            ).getUnclippedBoundsInRoot().top
+            (labelTop - card.top) to (valueTop - card.top)
         }
-        labelTops.forEach { assertSameHeight("أعلى الاسم", labelTops.first(), it) }
-
-        val valueTops = listOf("2,360", "1,190", "0")
-            .map {
-                composeRule.onNodeWithText(it, useUnmergedTree = true)
-                    .getUnclippedBoundsInRoot().top
-            }
-        valueTops.forEach { assertSameHeight("أعلى القيمة", valueTops.first(), it) }
+        slots.forEach {
+            assertSameHeight("موضع الاسم جوه الكارت", slots.first().first, it.first)
+            assertSameHeight("موضع القيمة جوه الكارت", slots.first().second, it.second)
+        }
 
         // الحشو كله من سلّم ٤.
         assertOnTheScale("حشو الكارت", KpiGrid.padding)
