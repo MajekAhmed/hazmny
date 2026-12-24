@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,7 +127,7 @@ fun KpiCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
-                IconTile(icon = icon, color = accent, size = 26.dp(), radius = 9.dp())
+                IconTile(icon = icon, color = accent, size = 26.dp, radius = 9.dp)
             }
             Spacer(Modifier.weight(1f))
             if (showChevron) {
@@ -204,4 +205,3 @@ object KpiGrid {
     val elevation = HazmnyElevation.card
 }
 
-private fun Int.dp() = androidx.compose.ui.unit.Dp(this.toFloat())
