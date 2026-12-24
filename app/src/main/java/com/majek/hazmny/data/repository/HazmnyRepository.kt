@@ -1577,6 +1577,51 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 )
             }
 
+            // Three months before the open one, so التقارير has a shape: different totals
+            // each month and two of the three closed. They are created and filled first, so
+            // the month that stays open is the last one the app sees.
+            val envelopeIdByName = envelopeDao.getAll().associate { it.name to it.id }
+            DemoData.history.forEach historyLoop@{ past ->
+                val pastId = createMonth(
+                    year = past.year,
+                    month = past.month,
+                    salaryPiastres = DemoData.SALARY_PIASTRES,
+                    payday = DemoData.PAYDAY,
+                    copyFromPrevious = false
+                )
+                val pastRows = monthEnvelopeDao.getByMonth(pastId)
+                DemoData.envelopes.forEach envelopeLoop@{ seed ->
+                    val envelopeId = envelopeIdByName[seed.name] ?: return@envelopeLoop
+                    val row = pastRows.firstOrNull { it.envelopeId == envelopeId }
+                        ?: return@envelopeLoop
+                    monthEnvelopeDao.updateAllocatedAmount(row.id, seed.allocation, LocalDate.now())
+                }
+                val start = PaydayCalendar.startOf(past.year, past.month, DemoData.PAYDAY)
+                past.spends.forEach spendLoop@{ spend ->
+                    val envelopeId = envelopeIdByName[spend.envelope] ?: return@spendLoop
+                    val row = pastRows.firstOrNull { it.envelopeId == envelopeId }
+                        ?: return@spendLoop
+                    addEnvelopeEntry(
+                        monthEnvelopeId = row.id,
+                        description = spend.description,
+                        amountPiastres = spend.amount,
+                        date = start.plusDays(spend.dayOffset.toLong())
+                    )
+                }
+                // A closed month reads as settled: its bills are paid, and the screen that
+                // shows it as closed has nothing left hanging.
+                if (past.isClosed) {
+                    DemoData.obligations.indices.forEach paidLoop@{ index ->
+                        val payment = monthOnlinePaymentDao
+                            .getByMonthAndObligation(pastId, obligationIds[index])
+                            ?: return@paidLoop
+                        val now = LocalDate.now()
+                        monthOnlinePaymentDao.markPaid(payment.id, now, now)
+                    }
+                    closeMonth(pastId)
+                }
+            }
+
             val monthId = createMonth(
                 year = DemoData.YEAR,
                 month = DemoData.MONTH,

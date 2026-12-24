@@ -55,4 +55,33 @@ class DemoDataTest {
         val names = DemoData.envelopes.map { it.name }
         assertEquals(names.size, names.toSet().size)
     }
+
+    /**
+     * Three past months, each with its own total, and at least one closed: التقارير needs a
+     * line with a shape and a closed month, and the totals must differ or the line is flat.
+     */
+    @Test
+    fun theHistoryMonthsGiveTheReportsAShape() {
+        assertEquals(3, DemoData.history.size)
+        assertEquals(
+            "كل شهر لازم يكون ليه إجمالي مختلف",
+            3,
+            DemoData.history.map { it.totalSpent }.distinct().size
+        )
+        assertTrue("محتاج شهر مقفول واحد على الأقل", DemoData.history.any { it.isClosed })
+        assertTrue(
+            "الشهور لازم تكون قبل الشهر المفتوح",
+            DemoData.history.all { it.year < DemoData.YEAR || (it.year == DemoData.YEAR && it.month < DemoData.MONTH) }
+        )
+        assertTrue(
+            "كل حركة لازم تكون في ظرف موجود",
+            DemoData.history.flatMap { it.spends }.all { spend ->
+                DemoData.envelopes.any { it.name == spend.envelope }
+            }
+        )
+        assertTrue(
+            "يوم الحركة لازم يكون جوه الشهر (٠..٢٩ من بدايته)",
+            DemoData.history.flatMap { it.spends }.all { it.dayOffset in 0..29 }
+        )
+    }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -478,6 +479,209 @@ class LiveWalkthroughTest {
             }
         }
         save("online-db.csv", csv.toByteArray())
+    }
+
+    /**
+     * شاشة «التقارير» بالنافذتين (٦ شهور و٣ شهور) وبعدها «تقرير السنة»، كل واحدة من فوق
+     * لتحت بالسحب. الصفحات الخام: reports-6m-page-NN.bin و reports-3m-page-NN.bin
+     * و yearreport-page-NN.bin.
+     */
+    @Test
+    fun reportsFullPage() {
+        toDashboard()
+
+        // صف «التقارير» في الرئيسية.
+        runCatching {
+            rule.onNodeWithTag("dashboard-list")
+                .performScrollToNode(hasText("التقارير"))
+        }
+        rule.waitForIdle()
+        settle()
+        runCatching { rule.onNodeWithText("التقارير").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        captureScrolling("reports-6m")
+
+        // النافذة التانية: ٣ أشهر.
+        runCatching { rule.onNodeWithText("٣ أشهر").performClick() }
+        rule.waitForIdle()
+        settle()
+        captureScrolling("reports-3m")
+
+        // تقرير السنة من الكارت.
+        runCatching { rule.onNodeWithTag("reports-year").performScrollTo().performClick() }
+        rule.waitForIdle()
+        settle()
+        captureScrolling("yearreport")
+
+        runCatching { back() }
+        rule.waitForIdle()
+    }
+
+    /**
+     * صفحة صفحة بالسحب لحد ما المحتوى ما يتغيّرش. السحب مش ScrollBy لأن شاشات التقارير
+     * Column عادية مش LazyColumn، والسحب عليها هو اللي بيتحرّك فعلًا.
+     */
+    private fun captureScrolling(prefix: String) {
+        // لأول الصفحة.
+        repeat(4) {
+            rule.onRoot().performTouchInput { swipeDown() }
+            rule.waitForIdle()
+        }
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val content = contentOf(raw, w, 378, minOf(2008, h - 1))
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("%s-page-%02d.bin".format(prefix, page), raw)
+            save("%s-size.txt".format(prefix), "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("%s-pages.txt".format(prefix), "0".toByteArray())
+            return
+        }
+        repeat(8) {
+            rule.onRoot().performTouchInput { swipeUp() }
+            rule.waitForIdle()
+            settle()
+            if (!capturePage()) {
+                save("%s-pages.txt".format(prefix), page.toString().toByteArray())
+                return
+            }
+        }
+        save("%s-pages.txt".format(prefix), page.toString().toByteArray())
+    }
+
+    /**
+     * بيانات التقارير من الداتابيز نفسها: آخر ٦ شهور (إجمالي المصروف وعدد الحركات
+     * ومقفول ولا لأ)، توزيع كل شهر على الأظرف، الالتزامات (مدفوع/متبقي)، والأقساط.
+     */
+    @Test
+    fun reportsFromDatabase() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = AppDatabase.getDatabase(ctx)
+
+        fun query(sql: String): List<List<String>> {
+            val rows = mutableListOf<List<String>>()
+            db.query(androidx.sqlite.db.SimpleSQLiteQuery(sql)).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows.add((0 until cursor.columnCount).map { cursor.getString(it) ?: "" })
+                }
+            }
+            return rows
+        }
+
+        val csv = buildString {
+            appendLine("#months")
+            appendLine("year,month,label,closed,salary_piastres,spent_piastres,tx_count")
+            query(
+                """
+                SELECT m.year, m.month, m.salary_day, m.is_closed, m.salary_amount,
+                  (SELECT COALESCE(SUM(e.amount),0) FROM EnvelopeEntry e
+                     JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+                     WHERE me.month_id = m.id AND e.deleted_at IS NULL)
+                  + (SELECT COALESCE(SUM(x.amount),0) FROM ExtraExpense x
+                     WHERE x.month_id = m.id AND x.deleted_at IS NULL)
+                  + (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p
+                     WHERE p.month_id = m.id AND p.is_paid = 1) AS spent,
+                  (SELECT COUNT(*) FROM EnvelopeEntry e
+                     JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+                     WHERE me.month_id = m.id AND e.deleted_at IS NULL)
+                  + (SELECT COUNT(*) FROM ExtraExpense x
+                     WHERE x.month_id = m.id AND x.deleted_at IS NULL) AS tx
+                FROM Month m ORDER BY m.year DESC, m.month DESC LIMIT 6
+                """.trimIndent()
+            ).forEach { row ->
+                val label = com.majek.hazmny.data.PaydayCalendar
+                    .labelOf(row[0].toInt(), row[1].toInt(), row[2].toInt())
+                appendLine("${row[0]},${row[1]},${label.year}-${label.monthValue},${row[3]},${row[4]},${row[5]},${row[6]}")
+            }
+
+            appendLine()
+            appendLine("#envelopes_per_month")
+            appendLine("year,month,envelope,allocated_piastres,spent_piastres")
+            query(
+                """
+                SELECT m.year, m.month, en.name, me.allocated_amount,
+                  (SELECT COALESCE(SUM(e.amount),0) FROM EnvelopeEntry e
+                     WHERE e.month_envelope_id = me.id AND e.deleted_at IS NULL)
+                FROM MonthEnvelope me
+                JOIN Month m ON m.id = me.month_id
+                JOIN Envelope en ON en.id = me.envelope_id
+                ORDER BY m.year DESC, m.month DESC, en.sort_order
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#obligations")
+            appendLine("name,category,amount_piastres,active,paid_months,total_months,paid_piastres,remaining_piastres")
+            query(
+                """
+                SELECT o.name, o.category, o.amount, o.is_active,
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 0)
+                FROM OnlineObligation o WHERE o.deleted_at IS NULL ORDER BY o.id
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#installments")
+            appendLine("name,amount_piastres,end_date,paid_months,total_months,paid_piastres,remaining_piastres")
+            query(
+                """
+                SELECT o.name, o.amount, COALESCE(o.end_date,''),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 0)
+                FROM OnlineObligation o
+                WHERE o.deleted_at IS NULL AND o.end_date IS NOT NULL ORDER BY o.id
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#paid_by_category_per_month")
+            appendLine("year,month,category,paid_piastres")
+            query(
+                """
+                SELECT m.year, m.month, o.category, COALESCE(SUM(p.amount_paid),0)
+                FROM MonthOnlinePayment p
+                JOIN Month m ON m.id = p.month_id
+                JOIN OnlineObligation o ON o.id = p.obligation_id
+                WHERE p.is_paid = 1
+                GROUP BY m.year, m.month, o.category
+                ORDER BY m.year DESC, m.month DESC, o.category
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+        }
+        save("reports-db.csv", csv.toByteArray())
     }
 
     private fun step(name: String, block: () -> Unit) {

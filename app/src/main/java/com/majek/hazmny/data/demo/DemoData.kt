@@ -59,4 +59,87 @@ object DemoData {
         ObligationSeed("جمعية العائلة", 0L, "جمعية", "حساب بنكي", true),
         ObligationSeed("صيانة السيارة", 12_000L, "صيانة", "نقدي", false)
     )
+
+    /**
+     * One spend inside a past month: which envelope, what he wrote, how much, and how many
+     * days after the month started. Days, not dates: a month runs from the payday to the day
+     * before the next one, so the offset keeps every row inside its own window whatever the
+     * payday is.
+     */
+    data class HistorySpend(
+        val envelope: String,
+        val description: String,
+        val amount: Long,
+        val dayOffset: Int
+    )
+
+    /** A month before the open one, with its own spends and whether it was closed. */
+    data class HistoryMonth(
+        val year: Int,
+        val month: Int,
+        val isClosed: Boolean,
+        val spends: List<HistorySpend>
+    ) {
+        val totalSpent: Long get() = spends.sumOf { it.amount }
+    }
+
+    /**
+     * Three months before the open one, so التقارير has a shape instead of a single point:
+     * the totals rise, fall and dip (5,055 then 6,930 then 4,340 EGP), and two of the three
+     * are closed so «مقفول» is visible in the screens that show it.
+     *
+     * The amounts are sample money, not anybody's: round figures on generic envelope names,
+     * the same eight envelopes the current month uses.
+     */
+    val history = listOf(
+        HistoryMonth(
+            year = 2026,
+            month = 9,
+            isClosed = true,
+            spends = listOf(
+                HistorySpend("ظرف مصروف البيت", "سوبر ماركت", 120_000L, 2),
+                HistorySpend("ظرف مصروف البيت", "خضار وفاكهة", 60_000L, 9),
+                HistorySpend("ظرف المرافق", "كهرباء", 35_000L, 6),
+                HistorySpend("ظرف المرافق", "غاز", 20_000L, 12),
+                HistorySpend("ظرف المواصلات", "بنزين", 52_000L, 4),
+                HistorySpend("ظرف المواصلات", "تاكسي", 20_000L, 18),
+                HistorySpend("ظرف الطعام خارج المنزل", "عشاء برّه", 130_000L, 21),
+                HistorySpend("ظرف الطوارئ", "صيدلية", 30_000L, 25),
+                HistorySpend("ظرف الصحة", "دكتور", 38_500L, 27)
+            )
+        ),
+        HistoryMonth(
+            year = 2026,
+            month = 10,
+            isClosed = true,
+            spends = listOf(
+                HistorySpend("ظرف مصروف البيت", "سوبر ماركت", 150_000L, 1),
+                HistorySpend("ظرف مصروف البيت", "لحوم", 60_000L, 11),
+                HistorySpend("ظرف المرافق", "كهرباء", 40_000L, 5),
+                HistorySpend("ظرف المرافق", "مياه", 20_000L, 13),
+                HistorySpend("ظرف المواصلات", "بنزين", 60_000L, 3),
+                HistorySpend("ظرف المواصلات", "صيانة", 20_000L, 16),
+                HistorySpend("ظرف الطعام خارج المنزل", "مطعم", 165_000L, 20),
+                HistorySpend("ظرف الطوارئ", "إصلاح", 45_000L, 22),
+                HistorySpend("ظرف التعليم", "كتب", 70_000L, 8),
+                HistorySpend("ظرف الصحة", "تحاليل", 63_000L, 26)
+            )
+        ),
+        HistoryMonth(
+            year = 2026,
+            month = 11,
+            isClosed = false,
+            spends = listOf(
+                HistorySpend("ظرف مصروف البيت", "سوبر ماركت", 110_000L, 2),
+                HistorySpend("ظرف مصروف البيت", "منظفات", 40_000L, 14),
+                HistorySpend("ظرف المرافق", "كهرباء", 38_000L, 6),
+                HistorySpend("ظرف المرافق", "غاز", 20_000L, 15),
+                HistorySpend("ظرف المواصلات", "بنزين", 56_000L, 4),
+                HistorySpend("ظرف المواصلات", "مترو", 20_000L, 19),
+                HistorySpend("ظرف الطعام خارج المنزل", "فطار برّه", 95_000L, 23),
+                HistorySpend("ظرف الطوارئ", "قطع غيار", 20_000L, 24),
+                HistorySpend("ظرف التعليم", "كورس", 35_000L, 10)
+            )
+        )
+    )
 }
