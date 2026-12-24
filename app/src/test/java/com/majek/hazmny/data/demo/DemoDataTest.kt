@@ -84,4 +84,25 @@ class DemoDataTest {
             DemoData.history.flatMap { it.spends }.all { it.dayOffset in 0..29 }
         )
     }
+
+    /**
+     * Two installments in the seed, so the purchases card and «الأقساط» are not empty, and
+     * their names never collide with the fixed bills.
+     */
+    @Test
+    fun theSeedCarriesTwoInstallments() {
+        assertEquals(2, DemoData.installments.size)
+        assertTrue("مبلغ القسط لازم يكون موجب", DemoData.installments.all { it.amount > 0 })
+        assertTrue("عدد شهور القسط لازم يكون معقول", DemoData.installments.all { it.months in 1..120 })
+        assertTrue(
+            "اسم القسط مش يتكرر مع فاتورة ثابتة",
+            DemoData.installments.none { inst ->
+                DemoData.obligations.any { it.name == inst.name }
+            }
+        )
+        assertTrue(
+            "القسط لازم يكون بدأ قبل الشهر المفتوح أو فيه",
+            DemoData.installments.all { it.startedMonthsAgo >= 0 }
+        )
+    }
 }

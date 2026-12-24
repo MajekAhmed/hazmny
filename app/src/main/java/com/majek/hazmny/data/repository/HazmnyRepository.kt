@@ -1630,6 +1630,22 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 copyFromPrevious = false
             )
 
+            // Two installments, so «الأقساط» and the purchases card show a real figure:
+            // an installment is an obligation with an end month, created by its own call.
+            DemoData.installments.forEach { seed ->
+                val start = PaydayCalendar
+                    .startOf(DemoData.YEAR, DemoData.MONTH, DemoData.PAYDAY)
+                    .minusMonths(seed.startedMonthsAgo.toLong())
+                createInstallment(
+                    name = seed.name,
+                    amountPiastres = seed.amount,
+                    months = seed.months,
+                    paymentTool = seed.paymentTool,
+                    category = seed.category,
+                    start = start
+                )
+            }
+
             // Mark the obligations the sheet shows as paid this month.
             DemoData.obligations.forEachIndexed { index, seed ->
                 if (!seed.paidThisMonth) return@forEachIndexed

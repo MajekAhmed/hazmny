@@ -142,4 +142,25 @@ object DemoData {
             )
         )
     )
+
+    /**
+     * Two installments: obligations with an end month, so «الأقساط» and the purchases card
+     * have real figures instead of the empty state. They are seeded apart from [obligations]
+     * because an installment is created by its own call, and the fixed bills keep their own
+     * list.
+     */
+    data class InstallmentSeed(
+        val name: String,
+        val amount: Long,
+        val months: Int,
+        val paymentTool: String,
+        val category: String,
+        /** How many months before the open month it started. */
+        val startedMonthsAgo: Int
+    )
+
+    val installments = listOf(
+        InstallmentSeed("قسط الثلاجة", 40_000L, 5, "كارت المشتريات", "مشتريات منزلية", 2),
+        InstallmentSeed("قسط اللابتوب", 25_000L, 3, "كارت المشتريات", "مشتريات منزلية", 1)
+    )
 }
