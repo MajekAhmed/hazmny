@@ -314,9 +314,13 @@ class RealMonthUpgrade13To14Test {
         before.rows.forEach { (table, n) -> evidence.appendLine("$table: $n → ${after.rows[table]}") }
         evidence.appendLine("")
         evidence.appendLine(note)
-        val dir = File("build/reports/tests")
-        dir.mkdirs()
-        File(dir, "upgrade-13-14-evidence.txt").writeText(evidence.toString())
+        // المكانين مع بعض: مجلد التقارير ومجلد الصور اللي الـCI بيرفعه، عشان الجدول
+        // يوصل مع الـrun مهما كان مجلد شغل Gradle.
+        listOf("build/reports/tests", "app/build/screenshots", "build/screenshots").forEach { path ->
+            val dir = File(path)
+            dir.mkdirs()
+            File(dir, "upgrade-13-14-evidence.txt").writeText(evidence.toString())
+        }
     }
 
     @Test

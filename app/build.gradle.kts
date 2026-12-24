@@ -23,8 +23,10 @@ android {
         // so the same 1.3.2 went out with a higher code and the API 36 target.
         // 14: الأونبوردنج ونموذج الشهر الجديد (1.4.0).
         // 17: 1.6.0 — الأظرف من جوه إعداد الشهر، يوم القبض أي يوم، وإشعار يوم القبض.
-        versionCode = 17
-        versionName = "1.6.0"
+        // 18: 1.7.0 — شارة الأظرف الجديدة (شريط على الحرف + كبسولة، ٨٠٪)، تسوية الظرف
+        // (مخطط ١٤)، ترحيل الفايض، تاريخ الحركة، الآلة الحاسبة، مقارنة الشهر، وزرار الودجت.
+        versionCode = 18
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
