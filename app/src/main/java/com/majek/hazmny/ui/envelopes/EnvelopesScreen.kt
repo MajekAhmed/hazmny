@@ -49,6 +49,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -795,6 +800,13 @@ fun EnvelopeCard(
     // Pressing really does shrink the card and pull its shadow in
     // (DESIGN-MOTION.md §3); both are animated, so the pressed screenshot shows
     // the same two values the app animates to.
+    // شكل ٢: شريط رفيع على حرف الكارت من ناحية البداية (يمين في العربي) بدل سطر
+    // تحت الأرقام، وكلمة واحدة في آخر سطر الأرقام. نفس ألوان الشريط بالظبط.
+    val layoutDirection = LocalLayoutDirection.current
+    val alertColor = EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
+    val showStrip = enabled && !editMode &&
+        (envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT)
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val press by animateFloatAsState(
@@ -817,6 +829,16 @@ fun EnvelopeCard(
             .background(
                 color = if (enabled) HazmnyColors.SurfaceWhite else MaterialTheme.colorScheme.surfaceVariant
             )
+            .drawBehind {
+                if (!showStrip) return@drawBehind
+                val stripWidth = 4.dp.toPx()
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - stripWidth else 0f
+                drawRect(
+                    color = alertColor,
+                    topLeft = Offset(x, 0f),
+                    size = Size(stripWidth, size.height)
+                )
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -898,6 +920,10 @@ fun EnvelopeCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = HazmnyColors.TextSecondary
                     )
+                    envelope.warning?.let { warning ->
+                        Spacer(Modifier.weight(1f))
+                        EnvelopeStatusBadge(warning = warning, color = alertColor)
+                    }
                 }
                 // Up or down against the same envelope last month, and by how much. One
                 // sentence, because a bare arrow leaves him to work out which figure moved.
@@ -918,16 +944,6 @@ fun EnvelopeCard(
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
-            }
-            // الشارة مابقتش فوق الاسم: سطر حالة صغير تحت الأرقام، بنفس لون الشريط
-            // اللي تحته، فالاتنين بيقولوا نفس الحكاية ومابيغطوش الاسم ولا الأرقام.
-            envelope.warning?.let { warning ->
-                Spacer(modifier = Modifier.height(6.dp))
-                EnvelopeStatusLine(
-                    warning = warning,
-                    remainingPiastres = envelope.remainingPiastres,
-                    ratio = envelope.ratio
-                )
             }
             Spacer(modifier = Modifier.height(10.dp))
             EnvelopeBar(
@@ -974,32 +990,27 @@ private fun StatePill(label: String) {
     }
 }
 
-/** Spent share of the allocation, filled from the start edge (right in RTL). */
 /**
- * سطر الحالة: نقطة ملوّنة + كلمتين. بياخد نفس قرار اللون اللي بياخده الشريط، فمستحيل
- * يقول «قرب يخلص» والشريط أخضر.
+ * شكل ٢: كلمة واحدة في كبسولة على آخر سطر الأرقام، بنفس لون الشريط الجانبي،
+ * فمستحيل يقولوا حاجتين مختلفين. الاسم والأرقام كاملين زي ما هما.
  */
 @Composable
-private fun EnvelopeStatusLine(
+private fun EnvelopeStatusBadge(
     warning: com.majek.hazmny.ui.model.EnvelopeWarning,
-    remainingPiastres: Long,
-    ratio: Float
+    color: androidx.compose.ui.graphics.Color
 ) {
-    val color = EnvelopeStatus.color(remainingPiastres, ratio)
     val label = when (warning) {
         com.majek.hazmny.ui.model.EnvelopeWarning.NEAR_LIMIT ->
             stringResource(R.string.envelope_warning_near)
         com.majek.hazmny.ui.model.EnvelopeWarning.OVER ->
             stringResource(R.string.envelope_warning_over)
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(6.dp))
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

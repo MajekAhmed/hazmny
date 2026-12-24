@@ -1099,15 +1099,23 @@ private fun EnvelopeRow(
 ) {
     // Same colour rule as the envelope screen: green under 70% spent, amber to 90,
     // red beyond, and red once the envelope is overspent.
+    // نفس قاعدة تبويب الأظرف بالظبط: الرصيد موجب وقرب النهاية برتقالي، والصفر
+    // أو السالب أحمر. الرقم والشارة والشريط كلهم من الدالة الواحدة.
     val remainingColor = when {
         !envelope.isEnabled -> HazmnyColors.TextSecondary
-        envelope.remainingPiastres < 0L -> RedAlert
-        else -> progressColor(envelope.progress, true)
+        else -> EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
     }
     // The bar keeps the envelope's own colour (his answer: the warning moves off the
     // bar). Same hue the tile's icon uses, so the card is one colour, not two.
     val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
-    val barColor = if (envelope.isEnabled) visuals.second else MaterialTheme.colorScheme.surfaceVariant
+    // الشريط بيحمر/يبرتقن مع الشارة بدل ما يفضل بلون الظرف، عشان الاتنين
+    // مايقولوش حاجتين مختلفين.
+    val barColor = when {
+        !envelope.isEnabled -> MaterialTheme.colorScheme.surfaceVariant
+        envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT ->
+            EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
+        else -> visuals.second
+    }
 
     Column(
         modifier = Modifier
