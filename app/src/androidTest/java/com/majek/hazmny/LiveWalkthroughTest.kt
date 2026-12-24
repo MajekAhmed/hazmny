@@ -1629,71 +1629,76 @@ class LiveWalkthroughTest {
 
         assertNoFailures()
     }
+    /** مافيش الكلمة دي على الشاشة: الحالة الهادية المفروض تطلع من غير أي تنبيه. */
+    private fun assertNoText(text: String) {
+        rule.waitForIdle()
+        val hits = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes()
+        if (hits.isNotEmpty()) {
+            throw AssertionError("لقيت «$text» على الشاشة، ومكانش المفروض تظهر")
+        }
+    }
+
+    /** ظرف واحد بس في الشهر، عشان كل صورة تبقى حالة واحدة واضحة. */
+    private fun seedOneEnvelope(allocated: Long, spent: Long) {
+        kotlinx.coroutines.runBlocking {
+            val repo = repository()
+            val env = repo.createEnvelope(
+                name = "ظرف البيت",
+                kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
+            )
+            val monthId = repo.createMonth(
+                year = 2027,
+                month = 1,
+                salaryPiastres = 1_000_000L,
+                payday = 25
+            )
+            val row = repo.getMonthEnvelopes(monthId).first { it.envelopeId == env.id }
+            repo.setEnvelopeAllocation(row.id, allocated)
+            repo.addEnvelopeEntry(row.id, "مصروف", spent)
+        }
+    }
+
+    private fun openEnvelopesWith(
+        allocated: Long,
+        spent: Long,
+        style: com.majek.hazmny.ui.style.EnvelopeBadgeStyle
+    ) {
+        wipeAppData()
+        seedOneEnvelope(allocated, spent)
+        com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current = style
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+        tab("الأظرف")
+        awaitText("ظرف البيت")
+        device.waitForIdle()
+    }
+
     /**
-     * صور حالتين الشارة لنفس البيانات: ٦٠٪ (أخضر، مفيش شارة)، ٨٥٪ (برتقالي، «أوشك على النفاد»)،
-     * ١١٥٪ (أحمر، «متجاوز»). البيانات بتتحقن من الـrepository عشان الصورتين يكونوا بنفس الأرقام.
+     * صور الحالات بقاعدة ماجيك النهائية (٨٠٪)، صورة لكل حالة، ظرف واحد في كل صورة:
+     * ٦٠٪ أخضر من غير تنبيه، ٨٥٪ برتقالي «أوشك على النفاد»، ١١٥٪ أحمر «تخطى المسموح»،
+     * وصورة رابعة للشكل التاني على حالة ٨٥٪.
      */
     @Test
     fun zzz_envelopeWarningShots() {
-        wipeAppData()
-        step("warn-00-seed") {
-            kotlinx.coroutines.runBlocking {
-                val repo = repository()
-                val home = repo.createEnvelope(
-                    name = "ظرف البيت",
-                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
-                )
-                val transport = repo.createEnvelope(
-                    name = "ظرف المواصلات",
-                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
-                )
-                val food = repo.createEnvelope(
-                    name = "ظرف الأكل",
-                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
-                )
-                val full = repo.createEnvelope(
-                    name = "ظرف الكماليات",
-                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
-                )
-                val monthId = repo.createMonth(
-                    year = 2027,
-                    month = 1,
-                    salaryPiastres = 1_000_000L,
-                    payday = 25
-                )
-                val rows = repo.getMonthEnvelopes(monthId).associateBy { it.envelopeId }
-                fun seed(envelopeId: Long, allocated: Long, spent: Long) {
-                    val row = rows.getValue(envelopeId)
-                    repo.setEnvelopeAllocation(row.id, allocated)
-                    repo.addEnvelopeEntry(row.id, "مصروف", spent)
-                }
-                // أربع حالات بالقاعدة الجديدة: ٦٠٪ أخضر، ٨٥٪ برتقالي «أوشك على النفاد»،
-                // ١٠٠٪ أحمر من غير «تخطى»، و١١٥٪ أحمر «تخطى المسموح».
-                seed(home, 1_000_00L, 600_00L)
-                seed(transport, 1_000_00L, 850_00L)
-                seed(full, 1_000_00L, 1_000_00L)
-                seed(food, 1_000_00L, 1_150_00L)
-            }
-            rule.activityRule.scenario.recreate()
-            awaitSplashGone()
-            toDashboard()
+        step("warn-01-green") {
+            openEnvelopesWith(1_000_00L, 600_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
+            assertNoText("أوشك على النفاد")
+            assertNoText("تخطى المسموح")
         }
-        step("warn-01-envelope-tab") {
-            tab("الأظرف")
-            awaitText("ظرف البيت")
-            // ٨٥٪: «أوشك على النفاد»، ١٠٠٪ و١١٥٪: «تخطى المسموح»، والـ٦٠٪ مالهاش شارة.
+        step("warn-02-near") {
+            openEnvelopesWith(1_000_00L, 850_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
             awaitText("أوشك على النفاد")
-            awaitText("تخطى المسموح")
+            assertNoText("تخطى المسموح")
         }
-        step("warn-02-envelope-tab-strip") {
-            // نفس الشاشة ونفس الأرقام، الشكل التاني بس: شريط على حرف الكارت
-            // وكلمة واحدة في سطر الأرقام.
-            com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current =
-                com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP
-            awaitText("ظرف البيت")
-            awaitText("أوشك على النفاد")
+        step("warn-03-over") {
+            openEnvelopesWith(1_000_00L, 1_150_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
             awaitText("تخطى المسموح")
-            device.waitForIdle()
+            assertNoText("أوشك على النفاد")
+        }
+        step("warn-04-shape2") {
+            openEnvelopesWith(1_000_00L, 850_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP)
+            awaitText("أوشك على النفاد")
         }
 
         assertNoFailures()
