@@ -129,7 +129,11 @@ fun DashboardScreen(
     /** كارت المشتريات: the strip opens the card screen. */
     onOpenCard: () -> Unit = {},
     /** كارت المحافظ: بيفتح شاشة المحافظ. */
-    onOpenWallets: () -> Unit = {}
+    onOpenWallets: () -> Unit = {},
+    /** كارت الأقساط: بيفتح شاشة الأقساط والجمعيات. */
+    onOpenInstallments: () -> Unit = {},
+    /** كارت المصروف: بيفتح المعاملات على الشهر الحالي. */
+    onOpenTransactions: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -151,7 +155,9 @@ fun DashboardScreen(
                 onDismissSetup = onDismissSetup,
                 onOpenMonthSheet = onOpenMonthSheet,
                 onOpenCard = onOpenCard,
-                onOpenWallets = onOpenWallets
+                onOpenWallets = onOpenWallets,
+                onOpenInstallments = onOpenInstallments,
+                onOpenTransactions = onOpenTransactions
             )
         }
 
@@ -172,7 +178,9 @@ private fun DashboardContent(
     onDismissSetup: () -> Unit = {},
     onOpenMonthSheet: () -> Unit = {},
     onOpenCard: () -> Unit = {},
-    onOpenWallets: () -> Unit = {}
+    onOpenWallets: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -218,7 +226,11 @@ private fun DashboardContent(
                     state = state,
                     locale = locale,
                     onOpenExtra = onOpenExtra,
-                    onOpenWallets = onOpenWallets
+                    onOpenWallets = onOpenWallets,
+                    onOpenEnvelopes = onSeeAllEnvelopes,
+                    onOpenInstallments = onOpenInstallments,
+                    onOpenTransactions = onOpenTransactions,
+                    onOpenCard = onOpenCard
                 )
             }
         }
@@ -916,7 +928,11 @@ private fun SummaryCounters(
     state: DashboardUiState,
     locale: Locale,
     onOpenExtra: () -> Unit = {},
-    onOpenWallets: () -> Unit = {}
+    onOpenWallets: () -> Unit = {},
+    onOpenEnvelopes: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpenCard: () -> Unit = {}
 ) {
     val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
     val income = state.incomePiastres.coerceAtLeast(1L)
@@ -943,7 +959,8 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Navy.tint,
                 accent = HazmnyHues.Navy.base,
                 progress = envelopeProgress,
-                showChevron = false,
+                showChevron = true,
+                onClick = onOpenEnvelopes,
                 modifier = Modifier.weight(1f)
             )
             KpiCard(
@@ -956,7 +973,8 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Blue.tint,
                 accent = HazmnyHues.Blue.base,
                 progress = cardsProgress,
-                showChevron = false,
+                showChevron = true,
+                onClick = onOpenCard,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -970,7 +988,8 @@ private fun SummaryCounters(
                 ),
                 tint = HazmnyHues.Violet.tint,
                 accent = HazmnyHues.Violet.base,
-                showChevron = false,
+                showChevron = true,
+                onClick = onOpenInstallments,
                 modifier = Modifier.weight(1f)
             )
             KpiCard(
@@ -987,7 +1006,8 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Orange.tint,
                 accent = HazmnyHues.Orange.base,
                 progress = spentProgress,
-                showChevron = false,
+                showChevron = true,
+                onClick = onOpenTransactions,
                 modifier = Modifier.weight(1f)
             )
         }

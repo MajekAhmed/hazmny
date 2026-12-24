@@ -27,6 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyElevation
 import com.majek.hazmny.theme.HazmnyRadii
@@ -55,12 +62,35 @@ fun KpiCard(
     progress: Float? = null,
     onClick: (() -> Unit)? = null
 ) {
+    // الكارت كله هو هدف الضغط، وبيتقلّص شوية وهو مضغوط زي كروت الظرف، عشان يبان
+    // إنه بيتفتح مش زينة. مفيش زرار منفصل.
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (isPressed && onClick != null) 1f else 0f,
+        animationSpec = HazmnyMotion.pressSpring(),
+        label = "kpiPress"
+    )
+    val scale = 1f + (HazmnyMotion.PressScale - 1f) * press
+
     Column(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
             .clip(RoundedCornerShape(HazmnyRadii.card))
             .background(tint)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else Modifier
+            )
             .padding(horizontal = HazmnySpacing.sm, vertical = HazmnySpacing.sm)
     ) {
         // The icon, the way in and then the label on its own line: sharing one line with

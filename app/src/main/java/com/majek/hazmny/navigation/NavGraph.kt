@@ -424,6 +424,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     onOpenCard = { navController.navigate(Routes.Cards) },
                     onOpenWallets = { navController.navigate(Routes.Wallets) },
+                    // مصروف الشهر بيفتح تبويب التاريخ، وهو نفسه شاشة المعاملات: بيفتح على
+                    // الشهر الحالي من غير فلتر، مش قايمة مفلترة أو فاضية.
+                    onOpenTransactions = { navController.navigateToTab(Routes.History) },
+                    onOpenInstallments = { navController.navigateToTab(Routes.Installments) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )
@@ -606,6 +610,8 @@ private fun DashboardRoute(
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
+    onOpenTransactions: () -> Unit = {},
+    onOpenInstallments: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {
@@ -654,6 +660,8 @@ private fun DashboardRoute(
         onOpenReports = onOpenReports,
         onOpenCard = onOpenCard,
         onOpenWallets = onOpenWallets,
+        onOpenTransactions = onOpenTransactions,
+        onOpenInstallments = onOpenInstallments,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
         onDismissSetup = {
