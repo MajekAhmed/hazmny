@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -47,6 +48,10 @@ class KpiGridAlignmentTest {
     val composeRule = createComposeRule()
 
     private val arabic = Locale("ar")
+
+    /** DpRect في النسخة دي مالهاش height/width، فبنحسبهم من الحدود. */
+    private val DpRect.h: Dp get() = bottom - top
+    private val DpRect.w: Dp get() = right - left
 
     private fun assertSameHeight(label: String, first: Dp, second: Dp) {
         assertTrue("$label: $first مقابل $second", abs(first.value - second.value) < 0.5f)
@@ -82,16 +87,16 @@ class KpiGridAlignmentTest {
         val spend = composeRule.onNodeWithTag("kpi-spend").getUnclippedBoundsInRoot()
 
         // صف واحد: نفس الارتفاع ونفس العرض ونفس أعلى نقطة.
-        assertSameHeight("ارتفاع الأظرف وعلى الكروت", envelopes.height, cards.height)
-        assertSameHeight("عرض الأظرف وعلى الكروت", envelopes.width, cards.width)
+        assertSameHeight("ارتفاع الأظرف وعلى الكروت", envelopes.h, cards.h)
+        assertSameHeight("عرض الأظرف وعلى الكروت", envelopes.w, cards.w)
         assertSameHeight("أعلى الأظرف وعلى الكروت", envelopes.top, cards.top)
-        assertSameHeight("ارتفاع الأقساط والمصروف", installments.height, spend.height)
-        assertSameHeight("عرض الأقساط والمصروف", installments.width, spend.width)
+        assertSameHeight("ارتفاع الأقساط والمصروف", installments.h, spend.h)
+        assertSameHeight("عرض الأقساط والمصروف", installments.w, spend.w)
         assertSameHeight("أعلى الأقساط والمصروف", installments.top, spend.top)
 
         // الأربعة كلهم بنفس الارتفاع، فالعمودين متراصين.
-        assertSameHeight("ارتفاع الأربعة", envelopes.height, installments.height)
-        assertSameHeight("عرض الأربعة", envelopes.width, installments.width)
+        assertSameHeight("ارتفاع الأربعة", envelopes.h, installments.h)
+        assertSameHeight("عرض الأربعة", envelopes.w, installments.w)
 
         // الفراغ بين العمودين هو نفسه بين الصفين، وهو ٨.
         val columnGap = abs(envelopes.left.value - cards.right.value)
@@ -184,8 +189,8 @@ class KpiGridAlignmentTest {
 
         val a = composeRule.onNodeWithTag("long-a").getUnclippedBoundsInRoot()
         val b = composeRule.onNodeWithTag("long-b").getUnclippedBoundsInRoot()
-        assertSameHeight("الارتفاع مع اسم طويل", a.height, b.height)
-        assertSameHeight("العرض مع اسم طويل", a.width, b.width)
+        assertSameHeight("الارتفاع مع اسم طويل", a.h, b.h)
+        assertSameHeight("العرض مع اسم طويل", a.w, b.w)
         composeRule.onRoot().captureRoboImage("build/screenshots/kpi-grid-long-label-ar.png")
     }
 }
