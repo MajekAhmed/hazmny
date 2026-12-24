@@ -107,6 +107,7 @@ fun WalletsRoute(onBack: () -> Unit) {
     var state by remember { mutableStateOf(WalletsUiState()) }
     var reload by remember { mutableIntStateOf(0) }
     var transferring by remember { mutableStateOf(false) }
+    var settingOpening by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
         state = withContext(Dispatchers.IO) { loadWallets(repository) }
@@ -116,8 +117,27 @@ fun WalletsRoute(onBack: () -> Unit) {
         state = state,
         locale = locale,
         onBack = onBack,
-        onTransfer = { transferring = true }
+        onTransfer = { transferring = true },
+        onOpenOpening = { settingOpening = true }
     )
+
+    if (settingOpening) {
+        OpeningDialog(
+            state = state,
+            onDismiss = { settingOpening = false },
+            onSave = { amounts ->
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        // تاريخ واحد لكل المحافظ: الرصيد صحيح لحد آخر النهاردة، وأي حركة
+                        // بعد النهاردة بتحرّكه، وأي حركة قبله جوّه الرقم اللي كتبه.
+                        repository.setWalletOpenings(amounts, LocalDate.now())
+                    }
+                    settingOpening = false
+                    reload++
+                }
+            }
+        )
+    }
 
     if (transferring) {
         TransferDialog(
@@ -174,7 +194,8 @@ fun WalletsScreen(
     state: WalletsUiState,
     locale: Locale,
     onBack: () -> Unit,
-    onTransfer: () -> Unit
+    onTransfer: () -> Unit,
+    onOpenOpening: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -204,17 +225,48 @@ fun WalletsScreen(
 
         BridgeLine(state = state)
 
-        if (!state.hasCutOff) {
+        // محفظة بالسالب معناها إنه صرف من فلوس مش في المحفظة. الحركة بتتسجل زي ما هي،
+        // والتنبيه هو اللي بيقول، مش منع الحركة.
+        val negative = state.lines.filter { it.piastres < 0L }
+        if (negative.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.wallets_no_cutoff),
+                text = stringResource(
+                    R.string.wallets_negative_banner,
+                    negative.joinToString(" · ") { formatPiastres(it.piastres) }
+                ),
                 style = MaterialTheme.typography.bodySmall,
-                color = HazmnyHues.Amber.deep,
+                color = HazmnyHues.Red.deep,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(HazmnyRadii.chip))
+                    .background(HazmnyHues.Red.tint)
+                    .padding(HazmnySpacing.sm)
+            )
+        }
+
+        if (!state.hasCutOff) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(HazmnyRadii.chip))
                     .background(HazmnyHues.Amber.tint)
                     .padding(HazmnySpacing.sm)
-            )
+            ) {
+                Text(
+                    text = stringResource(R.string.wallets_no_cutoff),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HazmnyHues.Amber.deep
+                )
+                Text(
+                    text = stringResource(R.string.wallets_opening_set),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = HazmnyHues.Amber.deep,
+                    modifier = Modifier
+                        .clickable(onClick = onOpenOpening)
+                        .padding(top = HazmnySpacing.xs)
+                )
+            }
         }
 
         Wallet.entries.forEach { wallet ->
@@ -250,6 +302,19 @@ fun WalletsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = HazmnyColors.TextSecondary,
                 modifier = Modifier.padding(horizontal = HazmnySpacing.xs)
+            )
+        }
+
+        if (state.hasCutOff) {
+            Text(
+                text = stringResource(R.string.wallets_opening_edit),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyHues.Blue.base,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenOpening)
+                    .padding(vertical = HazmnySpacing.xs)
             )
         }
 
@@ -506,6 +571,57 @@ private fun WalletChoices(selected: Wallet, onSelect: (Wallet) -> Unit) {
             )
         }
     }
+}
+
+/**
+ * أرصدة البداية: الرقم اللي كان في كل محفظة يوم ما بدأ يستخدم التطبيق. تاريخ واحد
+ * للثلاثة، والحركة اللي بتاريخه أو أقدم جوّه الرقم، واللي بعده بتحرّكه.
+ */
+@Composable
+private fun OpeningDialog(
+    state: WalletsUiState,
+    onDismiss: () -> Unit,
+    onSave: (Map<Wallet, Long>) -> Unit
+) {
+    val initial = Wallet.entries.associateWith { wallet ->
+        val line = state.line(wallet)
+        if (state.hasCutOff && line != null) formatPiastres(line.openingPiastres).replace(",", "") else ""
+    }
+    var values by remember { mutableStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wallets_opening_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(HazmnySpacing.sm)) {
+                Text(
+                    text = stringResource(R.string.wallets_opening_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HazmnyColors.TextSecondary
+                )
+                Wallet.entries.forEach { wallet ->
+                    TextField(
+                        value = values[wallet] ?: "",
+                        onValueChange = { values = values + (wallet to it) },
+                        label = { Text(walletName(wallet)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = HazmnyColors.PressedOverlay,
+                            unfocusedContainerColor = HazmnyColors.PressedOverlay
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(Wallet.entries.associateWith { parseAmount(values[it] ?: "") })
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 /** "1,250.50" أو "1250" → قروش. أي حاجة مش رقم بترجع صفر، والرسالة بتقول. */

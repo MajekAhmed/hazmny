@@ -480,4 +480,9 @@
     <string name="wallet_bank">حساب البنك</string>
     <string name="wallet_card">كارت المشتريات</string>
     <string name="egp">ج.م</string>
+    <string name="wallets_negative_banner">فيه محفظة بالسالب: %1$s — صرفت منها أكتر من اللي فيها.</string>
+    <string name="wallets_opening_title">أرصدة البداية</string>
+    <string name="wallets_opening_hint">اللي كان في كل محفظة يوم ما بدأت تستخدم التطبيق. الرقم صحيح لحد آخر النهاردة، وأي حركة بعد كده بتحرّكه.</string>
+    <string name="wallets_opening_set">حدد أرصدة البداية</string>
+    <string name="wallets_opening_edit">تعديل أرصدة البداية</string>
 </resources>

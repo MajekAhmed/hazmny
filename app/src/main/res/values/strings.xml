@@ -469,4 +469,9 @@
     <string name="wallet_bank">Bank account</string>
     <string name="wallet_card">Purchases card</string>
     <string name="egp">EGP</string>
+    <string name="wallets_negative_banner">A wallet is negative: %1$s — you spent more than it held.</string>
+    <string name="wallets_opening_title">Opening balances</string>
+    <string name="wallets_opening_hint">What each wallet held the day you started using the app. The figure is right up to the end of today; movements after that move it.</string>
+    <string name="wallets_opening_set">Set opening balances</string>
+    <string name="wallets_opening_edit">Edit opening balances</string>
 </resources>
