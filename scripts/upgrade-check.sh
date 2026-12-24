@@ -5,7 +5,10 @@
 # has 1.3.0 with his money in it, can take the new file and still show the same numbers.
 # So: install the old release, make a month with a real salary in it, read what the
 # dashboard says, then install the new release on top of it without wiping anything, and
-# read the dashboard again. Every number that was there before must still be there.
+# read the dashboard again. Every figure that is his money must still be there, the schema
+# version it was stamped with is printed before and after, and the row count of every table
+# is compared table by table. It also installs the same version over itself, which is how
+# the build he gets from dev lands on the copy he already has.
 set -uo pipefail
 
 PKG=com.majek.hazmny
@@ -184,12 +187,26 @@ create_month() {
   adb shell input keyevent 4
   sleep 1
   shot "$1"
-  tap_visible "ابدأ الشهر" || return 2
+  # 1.3.0 opens the month with one button, «ابدأ الشهر». 1.7.0 opens it as four steps, each
+  # with «التالي» and the last one with «يلا نشوف التطبيق», so the button the old harness
+  # waited for does not exist any more.
+  dump /tmp/ui.xml || true
+  if grep -q "خطوة" /tmp/ui.xml; then
+    local stepped=0
+    for _ in 1 2 3 4 5; do
+      tap_visible "التالي" || break
+      stepped=$((stepped + 1))
+    done
+    tap_visible "يلا نشوف التطبيق" || true
+    [ "$stepped" -ge 1 ] || return 2
+  else
+    tap_visible "ابدأ الشهر" || return 2
+  fi
   # The write is a database call off the main thread; on a cold emulator it lands
   # seconds later, so the dashboard is waited for instead of assumed.
   for _ in $(seq 30); do
     dump /tmp/ui.xml || true
-    grep -q "متبقي الشهر" /tmp/ui.xml && return 0
+    grep -q "المتاح للصرف\|متبقي الشهر" /tmp/ui.xml && return 0
     sleep 1
   done
   return 1
@@ -284,18 +301,30 @@ before, after = texts(sys.argv[1]), texts(sys.argv[2])
 if 'لا توجد بيانات' in after:
     print('FAIL: النسخة الجديدة فتحت على «لا توجد بيانات» — الشهر ضاع')
     sys.exit(1)
-nums = lambda s: [n for n in dict.fromkeys(re.findall(r'\d[\d,]*', s)) if n not in ('1', '2', '3')]
-old_nums, new_nums = nums(before), nums(after)
-missing = [n for n in old_nums if n not in new_nums]
-print('قبل :', ', '.join(old_nums) or '(مفيش)')
-print('بعد :', ', '.join(new_nums) or '(مفيش)')
-if not old_nums:
-    print('FAIL: مفيش أرقام على الشاشة القديمة، الاختبار مش بيثبت حاجة')
+
+# The figures that are his money, plus the year and the payday: 12,000 / 2026 / 25.
+# The count of every number on the screen is not a fair test between two designs - the
+# dashboard was rebuilt between 1.3.0 and 1.7.0, so its chips («٣ أشهر», «٦ أشهر») and its
+# counters («1 من 5») are different by design. What must not change is the money.
+money = lambda s: [n for n in dict.fromkeys(re.findall(r'\d{1,3}(?:,\d{3})+|\d{4}', s))]
+payday = lambda s: re.search(r'يوم القبض\s*(\d{1,2})', s)
+old_money, new_money = money(before), money(after)
+missing = [n for n in old_money if n not in new_money]
+print('فلوس قبل:', ', '.join(old_money) or '(مفيش)')
+print('فلوس بعد:', ', '.join(new_money) or '(مفيش)')
+if not old_money:
+    print('FAIL: مفيش أرقام فلوس على الشاشة القديمة، الاختبار مش بيثبت حاجة')
     sys.exit(1)
 if missing:
-    print('FAIL: أرقام اختفت بعد الترقية:', ', '.join(missing))
+    print('FAIL: أرقام فلوس اختفت بعد الترقية:', ', '.join(missing))
     sys.exit(1)
-print('PASS: كل رقم كان موجود قبل الترقية موجود بعدها')
+old_pay, new_pay = payday(before), payday(after)
+print('يوم القبض قبل:', old_pay.group(1) if old_pay else '(مفيش)', '— بعد:',
+      new_pay.group(1) if new_pay else '(مفيش)')
+if old_pay and (not new_pay or old_pay.group(1) != new_pay.group(1)):
+    print('FAIL: يوم القبض اتغير بعد الترقية')
+    sys.exit(1)
+print('PASS: الفلوس اللي كانت على الشاشة قبل الترقية زيها بعدها، ويوم القبض ما اتغيرش')
 PY
 result=$?
 
