@@ -231,6 +231,32 @@ for table in Month EnvelopeEntry MonthEnvelope Envelope MonthOnlinePayment Extra
   fi
 done
 
+# The case that matters for how he works now: the same build going on top of the same
+# versionCode, so he can take a new APK after every change without losing anything.
+say "نفس الإصدار فوق نفسه، من غير مسح"
+installed_code() {
+  adb shell dumpsys package "$PKG" | awk -F= '/versionCode=/ { print $2 }' | head -1 | awk '{ print $1 }'
+}
+code_before=$(installed_code)
+echo "   versionCode قبل: $code_before"
+adb install -r "$NEW" 2>&1 | tee "$SHOTS/install-same.txt"
+grep -q "Success" "$SHOTS/install-same.txt" || fail "تركيب نفس الإصدار فوق نفسه فشل: $(cat "$SHOTS/install-same.txt")"
+code_after=$(installed_code)
+echo "   versionCode بعد: $code_after"
+[ "$code_before" = "$code_after" ] || fail "الإصدار اتغيّر: $code_before → $code_after"
+launch
+sleep 4
+shot 05-same-version-dashboard
+pull_db same
+same_schema=$(schema_version same)
+echo "   المخطط بعد تركيب نفس الإصدار: $same_schema"
+[ "$same_schema" = "$after_schema" ] || fail "المخطط اتغيّر مع تركيب نفس الإصدار: $after_schema → $same_schema"
+for table in Month EnvelopeEntry MonthEnvelope Envelope MonthOnlinePayment ExtraExpense EnvelopeItem; do
+  a=$(row_count after "$table"); c=$(row_count same "$table")
+  echo "   $table: $a → $c"
+  [ "$a" = "$c" ] || fail "صفوف $table اتغيّرت مع تركيب نفس الإصدار: $a → $c"
+done
+
 say "مقارنة الأرقام قبل وبعد"
 python3 - "$SHOTS/03-old-dashboard.xml" "$SHOTS/04-new-dashboard.xml" <<'PY'
 import re, sys
