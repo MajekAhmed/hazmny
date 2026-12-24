@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
@@ -156,6 +157,56 @@ class LiveWalkthroughTest {
             save("$base.png", out.toByteArray())
         }
         save("$base.txt", tree().toByteArray())
+    }
+
+    /**
+     * الرئيسية من فوق لتحت، صفحة واحدة: كل خطوة سكرول بتتصوّر لوحدها، والسكربت اللي
+     * بره بيلحمهم على اللحامات. التصوير هنا من الشاشة نفسها (takeScreenshot) مش من شجرة
+     * الكومبوز، فاللي بيتحفظ هو اللي ماجيك شايفه بالظبط.
+     */
+    @Test
+    fun dashboardFullPage() {
+        // التبويب الأول: الرئيسية. لو الجولة سايبة التطبيق في تبويب تاني، نرجّعه.
+        runCatching { rule.onNodeWithText("الرئيسية").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        val list = runCatching { rule.onNodeWithTag("dashboard-list") }.getOrNull()
+        if (list != null) {
+            runCatching { list.performScrollToIndex(0) }
+            rule.waitForIdle()
+            settle()
+        }
+
+        var page = 0
+        var previous: ByteArray? = null
+        var sameTwice = 0
+        while (page < 12) {
+            page += 1
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val out = java.io.ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val bytes = out.toByteArray()
+            save("dashboard-page-%02d.png".format(page), bytes)
+            if (previous != null && previous!!.contentEquals(bytes)) {
+                // نفس الصورة مرتين: القايمة وصلت آخرها.
+                sameTwice += 1
+                if (sameTwice >= 1) break
+            } else {
+                sameTwice = 0
+            }
+            previous = bytes
+            val moved = runCatching {
+                rule.onNodeWithTag("dashboard-list").performTouchInput {
+                    swipeUp(startY = bottom - 10f, endY = top + 10f, durationMillis = 400)
+                }
+            }.isSuccess
+            if (!moved) break
+            rule.waitForIdle()
+            settle()
+        }
+        save("dashboard-pages.txt", page.toString().toByteArray())
     }
 
     private fun step(name: String, block: () -> Unit) {
