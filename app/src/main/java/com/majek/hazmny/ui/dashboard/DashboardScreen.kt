@@ -55,6 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,8 +82,9 @@ import com.majek.hazmny.ui.style.paymentMethodLabel
 import com.majek.hazmny.theme.HazmnyHues
 import com.majek.hazmny.ui.preview.PreviewMonth
 import com.majek.hazmny.ui.style.IconTile
-import com.majek.hazmny.ui.style.EnvelopeWarningPill
 import com.majek.hazmny.ui.style.EnvelopeStatus
+import com.majek.hazmny.ui.style.EnvelopeStatusBadge
+import com.majek.hazmny.ui.style.drawEnvelopeStrip
 import com.majek.hazmny.ui.style.envelopeVisuals
 import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
@@ -1108,14 +1112,13 @@ private fun EnvelopeRow(
     // The bar keeps the envelope's own colour (his answer: the warning moves off the
     // bar). Same hue the tile's icon uses, so the card is one colour, not two.
     val visuals = envelopeVisuals(envelope.name, envelope.iconKey, envelope.colorKey)
-    // الشريط بيحمر/يبرتقن مع الشارة بدل ما يفضل بلون الظرف، عشان الاتنين
-    // مايقولوش حاجتين مختلفين.
-    val barColor = when {
-        !envelope.isEnabled -> MaterialTheme.colorScheme.surfaceVariant
-        envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT ->
-            EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
-        else -> visuals.second
-    }
+    // نفس الشكل اللي ماجيك اختاره: شريط ٤dp على حرف الكارت وكبسولة في سطر الأرقام،
+    // ونفس الألوان بالظبط: أخضر، برتقالي، أحمر.
+    val alertColor = EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
+    val showStrip = envelope.isEnabled &&
+        (envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT)
+    val layoutDirection = LocalLayoutDirection.current
+    val barColor = if (envelope.isEnabled) alertColor else MaterialTheme.colorScheme.surfaceVariant
 
     Column(
         modifier = Modifier
@@ -1123,6 +1126,14 @@ private fun EnvelopeRow(
             .shadow(1.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(SurfaceWhite)
+            .drawBehind {
+                if (!showStrip) return@drawBehind
+                drawEnvelopeStrip(
+                    color = alertColor,
+                    isRtl = layoutDirection == LayoutDirection.Rtl,
+                    widthPx = 4.dp.toPx()
+                )
+            }
             .pressable(onClick = onClick)
             .padding(14.dp)
     ) {
@@ -1141,11 +1152,6 @@ private fun EnvelopeRow(
                 color = HazmnyColors.TextPrimary,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            // The «running low» warning, in words, where the bar used to say it in colour.
-            envelope.warning?.let { warning ->
-                Spacer(Modifier.width(6.dp))
-                EnvelopeWarningPill(warning)
-            }
             Spacer(Modifier.weight(1f))
             if (envelope.isEnabled) {
                 // Compact, but named: a bare number here does not say whether it is
@@ -1225,6 +1231,10 @@ private fun EnvelopeRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = HazmnyColors.TextSecondary
                     )
+                }
+                envelope.warning?.let { warning ->
+                    Spacer(Modifier.weight(1f))
+                    EnvelopeStatusBadge(warning = warning, color = alertColor)
                 }
             }
         }

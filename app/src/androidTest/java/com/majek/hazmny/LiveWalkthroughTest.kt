@@ -1658,14 +1658,9 @@ class LiveWalkthroughTest {
         }
     }
 
-    private fun openEnvelopesWith(
-        allocated: Long,
-        spent: Long,
-        style: com.majek.hazmny.ui.style.EnvelopeBadgeStyle
-    ) {
+    private fun openEnvelopesWith(allocated: Long, spent: Long) {
         wipeAppData()
         seedOneEnvelope(allocated, spent)
-        com.majek.hazmny.ui.style.EnvelopeBadgeStyle.current = style
         rule.activityRule.scenario.recreate()
         awaitSplashGone()
         toDashboard()
@@ -1675,29 +1670,35 @@ class LiveWalkthroughTest {
     }
 
     /**
-     * صور الحالات بقاعدة ماجيك النهائية (٨٠٪)، صورة لكل حالة، ظرف واحد في كل صورة:
-     * ٦٠٪ أخضر من غير تنبيه، ٨٥٪ برتقالي «أوشك على النفاد»، ١١٥٪ أحمر «تخطى المسموح»،
-     * وصورة رابعة للشكل التاني على حالة ٨٥٪.
+     * صور الحالات بالشكل اللي ماجيك اختاره (شريط على حرف الكارت + كبسولة في سطر الأرقام)،
+     * صورة لكل حالة، ظرف واحد في كل صورة: ٦٠٪ أخضر من غير تنبيه، ٨٥٪ برتقالي
+     * «أوشك على النفاد»، ١١٥٪ أحمر «تخطى المسموح»، وصورة رابعة لنفس الشكل على الداشبورد.
      */
     @Test
     fun zzz_envelopeWarningShots() {
         step("warn-01-green") {
-            openEnvelopesWith(1_000_00L, 600_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
+            openEnvelopesWith(1_000_00L, 600_00L)
             assertNoText("أوشك على النفاد")
             assertNoText("تخطى المسموح")
         }
         step("warn-02-near") {
-            openEnvelopesWith(1_000_00L, 850_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
+            openEnvelopesWith(1_000_00L, 850_00L)
             awaitText("أوشك على النفاد")
             assertNoText("تخطى المسموح")
         }
         step("warn-03-over") {
-            openEnvelopesWith(1_000_00L, 1_150_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.STATUS_LINE)
+            openEnvelopesWith(1_000_00L, 1_150_00L)
             awaitText("تخطى المسموح")
             assertNoText("أوشك على النفاد")
         }
-        step("warn-04-shape2") {
-            openEnvelopesWith(1_000_00L, 850_00L, com.majek.hazmny.ui.style.EnvelopeBadgeStyle.SIDE_STRIP)
+        step("warn-04-dashboard") {
+            // نفس الشكل على كروت الداشبورد، عشان التطبيق كله يقول الحكاية بنفس الشكل.
+            wipeAppData()
+            seedOneEnvelope(1_000_00L, 850_00L)
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
+            awaitText("ظرف البيت")
             awaitText("أوشك على النفاد")
         }
 
