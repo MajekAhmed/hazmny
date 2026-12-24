@@ -72,7 +72,7 @@ import com.majek.hazmny.ui.style.EnvelopeIconChoices
 import com.majek.hazmny.ui.style.HazmnyStyle
 import com.majek.hazmny.ui.style.IconTile
 import com.majek.hazmny.ui.style.MoneyText
-import com.majek.hazmny.ui.style.EnvelopeWarningPill
+import com.majek.hazmny.ui.style.EnvelopeStatus
 import com.majek.hazmny.ui.style.envelopeVisuals
 import java.util.Locale
 
@@ -852,12 +852,6 @@ fun EnvelopeCard(
                         Spacer(Modifier.width(6.dp))
                         StatePill(stringResource(R.string.envelope_not_enabled))
                     }
-                    // The «running low» warning used to live in the bar's colour; the bar
-                    // now keeps the envelope's colour, so the warning is these two words.
-                    envelope.warning?.let { warning ->
-                        Spacer(Modifier.width(6.dp))
-                        EnvelopeWarningPill(warning)
-                    }
                 }
             }
 
@@ -925,8 +919,17 @@ fun EnvelopeCard(
                     )
                 }
             }
+            // الشارة مابقتش فوق الاسم: سطر حالة صغير تحت الأرقام، بنفس لون الشريط
+            // اللي تحته، فالاتنين بيقولوا نفس الحكاية ومابيغطوش الاسم ولا الأرقام.
+            envelope.warning?.let { warning ->
+                Spacer(modifier = Modifier.height(6.dp))
+                EnvelopeStatusLine(warning = warning, ratio = envelope.ratio)
+            }
             Spacer(modifier = Modifier.height(10.dp))
-            EnvelopeBar(progress = envelope.progress, color = visuals.second)
+            EnvelopeBar(
+                progress = envelope.progress,
+                color = EnvelopeStatus.color(envelope.ratio)
+            )
         } else if (enabled) {
             Spacer(modifier = Modifier.height(6.dp))
             MoneyText(
@@ -968,6 +971,37 @@ private fun StatePill(label: String) {
 }
 
 /** Spent share of the allocation, filled from the start edge (right in RTL). */
+/**
+ * سطر الحالة: نقطة ملوّنة + كلمتين. بياخد نفس قرار اللون اللي بياخده الشريط، فمستحيل
+ * يقول «قرب يخلص» والشريط أخضر.
+ */
+@Composable
+private fun EnvelopeStatusLine(warning: com.majek.hazmny.ui.model.EnvelopeWarning, ratio: Float) {
+    val color = EnvelopeStatus.color(ratio)
+    val label = when (warning) {
+        com.majek.hazmny.ui.model.EnvelopeWarning.NEAR_LIMIT ->
+            stringResource(R.string.envelope_warning_near)
+        com.majek.hazmny.ui.model.EnvelopeWarning.CRITICAL ->
+            if (ratio > EnvelopeStatus.FULL) stringResource(R.string.envelope_warning_over)
+            else stringResource(R.string.envelope_warning_covered)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
+    }
+}
+
 @Composable
 private fun EnvelopeBar(progress: Float, color: Color) {
     Box(

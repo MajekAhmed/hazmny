@@ -64,6 +64,7 @@ class EnvelopesViewModel(private val repository: HazmnyRepository) : ViewModel()
                                 name = row.name,
                                 allocatedPiastres = row.allocatedPiastres,
                                 spentPiastres = row.spentPiastres,
+                                adjustmentPiastres = row.adjustmentPiastres,
                                 isStopped = row.isStopped,
                                 templateId = row.templateId,
                                 iconKey = row.iconKey,

@@ -1629,4 +1629,56 @@ class LiveWalkthroughTest {
 
         assertNoFailures()
     }
+    /**
+     * صور حالتين الشارة لنفس البيانات: ٦٠٪ (أخضر، مفيش شارة)، ٨٥٪ (برتقالي، «قرب يخلص»)،
+     * ١١٥٪ (أحمر، «متجاوز»). البيانات بتتحقن من الـrepository عشان الصورتين يكونوا بنفس الأرقام.
+     */
+    @Test
+    fun zzz_envelopeWarningShots() {
+        wipeAppData()
+        step("warn-00-seed") {
+            kotlinx.coroutines.runBlocking {
+                val repo = repository()
+                val home = repo.createEnvelope(
+                    name = "ظرف البيت",
+                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
+                )
+                val transport = repo.createEnvelope(
+                    name = "ظرف المواصلات",
+                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
+                )
+                val food = repo.createEnvelope(
+                    name = "ظرف الأكل",
+                    kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
+                )
+                val monthId = repo.createMonth(
+                    year = 2027,
+                    month = 1,
+                    salaryPiastres = 1_000_000L,
+                    payday = 25
+                )
+                val rows = repo.getMonthEnvelopes(monthId).associateBy { it.envelopeId }
+                fun seed(envelopeId: Long, allocated: Long, spent: Long) {
+                    val row = rows.getValue(envelopeId)
+                    repo.setEnvelopeAllocation(row.id, allocated)
+                    repo.addEnvelopeEntry(row.id, "مصروف", spent)
+                }
+                seed(home, 1_000_00L, 600_00L)
+                seed(transport, 1_000_00L, 850_00L)
+                seed(food, 1_000_00L, 1_150_00L)
+            }
+            rule.activityRule.scenario.recreate()
+            awaitSplashGone()
+            toDashboard()
+        }
+        step("warn-01-envelope-tab") {
+            tab("الأظرف")
+            awaitText("ظرف البيت")
+            // ٨٥٪: «قرب يخلص» و١١٥٪: «متجاوز»، والـ٦٠٪ مالهاش شارة.
+            awaitText("قرب يخلص")
+            awaitText("متجاوز")
+        }
+
+        assertNoFailures()
+    }
 }

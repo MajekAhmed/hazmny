@@ -1222,9 +1222,7 @@ private fun EnvelopeRow(
 /** PROJECT.md §8: under 70% green, 70-90% amber, 90% and over red. Figures only, not the bar. */
 private fun progressColor(progress: Float, isEnabled: Boolean) = when {
     !isEnabled -> HazmnyColors.TextSecondary
-    progress >= 0.9f -> RedAlert
-    progress >= 0.7f -> Amber
-    else -> EmeraldGreen
+    else -> com.majek.hazmny.ui.style.EnvelopeStatus.color(progress)
 }
 
 @Composable

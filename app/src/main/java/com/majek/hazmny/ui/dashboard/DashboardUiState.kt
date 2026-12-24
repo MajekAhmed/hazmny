@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.dashboard
 
 import com.majek.hazmny.ui.model.EnvelopeWarning
+import com.majek.hazmny.ui.style.EnvelopeStatus
 
 /**
  * Everything the dashboard draws, already reduced to display values.
@@ -139,14 +140,14 @@ data class EnvelopeBalanceUi(
     val spendDeltaPiastres: Long?
         get() = previousSpentPiastres?.let { spentPiastres - it }
 
-    /** PROJECT.md §8's warning, now carried by the pill instead of the bar. */
+    /** Same thresholds as the bar and the pill: one rule for the whole app. */
     val warning: EnvelopeWarning?
-        get() = when {
-            !isEnabled -> null
-            progress >= 0.9f -> EnvelopeWarning.CRITICAL
-            progress >= 0.7f -> EnvelopeWarning.NEAR_LIMIT
-            else -> null
-        }
+        get() = if (!isEnabled) null else EnvelopeStatus.warning(ratio)
+
+    /** Unclamped share spent, so «غطّى» and «عدّى» are different states. */
+    val ratio: Float
+        get() = if (allocatedPiastres <= 0L) 0f
+        else (spentPiastres + adjustmentPiastres).toFloat() / allocatedPiastres.toFloat()
 
     /** 0f..1f, clamped, for the progress bar. */
     val progress: Float
