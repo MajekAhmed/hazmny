@@ -155,10 +155,14 @@ class NumbersAgreeAcrossScreensTest {
         val quarter = repository.getEnvelopeSpendOverMonths(monthId, 3)
         assertEquals(summary.cashSpent, quarter.sumOf { it.spent })
 
-        // المصروف الكلي = منصرف الأظرف + الإضافي + الأون لاين.
+        // المصروف الكلي = منصرف الأظرف (١٥٠ + ٢٠ + ٩٠ بدون ظرف) + الإضافي ٤٠ + الأون لاين ٦٠.
         assertEquals(
-            540_000L,
+            360_000L,
             repository.getMonthSpentTotal(monthId)
+        )
+        assertEquals(
+            360_000L,
+            summary.cashSpent + summary.extraSpent + summary.onlinePaid
         )
 
         // الكارت: صفوف الكارت بس (٣٠٠ ظرف + ٦٠٠ فاتورة)، من غير الكاش.
