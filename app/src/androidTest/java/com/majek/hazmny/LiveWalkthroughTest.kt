@@ -340,7 +340,7 @@ class LiveWalkthroughTest {
                                 row.itemTotalPiastres,
                                 row.allocatedPiastres,
                                 row.spentPiastres,
-                                row.remainingPiastres,
+                                row.allocatedPiastres - row.spentPiastres - row.adjustmentPiastres,
                                 row.isStopped
                             ).joinToString(",")
                         )
@@ -350,7 +350,7 @@ class LiveWalkthroughTest {
                             "${rows.sumOf { it.itemTotalPiastres }}," +
                             "${rows.sumOf { it.allocatedPiastres }}," +
                             "${rows.sumOf { it.spentPiastres }}," +
-                            "${rows.sumOf { it.remainingPiastres }},"
+                            "${rows.sumOf { it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres }},"
                     )
                 }
             }
