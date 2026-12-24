@@ -2,6 +2,7 @@ package com.majek.hazmny.ui.dashboard
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -58,18 +59,19 @@ class DashboardKpiNavigationTest {
 
         composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-kpi-affordance-ar.png")
 
+        // بالـtag بتاع الكارت نفسه: النص لوحده بيطابق كذا حاجة (خطوة الإعداد «وزّع الأظرف»).
         val cards = listOf(
-            context.getString(R.string.dashboard_kpi_envelopes) to "envelopes",
-            context.getString(R.string.dashboard_kpi_cards) to "cards",
-            context.getString(R.string.dashboard_kpi_installments) to "installments",
-            context.getString(R.string.dashboard_kpi_spend) to "transactions"
+            "kpi-envelopes" to "envelopes",
+            "kpi-cards" to "cards",
+            "kpi-installments" to "installments",
+            "kpi-spend" to "transactions"
         )
 
-        cards.forEach { (label, screen) ->
+        cards.forEach { (tag, screen) ->
             opened.clear()
-            composeRule.onNodeWithText(label, substring = true).performClick()
+            composeRule.onNodeWithTag(tag).performClick()
             composeRule.waitForIdle()
-            assertEquals("كارت «$label» لازم يفتح $screen", listOf(screen), opened)
+            assertEquals("كارت $tag لازم يفتح $screen", listOf(screen), opened)
         }
     }
 }

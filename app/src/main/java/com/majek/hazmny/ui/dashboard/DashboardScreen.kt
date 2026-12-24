@@ -961,7 +961,9 @@ private fun SummaryCounters(
                 progress = envelopeProgress,
                 showChevron = true,
                 onClick = onOpenEnvelopes,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-envelopes")
             )
             KpiCard(
                 label = stringResource(R.string.dashboard_kpi_cards),
@@ -975,7 +977,9 @@ private fun SummaryCounters(
                 progress = cardsProgress,
                 showChevron = true,
                 onClick = onOpenCard,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-cards")
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
@@ -990,7 +994,9 @@ private fun SummaryCounters(
                 accent = HazmnyHues.Violet.base,
                 showChevron = true,
                 onClick = onOpenInstallments,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-installments")
             )
             KpiCard(
                 label = stringResource(R.string.dashboard_kpi_spend),
@@ -1008,7 +1014,9 @@ private fun SummaryCounters(
                 progress = spentProgress,
                 showChevron = true,
                 onClick = onOpenTransactions,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("kpi-spend")
             )
         }
         // إجمالي اللي معاك: نفس الرقم اللي في شاشة المحافظ، وضغطة عليه بتفتحها.

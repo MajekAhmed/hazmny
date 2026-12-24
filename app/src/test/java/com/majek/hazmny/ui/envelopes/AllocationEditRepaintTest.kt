@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -129,7 +130,7 @@ class AllocationEditRepaintTest {
         composeRule.onRoot().captureRoboImage("build/screenshots/$beforeCapture")
 
         composeRule.runOnIdle { sheet = sheet?.copy(amountText = typedAmount) }
-        composeRule.onNodeWithText(saveLabel).performClick()
+        composeRule.onNodeWithText(saveLabel).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(overLabel).assertDoesNotExist()
@@ -203,7 +204,7 @@ class AllocationEditRepaintTest {
         composeRule.onRoot().captureRoboImage("build/screenshots/allocation-zero-spend-before-ar.png")
 
         composeRule.runOnIdle { sheet = sheet?.copy(amountText = "1500") }
-        composeRule.onNodeWithText(saveLabel).performClick()
+        composeRule.onNodeWithText(saveLabel).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(HazmnyColors.EmeraldGreen, envelopeStatusColor(envelope))
