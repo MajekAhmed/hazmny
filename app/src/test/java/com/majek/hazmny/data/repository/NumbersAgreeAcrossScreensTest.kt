@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.majek.hazmny.data.Wallet
+import com.majek.hazmny.data.WalletMath
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.database.entities.Envelope
 import kotlinx.coroutines.runBlocking
@@ -104,6 +106,43 @@ class NumbersAgreeAcrossScreensTest {
         )
 
         repository.deleteEnvelope(belovedId)
+    }
+
+    /**
+     * المحافظ: الرئيسية وشاشة المحافظ بيقروا نفس الاستدعاء (`walletBalances`)، فالإجمالي
+     * اللي على الكارت هو مجموع المحافظ التلاتة بالظبط. والتحويل بين محفظتين بيحرّك فلوس
+     * من واحدة للتانية ومابيغيّرش الإجمالي — لو غيّره، يبقى التحويل اتخصم مرتين.
+     */
+    @Test
+    fun walletTotalIsOneFigureAndATransferMovesMoneyWithoutChangingIt() = runBlocking {
+        seedTheMonth()
+        repository.setWalletOpenings(
+            amounts = mapOf(Wallet.CASH to 100_000L, Wallet.BANK to 500_000L, Wallet.CARD to 0L),
+            asOf = LocalDate.now().minusDays(1)
+        )
+
+        val before = repository.walletBalances()
+        val beforeTotal = WalletMath.total(before)
+        assertEquals(
+            "الإجمالي لازم يبقى مجموع المحافظ التلاتة",
+            before.sumOf { it.piastres },
+            beforeTotal
+        )
+
+        repository.addWalletTransfer(from = Wallet.BANK, to = Wallet.CASH, amountPiastres = 50_000L)
+
+        val after = repository.walletBalances()
+        assertEquals("التحويل مابيغيّرش إجمالي اللي معاه", beforeTotal, WalletMath.total(after))
+        assertEquals(
+            "الكاش زاد بالمبلغ المحوّل",
+            before.first { it.wallet == Wallet.CASH }.piastres + 50_000L,
+            after.first { it.wallet == Wallet.CASH }.piastres
+        )
+        assertEquals(
+            "البنك قل بالمبلغ المحوّل",
+            before.first { it.wallet == Wallet.BANK }.piastres - 50_000L,
+            after.first { it.wallet == Wallet.BANK }.piastres
+        )
     }
 
     @Test

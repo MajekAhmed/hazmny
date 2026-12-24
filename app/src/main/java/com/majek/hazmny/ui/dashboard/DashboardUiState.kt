@@ -40,6 +40,10 @@ data class DashboardUiState(
 
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
+    /** إجمالي اللي معاه في المحافظ: كاش + بنك − اللي على الكارت. */
+    val walletsTotalPiastres: Long = 0L,
+    /** مفيش محافظ متسجلة لسه، فالكارت مايظهرش برقم صفر مضلل. */
+    val hasWallets: Boolean = false,
     val installmentsCount: Int = 0,
 
     /** What went on the cards this month, and the bills due on them. */

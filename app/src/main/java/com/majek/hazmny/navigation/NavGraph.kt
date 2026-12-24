@@ -423,6 +423,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenReports = { navController.navigate(Routes.Reports) },
                     onOpenCard = { navController.navigate(Routes.Cards) },
+                    onOpenWallets = { navController.navigate(Routes.Wallets) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )

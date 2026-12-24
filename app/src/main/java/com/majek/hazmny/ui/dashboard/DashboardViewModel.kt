@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.crash.CrashLog
 import com.majek.hazmny.data.PaydayCalendar
+import com.majek.hazmny.data.WalletMath
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,6 +83,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         )
         val recent = repository.getRecentActivity(month.id)
         val installments = repository.getInstallmentsOutstanding()
+        // نفس الحساب اللي شاشة المحافظ بتقراه: مصدر واحد، فالكارت والرقم مايختلفوش.
+        val wallets = repository.walletBalances()
+        val walletsTotal = WalletMath.total(wallets)
         // One source for the card: the strip and the card's own screen read the same summary.
         val cardSummary = repository.getCardSummary(month.id)
         val card = cardSummary.card
@@ -133,6 +137,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                 it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres
             },
             installmentsOutstandingPiastres = installments.totalPiastres,
+            walletsTotalPiastres = walletsTotal,
+            hasWallets = repository.walletCutOff() != null || wallets.any { it.piastres != 0L },
             installmentsCount = installments.count,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,

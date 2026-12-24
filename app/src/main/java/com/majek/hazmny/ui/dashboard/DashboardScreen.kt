@@ -127,7 +127,9 @@ fun DashboardScreen(
     /** The month chip in the salary card opens the month sheet. */
     onOpenMonthSheet: () -> Unit = {},
     /** كارت المشتريات: the strip opens the card screen. */
-    onOpenCard: () -> Unit = {}
+    onOpenCard: () -> Unit = {},
+    /** كارت المحافظ: بيفتح شاشة المحافظ. */
+    onOpenWallets: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -148,7 +150,8 @@ fun DashboardScreen(
                 onRecordFirstExpense = onRecordFirstExpense,
                 onDismissSetup = onDismissSetup,
                 onOpenMonthSheet = onOpenMonthSheet,
-                onOpenCard = onOpenCard
+                onOpenCard = onOpenCard,
+                onOpenWallets = onOpenWallets
             )
         }
 
@@ -168,7 +171,8 @@ private fun DashboardContent(
     onRecordFirstExpense: () -> Unit = {},
     onDismissSetup: () -> Unit = {},
     onOpenMonthSheet: () -> Unit = {},
-    onOpenCard: () -> Unit = {}
+    onOpenCard: () -> Unit = {},
+    onOpenWallets: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -210,7 +214,12 @@ private fun DashboardContent(
             // Tagged so the inset test can scroll the two KPI cards into full view: in a
             // screenshot of the top of the list they sit half under the bar.
             Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
-                SummaryCounters(state = state, locale = locale, onOpenExtra = onOpenExtra)
+                SummaryCounters(
+                    state = state,
+                    locale = locale,
+                    onOpenExtra = onOpenExtra,
+                    onOpenWallets = onOpenWallets
+                )
             }
         }
         item {
@@ -906,7 +915,8 @@ private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
 private fun SummaryCounters(
     state: DashboardUiState,
     locale: Locale,
-    onOpenExtra: () -> Unit = {}
+    onOpenExtra: () -> Unit = {},
+    onOpenWallets: () -> Unit = {}
 ) {
     val spent = state.onlinePaidPiastres + state.cashSpentPiastres + state.extraSpentPiastres
     val income = state.incomePiastres.coerceAtLeast(1L)
@@ -979,6 +989,19 @@ private fun SummaryCounters(
                 progress = spentProgress,
                 showChevron = false,
                 modifier = Modifier.weight(1f)
+            )
+        }
+        // إجمالي اللي معاك: نفس الرقم اللي في شاشة المحافظ، وضغطة عليه بتفتحها.
+        if (state.hasWallets) {
+            KpiCard(
+                label = stringResource(R.string.dashboard_kpi_wallets),
+                amount = formatPiastres(state.walletsTotalPiastres),
+                caption = stringResource(R.string.dashboard_kpi_wallets_caption),
+                tint = HazmnyHues.Navy.tint,
+                accent = HazmnyHues.Navy.base,
+                showChevron = true,
+                onClick = onOpenWallets,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         // مصروف إضافي used to be reached through the remaining card; it keeps its way in.

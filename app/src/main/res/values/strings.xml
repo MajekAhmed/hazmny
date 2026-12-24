@@ -474,4 +474,6 @@
     <string name="wallets_opening_hint">What each wallet held the day you started using the app. The figure is right up to the end of today; movements after that move it.</string>
     <string name="wallets_opening_set">Set opening balances</string>
     <string name="wallets_opening_edit">Edit opening balances</string>
+    <string name="dashboard_kpi_wallets">Total you have</string>
+    <string name="dashboard_kpi_wallets_caption">Cash + bank − what is on the card</string>
 </resources>

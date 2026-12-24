@@ -485,4 +485,6 @@
     <string name="wallets_opening_hint">اللي كان في كل محفظة يوم ما بدأت تستخدم التطبيق. الرقم صحيح لحد آخر النهاردة، وأي حركة بعد كده بتحرّكه.</string>
     <string name="wallets_opening_set">حدد أرصدة البداية</string>
     <string name="wallets_opening_edit">تعديل أرصدة البداية</string>
+    <string name="dashboard_kpi_wallets">إجمالي اللي معاك</string>
+    <string name="dashboard_kpi_wallets_caption">كاش + بنك − اللي على الكارت</string>
 </resources>
