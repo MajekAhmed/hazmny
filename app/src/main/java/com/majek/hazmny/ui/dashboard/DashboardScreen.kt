@@ -958,12 +958,26 @@ private fun EnvelopeTiles(
         contentPadding = PaddingValues(vertical = 2.dp)
     ) {
         items(envelopes, key = { it.monthEnvelopeId }) { envelope ->
+            // نفس شكل تبويب الأظرف على كارت الداشبورد: شريط على الحرف وكبسولة
+            // بالكلمة، من نفس دالة اللون، فالتطبيق كله بيقول الحكاية بنفس الشكل.
+            val alertColor = EnvelopeStatus.color(envelope.remainingPiastres, envelope.ratio)
+            val showStrip = envelope.isEnabled &&
+                (envelope.remainingPiastres <= 0L || envelope.ratio >= EnvelopeStatus.NEAR_LIMIT)
+            val layoutDirection = LocalLayoutDirection.current
             Column(
                 modifier = Modifier
                     .width(140.dp)
                     .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
             .clip(RoundedCornerShape(HazmnyRadii.card))
                     .background(SurfaceWhite)
+                    .drawBehind {
+                        if (!showStrip) return@drawBehind
+                        drawEnvelopeStrip(
+                            color = alertColor,
+                            isRtl = layoutDirection == LayoutDirection.Rtl,
+                            widthPx = 4.dp.toPx()
+                        )
+                    }
                     .pressable(onClick = { onEnvelopeClick(envelope.monthEnvelopeId) })
                     .padding(HazmnySpacing.sm)
             ) {
@@ -1018,8 +1032,14 @@ private fun EnvelopeTiles(
                             .fillMaxWidth(envelope.progress)
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(if (envelope.isEnabled) visuals.second else HazmnyColors.TextSecondary)
+                            .background(
+                                if (envelope.isEnabled) alertColor else HazmnyColors.TextSecondary
+                            )
                     )
+                }
+                envelope.warning?.let { warning ->
+                    Spacer(Modifier.height(HazmnySpacing.xxs))
+                    EnvelopeStatusBadge(warning = warning, color = alertColor)
                 }
                 // Month over month, compact: the arrow and the amount, so a 140dp tile
                 // keeps one line. The full sentence lives on الأظرف.

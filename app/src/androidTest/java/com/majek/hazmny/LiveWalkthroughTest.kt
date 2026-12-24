@@ -1698,7 +1698,8 @@ class LiveWalkthroughTest {
             rule.activityRule.scenario.recreate()
             awaitSplashGone()
             toDashboard()
-            awaitText("ظرف البيت")
+            // كروت الأظرف على الداشبورد تحت الطية، فبيتسحب ليهم الأول.
+            scrollDashboardTo("البيت")
             awaitText("أوشك على النفاد")
         }
 
