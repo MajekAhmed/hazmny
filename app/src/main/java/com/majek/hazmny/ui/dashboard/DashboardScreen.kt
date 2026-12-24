@@ -1450,6 +1450,9 @@ val DashboardPreviewState = DashboardUiState(
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,
     remainingPiastres = PreviewMonth.remainingPiastres,
+    // كارت المحافظ في المعاينة: نفس الرقم اللي شاشة المحافظ بتعرضه (10,450).
+    walletsTotalPiastres = 1_045_000L,
+    hasWallets = true,
     // Every figure above is a sum of PreviewMonth's rows, so the hero, the three cards,
     // the ring and المعاملات cannot disagree about the same November.
     envelopes = PreviewMonth.envelopes.map { envelope ->
