@@ -166,51 +166,50 @@ class LiveWalkthroughTest {
      */
     @Test
     fun dashboardFullPage() {
-        // التبويب الأول: الرئيسية. لو الجولة سايبة التطبيق في تبويب تاني، نرجّعه.
         runCatching { rule.onNodeWithText("الرئيسية").performClick() }
         rule.waitForIdle()
         settle()
 
-        val list = runCatching { rule.onNodeWithTag("dashboard-list") }.getOrNull()
-        if (list != null) {
-            runCatching { list.performScrollToIndex(0) }
-            rule.waitForIdle()
-            settle()
-        }
+        // القايمة بتتسكرول بالـsemantics مش بسحب: السحب على الإموليتور كان بيعدي من
+        // غير ما يحرّك حاجة، فالست صفحات طلعوا كلهم أول الشاشة.
+        val anchors = listOf(
+            "خلّص إعداد الشهر",
+            "إجمالي اللي معاك",
+            "توزيع المصروف على الأظرف",
+            "آخر الحركات"
+        )
 
         var page = 0
-        var previous: ByteArray? = null
-        var sameTwice = 0
-        while (page < 12) {
+        fun capturePage() {
             page += 1
             val bitmap: Bitmap =
                 InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-            val out = java.io.ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            val bytes = out.toByteArray()
-            save("dashboard-page-%02d.png".format(page), bytes)
-            if (previous != null && previous!!.contentEquals(bytes)) {
-                // نفس الصورة مرتين: القايمة وصلت آخرها.
-                sameTwice += 1
-                if (sameTwice >= 1) break
-            } else {
-                sameTwice = 0
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            // RGB خام: اللحام بيحصل بره الجهاز في سكربت بايثون، والفك والضغط هنا
+            // مالهمش لازمة. صف لكل بكسل، بدون فلتر.
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
             }
-            previous = bytes
-            val moved = runCatching {
-                // السحب جوه القايمة نفسها: من ٨٠٪ لـ٢٠٪ من ارتفاعها. السحب من تحت
-                // خالص كان بيبدأ على شريط التنقل فماكانش بيسحب حاجة.
-                rule.onNodeWithTag("dashboard-list").performTouchInput {
-                    swipeUp(
-                        startY = height * 0.8f,
-                        endY = height * 0.2f,
-                        durationMillis = 400
-                    )
-                }
+            save("dashboard-page-%02d.bin".format(page), raw)
+            save("dashboard-size.txt", "$w $h".toByteArray())
+        }
+
+        capturePage()
+        anchors.forEach { anchor ->
+            val scrolled = runCatching {
+                rule.onNodeWithTag("dashboard-list")
+                    .performScrollToNode(hasText(anchor, substring = true))
             }.isSuccess
-            if (!moved) break
             rule.waitForIdle()
             settle()
+            if (scrolled) capturePage()
         }
         save("dashboard-pages.txt", page.toString().toByteArray())
     }

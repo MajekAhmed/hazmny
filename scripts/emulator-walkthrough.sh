@@ -54,46 +54,10 @@ ls -la shots > perf/pulled.txt 2>&1
 adb pull /storage/emulated/0/walkthrough.mp4 ./walkthrough.mp4 >> perf/pull.txt 2>&1
 
 # ---------------------------------------------------------------------------------------
-# الرئيسية صفحة واحدة: الجولة بتصوّر الشاشة عند كل خطوة سكرول (dashboard-page-NN.png)،
-# واللحام هنا. مش بنفترض مسافة السكرول: بناخد شريط من أول الصورة اللي بعدها وبنلاقيه
-# في الصورة اللي قبلها بـcompare -subimage-search، والفرق هو المسافة الحقيقية اللي
-# القايمة اتحركتها. لو اللحام مااتلقاش، الصورة بتتضاف كاملة وبيتكتب تحذير في اللوج.
-stitch_dashboard() {
-  local pages=(shots/dashboard-page-*.png)
-  if [ ${#pages[@]} -lt 2 ]; then
-    echo "مفيش صفحات كفاية للحام (${#pages[@]})" > perf/stitch.txt
-    return 0
-  fi
-  local out=shots/dashboard-full-page.png
-  cp "${pages[0]}" "$out"
-  local i offset strip height
-  for ((i = 1; i < ${#pages[@]}; i++)); do
-    local next="${pages[$i]}"
-    strip=/tmp/strip.png
-    convert "$next" -crop "x160+0+0" +repage "$strip" 2>>perf/stitch.txt
-    offset=$(compare -metric RMSE -subimage-search "$out" "$strip" /tmp/stitch-diff.png 2>&1 |
-      sed -E 's/.*@ ([0-9]+),([0-9]+).*/\2/')
-    if [ -z "$offset" ]; then
-      echo "لحام $i: مفيش تطابق، الصفحة اتضافت كاملة" >> perf/stitch.txt
-      convert "$out" "$next" -append "$out"
-      continue
-    fi
-    height=$(identify -format "%h" "$out")
-    if [ "$offset" -le 0 ] || [ "$offset" -ge "$height" ]; then
-      echo "لحام $i: إزاحة غريبة ($offset من $height)، الصفحة اتضافت كاملة" >> perf/stitch.txt
-      convert "$out" "$next" -append "$out"
-      continue
-    fi
-    echo "لحام $i: القايمة اتحركت $offset بكسل" >> perf/stitch.txt
-    convert "$out" -crop "x${offset}+0+0" +repage /tmp/stitch-top.png
-    convert /tmp/stitch-top.png "$next" -append "$out"
-  done
-  identify "$out" >> perf/stitch.txt 2>&1
-}
-if command -v convert >/dev/null 2>&1; then
-  stitch_dashboard
-else
-  echo "مفيش ImageMagick على الرانر" > perf/stitch.txt
-fi
+# الرئيسية صفحة واحدة: الجولة بتسكرول القايمة بالـsemantics وبتصوّر الشاشة عند كل خطوة،
+# واللحام في scripts/stitch-pages.py (بايثون، بدون مكتبات) عشان الرانر ماعندهوش
+# ImageMagick ولا PIL.
+python3 scripts/stitch-pages.py shots > perf/stitch.txt 2>&1 || echo "اللحام فشل" >> perf/stitch.txt
+ls -la shots/dashboard-full-page.png >> perf/stitch.txt 2>&1
 
 exit $TEST_STATUS
