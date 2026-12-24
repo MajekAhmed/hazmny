@@ -89,6 +89,7 @@ fun SettingsScreen(
     onMoveEnvelope: (Long, Int) -> Unit = { _, _ -> },
     onOpenOnline: () -> Unit = {},
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
@@ -237,6 +238,35 @@ fun SettingsScreen(
                 }
             }
 
+            // ==================== المحافظ ====================
+            // المحفظة مكان الفلوس، والظرف ميزانية: عشان كده ليهم شاشة لوحدهم، والأرقام
+            // فيها بتتجمع من نفس الحركات اللي الرئيسية بتقراها.
+            item {
+                SectionTitle(stringResource(R.string.wallets_title), Modifier.padding(top = 8.dp))
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenWallets)
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.wallets_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.wallets_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
             // ==================== مصادر الدخل ====================
             item {
                 SectionTitle(stringResource(R.string.income_title), Modifier.padding(top = 8.dp))
@@ -1289,6 +1319,7 @@ fun SettingsRouteContent(
     state: SettingsUiState,
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
@@ -1375,6 +1406,7 @@ fun SettingsRouteContent(
         onMoveEnvelope = viewModel::moveEnvelope,
         onOpenOnline = onOpenOnline,
         onOpenIncome = onOpenIncome,
+        onOpenWallets = onOpenWallets,
         onOpenMonthSetup = onOpenMonthSetup,
         onOpenPayday = viewModel::openPayday,
         onDismissPayday = viewModel::dismissPayday,

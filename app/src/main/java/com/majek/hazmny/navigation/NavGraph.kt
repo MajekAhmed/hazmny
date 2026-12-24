@@ -101,6 +101,7 @@ import com.majek.hazmny.ui.monthsetup.MonthSetupViewModel
 import com.majek.hazmny.ui.motion.HazmnyMotion
 import com.majek.hazmny.ui.extra.ExtraScreen
 import com.majek.hazmny.ui.settings.SettingsRouteContent
+import com.majek.hazmny.ui.wallets.WalletsRoute
 import com.majek.hazmny.ui.settings.SettingsViewModel
 import com.majek.hazmny.ui.history.HistoryScreen
 import com.majek.hazmny.ui.addtransaction.AddTransactionRoute
@@ -154,6 +155,9 @@ object Routes {
     /** الكروت: the card he spends from and its ceiling, reached from the كارت المشتريات strip. */
     const val Cards = "cards"
 
+    /** المحافظ: الكاش والبنك والكارت، وأرصدتهم، والتحويل بينهم. من الإعدادات. */
+    const val Wallets = "wallets"
+
     /** مصادر الدخل: the salary row and the sources he adds, reached from الإعدادات. */
     const val Income = "income"
 
@@ -193,6 +197,7 @@ private fun titleFor(route: String?): Int = when (route) {
     Routes.Reports -> R.string.reports_title
     Routes.Cards -> R.string.cards_title
     Routes.Income -> R.string.income_title
+    Routes.Wallets -> R.string.wallets_title
     Routes.About -> R.string.about_title
     Routes.LegacyImport -> R.string.legacy_import_title
     Routes.AppLock -> R.string.lock_settings_title
@@ -499,6 +504,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             // مصادر الدخل opens from الإعدادات. The route and the navigate call existed with
             // no destination behind them, so tapping it threw IllegalArgumentException and
             // took the app down. NavRoutesCoverageTest now fails the build if that returns.
+            composable(Routes.Wallets) {
+                WalletsRoute(onBack = { navController.popBackStack() })
+            }
             composable(Routes.Income) {
                 IncomeRoute(locale = LocalConfiguration.current.locales[0])
             }
@@ -692,6 +700,7 @@ private fun SettingsRoute(
 
     SettingsRouteContent(
         onOpenIncome = onOpenIncome,
+        onOpenWallets = { navController.navigate(Routes.Wallets) },
         onOpenAbout = onOpenAbout,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,

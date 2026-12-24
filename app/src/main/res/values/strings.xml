@@ -447,4 +447,26 @@
     <string name="cards_name">Card name</string>
     <string name="cards_last_four">Last four digits</string>
     <string name="cards_limit">Limit (optional)</string>
+    <string name="wallets_title">Wallets</string>
+    <string name="wallets_settings_caption">Cash · bank · card</string>
+    <string name="wallets_total">Total you have</string>
+    <string name="wallets_total_hint">Cash + bank − what is on the card</string>
+    <string name="wallets_bridge">Envelopes still hold %1$s · in your hand %2$s · the %3$s difference is still in the bank</string>
+    <string name="wallets_transfer">Transfer between wallets</string>
+    <string name="wallets_transfer_from">From</string>
+    <string name="wallets_transfer_to">To</string>
+    <string name="wallets_transfer_amount">Amount (EGP)</string>
+    <string name="wallets_footnote">Each wallet has its own balance; the total above is what you actually have.</string>
+    <string name="wallets_no_cutoff">No opening balances are recorded, so these figures come from the movements logged so far.</string>
+    <string name="wallets_unspecified">%1$s movements without a wallet, worth %2$s — not counted in any balance.</string>
+    <string name="wallets_cash_caption">In %1$s · out %2$s</string>
+    <string name="wallets_bank_caption">Salary lands here · %1$s on day %2$s</string>
+    <string name="wallets_bank_caption_empty">Salary lands here</string>
+    <string name="wallets_card_caption">Due %1$s · %2$s left of a %3$s ceiling</string>
+    <string name="wallets_card_caption_no_limit">Due %1$s · no ceiling set</string>
+    <string name="wallets_negative">This wallet is negative — you spent more than it held.</string>
+    <string name="wallet_cash">Cash</string>
+    <string name="wallet_bank">Bank account</string>
+    <string name="wallet_card">Purchases card</string>
+    <string name="egp">EGP</string>
 </resources>

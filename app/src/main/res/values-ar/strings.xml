@@ -458,4 +458,26 @@
     <string name="cards_name">اسم الكارت</string>
     <string name="cards_last_four">آخر ٤ أرقام</string>
     <string name="cards_limit">السقف (اختياري)</string>
+    <string name="wallets_title">المحافظ</string>
+    <string name="wallets_settings_caption">كاش · بنك · كارت</string>
+    <string name="wallets_total">إجمالي اللي معاك</string>
+    <string name="wallets_total_hint">كاش + بنك − اللي على الكارت</string>
+    <string name="wallets_bridge">متبقي الأظرف %1$s · في إيدك %2$s · الفرق %3$s لسه في البنك</string>
+    <string name="wallets_transfer">تحويل بين المحافظ</string>
+    <string name="wallets_transfer_from">من محفظة</string>
+    <string name="wallets_transfer_to">إلى محفظة</string>
+    <string name="wallets_transfer_amount">المبلغ (ج.م)</string>
+    <string name="wallets_footnote">كل محفظة ليها رصيد لوحدها، والمجموع فوق هو اللي معاك فعلاً.</string>
+    <string name="wallets_no_cutoff">مفيش أرصدة بداية متسجلة، فالأرقام دي من الحركات المسجلة بس.</string>
+    <string name="wallets_unspecified">%1$s حركة من غير محفظة بمبلغ %2$s — مش محسوبة في أي رصيد.</string>
+    <string name="wallets_cash_caption">دخل %1$s · خرج %2$s</string>
+    <string name="wallets_bank_caption">الراتب بينزل هنا · %1$s يوم %2$s</string>
+    <string name="wallets_bank_caption_empty">الراتب بينزل هنا</string>
+    <string name="wallets_card_caption">مستحق %1$s · متاح من السقف %2$s من %3$s</string>
+    <string name="wallets_card_caption_no_limit">مستحق %1$s · السقف مش متحدد</string>
+    <string name="wallets_negative">المحفظة بالسالب — صرفت منها أكتر من اللي فيها.</string>
+    <string name="wallet_cash">كاش</string>
+    <string name="wallet_bank">حساب البنك</string>
+    <string name="wallet_card">كارت المشتريات</string>
+    <string name="egp">ج.م</string>
 </resources>
