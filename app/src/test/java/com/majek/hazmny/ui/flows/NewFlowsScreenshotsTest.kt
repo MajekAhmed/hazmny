@@ -439,6 +439,28 @@ class NewFlowsScreenshotsTest {
     }
 
     // ------------------------------------------------------------------------------------
+    // 9b. نفس شكل تحذير الظرف على الداشبورد (اختيار ماجيك): شريط على الحرف وكبسولة.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h2400dp-xxhdpi")
+    fun theDashboardCarriesTheSameWarningShapeAsTheEnvelopesTab() {
+        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        runBlocking(Dispatchers.IO) {
+            val envelopeId = repository.createEnvelope(name = "ظرف البيت", kind = "variable")
+            val month = repository.getLatestMonth()!!
+            val row = repository.getMonthEnvelopes(month.id).first { it.envelopeId == envelopeId }
+            repository.setEnvelopeAllocation(row.id, 1_000_00L)
+            repository.addEnvelopeEntry(row.id, "بقالة", 850_00L)
+        }
+        val viewModel = dashboardViewModel()
+        composeRule.setContent { DashboardHost(viewModel) }
+        waitForState { viewModel.state.value.hasMonth }
+        waitForState { viewModel.state.value.envelopes.any { it.warning != null } }
+        capture("dashboard-warning")
+    }
+
+    // ------------------------------------------------------------------------------------
     // 10. An existing ledger opens on its own month, with no wizard in the way.
     // ------------------------------------------------------------------------------------
 
