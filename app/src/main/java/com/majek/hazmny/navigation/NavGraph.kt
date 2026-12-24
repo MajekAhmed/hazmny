@@ -605,6 +605,7 @@ private fun DashboardRoute(
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
+    onOpenWallets: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {
@@ -652,6 +653,7 @@ private fun DashboardRoute(
         onPeriodChange = viewModel::setPeriod,
         onOpenReports = onOpenReports,
         onOpenCard = onOpenCard,
+        onOpenWallets = onOpenWallets,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
         onDismissSetup = {
