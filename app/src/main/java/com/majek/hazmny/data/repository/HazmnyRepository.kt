@@ -209,8 +209,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     /** Aggregated numbers the dashboard needs, in piastres. */
     suspend fun getMonthSummary(monthId: Long): MonthSummary {
         val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
-        val onlineDue = monthOnlinePaymentDao.getTotalDue(monthId)
-        val onlinePaid = monthOnlinePaymentDao.getTotalPaid(monthId)
+        // الفواتير اللي من غير ظرف بس: اللي متحوّلة على ظرف بتتخصم جوه الظرف، ومخصصه
+        // متخصوم من الدخل أصلًا، فحسابها هنا كمان بيخرج نفس الفلوس مرتين.
+        val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(monthId)
+        val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId)
         // The cash figures come from the same rows the screens draw, so a month detail can
         // never say 9,760 while its own envelope rows add up to something else.
         val balances = getEnvelopeBalances(monthId)
@@ -349,6 +351,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // المتبقي on every screen follow the same number.
         val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId)
             .associate { it.monthEnvelopeId to it.total }
+        // فاتورة الأون لاين اللي متحوّلة على ظرف: مصروفه هو، مش مصروف الشهر.
+        // المحذوف ظرفها بيروح لـ«بدون ظرف» مع باقي مصروف الظرف المحذوف.
+        val chargedByEnvelope = monthOnlinePaymentDao.getPaidByEnvelope(monthId)
+            .filter { it.envelopeDeleted == 0 }
+            .associate { it.envelopeId to it.total }
         return monthEnvelopeDao.getMonthEnvelopesWithNames(monthId).map { row ->
             val itemTotal = itemTotals[row.id] ?: 0L
             EnvelopeBalance(
@@ -362,7 +369,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
                 spentPiastres = envelopeEntryDao.getTotalSpent(row.id) +
-                    (paidItemTotals[row.id] ?: 0L),
+                    (paidItemTotals[row.id] ?: 0L) +
+                    (chargedByEnvelope[row.envelopeId] ?: 0L),
                 adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
                 isStopped = row.envelopeDeletedAt != null,
                 templateId = row.envelopeId,
@@ -379,7 +387,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      */
     suspend fun getOrphanEnvelopeSpend(monthId: Long): Long =
         monthEnvelopeDao.orphanEnvelopeSpend(monthId) +
-            envelopeItemDao.orphanPaidItems(monthId)
+            envelopeItemDao.orphanPaidItems(monthId) +
+            // فاتورة ظرفها اتحذف: الفلوس خرجت برضه، فبتتحسب تحت «بدون ظرف».
+            monthOnlinePaymentDao.getPaidByEnvelope(monthId)
+                .filter { it.envelopeDeleted != 0 }
+                .sumOf { it.total }
 
     /** Which month the comparison is against, and what each envelope spent in it. */
     data class PreviousEnvelopeSpend(
@@ -1298,7 +1310,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         amountPiastres: Long,
         category: String,
         paymentTool: String,
-        reminderAtMillis: Long? = null
+        reminderAtMillis: Long? = null,
+        /** The envelope it is charged to, or null when it is charged to the month itself. */
+        envelopeId: Long? = null
     ): Long {
         require(amountPiastres >= 0) { "obligation amount cannot be negative" }
         val now = LocalDate.now()
@@ -1309,6 +1323,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 category = category.trim(),
                 paymentTool = paymentTool.trim(),
                 reminderAtMillis = reminderAtMillis,
+                envelopeId = envelopeId,
                 isActive = true,
                 createdAt = now,
                 updatedAt = now
@@ -1336,7 +1351,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         amountPiastres: Long,
         category: String,
         paymentTool: String,
-        reminderAtMillis: Long? = null
+        reminderAtMillis: Long? = null,
+        envelopeId: Long? = null
     ) {
         require(amountPiastres >= 0) { "obligation amount cannot be negative" }
         val obligation = onlineObligationDao.getById(id) ?: return
@@ -1346,6 +1362,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 amount = amountPiastres,
                 category = category.trim(),
                 paymentTool = paymentTool.trim(),
+                envelopeId = envelopeId,
                 reminderAtMillis = reminderAtMillis,
                 updatedAt = LocalDate.now()
             )
@@ -1491,7 +1508,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getTotalOnlinePaid(monthId: Long): Long = monthOnlinePaymentDao.getTotalPaid(monthId)
 
     suspend fun getRemainingBalance(month: Month): Long {
-        val onlineDue = monthOnlinePaymentDao.getTotalDue(month.id)
+        val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(month.id)
         val cashAllocated = monthEnvelopeDao.getTotalAllocated(month.id)
         val extra = extraExpenseDao.getTotalSpent(month.id)
         return month.salaryAmount - onlineDue - cashAllocated - extra

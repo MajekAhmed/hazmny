@@ -40,7 +40,7 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
 /** The schema version this build writes. Tests compare against it instead of a literal. */
-const val HAZMNY_SCHEMA_VERSION = 15
+const val HAZMNY_SCHEMA_VERSION = 16
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -278,6 +278,18 @@ abstract class AppDatabase : RoomDatabase() {
          * v14 -> v15: المحافظ. جدولين جديدين بس، ومفيش صف قديم بيتغير: الأرصدة
          * الافتتاحية بتتكتب أول مرة من الشاشة، والتحويلات بتبدأ فاضية.
          */
+        /**
+         * v15 -> v16: فاتورة الأون لاين تعرف تتخصم من ظرف.
+         *
+         * العمود nullable، وكل صف موجود بياخده NULL = التزام بره الأظرف زي ما هو بالحرف:
+         * مفيش رقم بيتغيّر لوحده، والتحويل بيحصل بقرار (صف صف) مش بترقية.
+         */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "OnlineObligation", "envelope_id", "INTEGER")
+            }
+        }
+
         val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -564,7 +576,7 @@ abstract class AppDatabase : RoomDatabase() {
         val allMigrations: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
             MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
         )
 
         /**

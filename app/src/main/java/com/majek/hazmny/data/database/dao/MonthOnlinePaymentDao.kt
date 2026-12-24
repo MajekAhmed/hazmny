@@ -51,6 +51,56 @@ interface MonthOnlinePaymentDao {
     @Query("UPDATE MonthOnlinePayment SET is_paid = 0, paid_date = NULL, updated_at = :updatedAt WHERE id = :id")
     suspend fun markUnpaid(id: Long, updatedAt: LocalDate)
 
+    /**
+     * اللي الشهر مديونه بره الأظرف بس: الالتزامات اللي من غير ظرف.
+     *
+     * الفاتورة اللي متحوّلة على ظرف بتتخصم جوه الظرف (ومخصصه متخصوم من الدخل أصلًا)،
+     * فلو حسبناها هنا كمان كانت الفلوس هتخرج من الدخل مرتين.
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(p.amount_paid), 0) FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        WHERE p.month_id = :monthId AND o.envelope_id IS NULL
+        """
+    )
+    suspend fun getTotalDueOutsideEnvelopes(monthId: Long): Long
+
+    /** The same, المدفوع بس. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(p.amount_paid), 0) FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NULL
+        """
+    )
+    suspend fun getTotalPaidOutsideEnvelopes(monthId: Long): Long
+
+    /**
+     * What each envelope paid of its own bills this month, keyed by the envelope template.
+     * [envelopeDeleted] is 1 when the envelope was deleted afterwards: that money still left,
+     * so it is counted under «بدون ظرف» instead of vanishing with the envelope.
+     */
+    @Query(
+        """
+        SELECT o.envelope_id AS envelopeId,
+               COALESCE(SUM(p.amount_paid), 0) AS total,
+               MAX(CASE WHEN e.deleted_at IS NULL THEN 0 ELSE 1 END) AS envelopeDeleted
+        FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        LEFT JOIN Envelope e ON e.id = o.envelope_id
+        WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NOT NULL
+        GROUP BY o.envelope_id
+        """
+    )
+    suspend fun getPaidByEnvelope(monthId: Long): List<EnvelopeChargedTotal>
+
+    data class EnvelopeChargedTotal(
+        @ColumnInfo(name = "envelopeId") val envelopeId: Long,
+        @ColumnInfo(name = "total") val total: Long,
+        @ColumnInfo(name = "envelopeDeleted") val envelopeDeleted: Int
+    )
+
     /** Sum of what was actually paid online in a month. */
     @Query("SELECT COALESCE(SUM(amount_paid), 0) FROM MonthOnlinePayment WHERE month_id = :monthId AND is_paid = 1")
     suspend fun getTotalPaid(monthId: Long): Long
