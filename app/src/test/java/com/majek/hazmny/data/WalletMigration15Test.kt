@@ -50,6 +50,24 @@ class WalletMigration15Test {
             .allowMainThreadQueries()
             .build()
 
+    /** عدد صفوف كل جدول في الملف، من sqlite_master نفسه: مفيش جدول بيتساب. */
+    private fun tableCounts(): Map<String, Int> {
+        val db = database.openHelper.readableDatabase
+        val tables = mutableListOf<String>()
+        db.query(
+            "SELECT name FROM sqlite_master WHERE type='table' " +
+                "AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table' ORDER BY name"
+        ).use { cursor ->
+            while (cursor.moveToNext()) tables += cursor.getString(0)
+        }
+        return tables.associateWith { table ->
+            db.query("SELECT COUNT(*) FROM `$table`").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
+        }
+    }
+
     @Test
     fun aVersion14FileKeepsEveryRowAndGainsTheWallets() = runBlocking {
         database.envelopeDao().insertAll(
@@ -62,6 +80,9 @@ class WalletMigration15Test {
 
         val beforeRemaining = repository.getEnvelopeRemaining(row.id, 500_000L)
         val beforeEntries = repository.getEnvelopeEntries(row.id).size
+        // كل جدول وعدد صفوفه، قبل الترقية: الترقية مابتفقدش صف ومابتضاعفش صف.
+        val countsBefore = tableCounts()
+        assertTrue("فيه صفوف فعلاً قبل الترقية", countsBefore.values.sum() > 0)
 
         // شكل ١٤: مفيش جداول محافظ.
         val raw = database.openHelper.writableDatabase
@@ -77,6 +98,13 @@ class WalletMigration15Test {
 
         assertEquals(beforeEntries, repository.getEnvelopeEntries(row.id).size)
         assertEquals(beforeRemaining, repository.getEnvelopeRemaining(row.id, 500_000L))
+        // صف صف: نفس الجداول، ونفس عدد الصفوف، والجداول الجديدة فاضية.
+        val countsAfter = tableCounts()
+        countsBefore.forEach { (table, count) ->
+            assertEquals("صفوف $table قبل وبعد الترقية", count, countsAfter[table])
+        }
+        assertEquals("جدول المحافظ بيتضاف فاضي", 0, countsAfter["WalletOpening"])
+        assertEquals("جدول التحويلات بيتضاف فاضي", 0, countsAfter["WalletTransfer"])
 
         // والجداول الجديدة شغالة. السريان بعد مصروف «بقالة» (٣ فبراير) عشان يبقى
         // جوّه الرصيد الافتتاحي، والتحويل بعده عشان يتحسب.
