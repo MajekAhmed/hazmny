@@ -91,10 +91,10 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
                 .map { PeriodSpendUi(it.name, it.spent) }
 
-        val monthEnvelopes = repository.getMonthEnvelopes(month.id)
         val setup = SetupChecklistUi(
             salaryDone = month.salaryAmount > 0L,
-            envelopesDone = monthEnvelopes.any { it.allocatedAmount > 0L },
+            // من نفس الصفوف اللي الشاشة بترسمها: ظرف محذوف مايخليش الخطوة «خلصت».
+            envelopesDone = balances.any { it.allocatedPiastres > 0L },
             obligationsDone = repository.getOnlineObligations().any { it.isActive },
             installmentsDone = repository.getInstallments().isNotEmpty(),
             firstExpenseDone = recent.isNotEmpty()
