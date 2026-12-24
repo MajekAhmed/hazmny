@@ -1490,6 +1490,26 @@ class LiveWalkthroughTest {
             )
         }
 
+        // 23c. الشهر الجديد عنده شهر سابق اتصرف فيه فعلاً، فسطر المقارنة لازم يظهر.
+        step("journey-23c-month-comparison") {
+            scrollDashboardTo("من الشهر اللي فات")
+            awaitText("من الشهر اللي فات")
+        }
+
+        // 23d. تسوية: بيعدّ اللي فاضل فعلاً، والتطبيق بيسجل الفرق كحركة لوحدها.
+        step("journey-23d-envelope-reconcile") {
+            tab("الأظرف")
+            tapText("ظرف البيت")
+            awaitText("تسوية")
+            tapText("تسوية")
+            awaitText("تسوية الظرف")
+            typeInto(0, "2,000")
+            tapText("حفظ")
+            // المتبقي بقى اللي هو عدّه بنفسه، والحركة اتسجلت باسمها.
+            awaitText("2,000")
+            awaitText("تسوية")
+        }
+
         step("journey-24-search-reaches-the-closed-month") {
             // إحنا دلوقتي في يناير 2027، ومصروف «بقالة» اتسجل في نوفمبر. البحث لازم يلاقيه،
             // وتحت اسم الشهر القديم مش تحت الشهر اللي إحنا فيه.
