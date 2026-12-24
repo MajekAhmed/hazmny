@@ -10,7 +10,9 @@ data class ExpenseRow(
     val id: Long,
     val description: String,
     val amountPiastres: Long,
-    val date: LocalDate
+    val date: LocalDate,
+    /** True for تسوية: a correction of the balance, not something he bought. */
+    val isAdjustment: Boolean = false
 )
 
 /** One بند inside the envelope: its own value and its own paid mark. */
@@ -95,15 +97,20 @@ data class EnvelopeDetailUiState(
     val allocatedPiastres: Long
         get() = if (items.isNotEmpty()) itemTotalPiastres else manualAllocatedPiastres
 
-    val spentPiastres: Long get() = entries.sumOf { it.amountPiastres }
+    /** What he actually bought. تسوية rows are corrections and are counted separately. */
+    val spentPiastres: Long get() = entries.filterNot { it.isAdjustment }.sumOf { it.amountPiastres }
 
-    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+    /** What تسوية moved in this envelope: positive took money out, negative put it back. */
+    val adjustmentPiastres: Long get() = entries.filter { it.isAdjustment }.sumOf { it.amountPiastres }
+
+    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres - adjustmentPiastres
 
     val paidCount: Int get() = items.count { it.isPaid }
 
     val progress: Float
         get() = if (allocatedPiastres <= 0L) 0f
-        else (spentPiastres.toFloat() / allocatedPiastres.toFloat()).coerceIn(0f, 1f)
+        else ((spentPiastres + adjustmentPiastres).toFloat() / allocatedPiastres.toFloat())
+            .coerceIn(0f, 1f)
 
     /**
      * The list's own sheet state, so الأظرف and تفاصيل الظرف change an envelope through one

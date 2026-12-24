@@ -50,7 +50,8 @@ class AddTransactionViewModel(
                         EnvelopeChoiceUi(
                             monthEnvelopeId = it.monthEnvelopeId,
                             name = it.name,
-                            remainingPiastres = it.allocatedPiastres - it.spentPiastres
+                            remainingPiastres = it.allocatedPiastres - it.spentPiastres -
+                                it.adjustmentPiastres
                         )
                     }
                 _state.value.copy(

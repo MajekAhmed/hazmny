@@ -78,13 +78,28 @@ interface EnvelopeEntryDao {
     @Query("SELECT * FROM EnvelopeEntry WHERE id = :id")
     suspend fun getById(id: Long): EnvelopeEntry?
 
+    /**
+     * What the envelope actually bought: تسوية rows are left out on purpose. A correction is
+     * not a purchase, so it must never inflate المنصرف, the ring, or a month comparison.
+     */
     @Query(
         """
         SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
         WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
+          AND is_adjustment = 0
         """
     )
     suspend fun getTotalSpent(monthEnvelopeId: Long): Long
+
+    /** What تسوية moved in this envelope: positive took money out, negative put it back. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
+        WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
+          AND is_adjustment = 1
+        """
+    )
+    suspend fun getTotalAdjustments(monthEnvelopeId: Long): Long
 
     /** What went from one payment method inside the envelopes of a month. */
     @Query(

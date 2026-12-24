@@ -92,7 +92,8 @@ class MonthDetailViewModel(
                                 monthEnvelopeId = balance.monthEnvelopeId,
                                 name = balance.name,
                                 allocatedPiastres = balance.allocatedPiastres,
-                                spentPiastres = balance.spentPiastres
+                                spentPiastres = balance.spentPiastres,
+                                adjustmentPiastres = balance.adjustmentPiastres
                             )
                         }
                     )

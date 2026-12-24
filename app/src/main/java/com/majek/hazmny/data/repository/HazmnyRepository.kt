@@ -296,8 +296,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         }
         requireEditable(monthEnvelope.monthId)
         val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
+        val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
         val delta = ReconcileMath.delta(
-            currentRemainingPiastres = monthEnvelope.allocatedAmount - spent,
+            currentRemainingPiastres = monthEnvelope.allocatedAmount - spent - adjustments,
             realRemainingPiastres = realRemainingPiastres
         )
         if (delta == 0L) return null
@@ -313,9 +314,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
+    /** What is left: the allocation, minus what he bought, minus what تسوية moved. */
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
         val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
-        return allocatedAmount - spent
+        val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
+        return allocatedAmount - spent - adjustments
     }
 
     // ==================== Envelopes ====================
@@ -346,6 +349,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
                 spentPiastres = envelopeEntryDao.getTotalSpent(row.id),
+                adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
                 isStopped = row.envelopeDeletedAt != null,
                 templateId = row.envelopeId,
                 iconKey = row.envelopeIcon,
@@ -1469,6 +1473,8 @@ data class EnvelopeBalance(
     /** Sum of the envelope's بنود; 0 when it has none. */
     val itemTotalPiastres: Long = 0L,
     val spentPiastres: Long,
+    /** What تسوية moved: it corrects the balance and is not part of what he spent. */
+    val adjustmentPiastres: Long = 0L,
     /** The template was deleted, but this month still carries its money. */
     val isStopped: Boolean = false,
     val templateId: Long = 0L,

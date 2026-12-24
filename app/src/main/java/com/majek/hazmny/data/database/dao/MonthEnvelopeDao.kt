@@ -77,6 +77,7 @@ interface MonthEnvelopeDao {
         JOIN Month m ON m.id = me.month_id
         JOIN Envelope e ON e.id = me.envelope_id
         WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND ee.is_adjustment = 0
         GROUP BY me.envelope_id, e.name
         ORDER BY spent DESC
         """

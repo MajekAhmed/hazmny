@@ -127,7 +127,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             remainingPiastres = summary.remaining,
             extraSpentPiastres = summary.extraSpent,
             comparisonPercent = comparison,
-            envelopesRemainingPiastres = balances.sumOf { it.allocatedPiastres - it.spentPiastres },
+            envelopesRemainingPiastres = balances.sumOf {
+                it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres
+            },
             installmentsOutstandingPiastres = installments.totalPiastres,
             installmentsCount = installments.count,
             cardSpentPiastres = cardSpent,
@@ -172,6 +174,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                     name = it.name,
                     allocatedPiastres = it.allocatedPiastres,
                     spentPiastres = it.spentPiastres,
+                    adjustmentPiastres = it.adjustmentPiastres,
                     iconKey = it.iconKey,
                     colorKey = it.colorKey,
                     previousSpentPiastres = previousSpend?.get(it.templateId)

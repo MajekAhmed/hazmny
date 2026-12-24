@@ -25,9 +25,12 @@ data class HistoryEnvelopeRow(
     val monthEnvelopeId: Long,
     val name: String,
     val allocatedPiastres: Long,
-    val spentPiastres: Long
+    val spentPiastres: Long,
+    /** تسوية moves the balance without counting as spending. */
+    val adjustmentPiastres: Long = 0L
 ) {
-    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+    val remainingPiastres: Long
+        get() = allocatedPiastres - spentPiastres - adjustmentPiastres
 }
 
 /**

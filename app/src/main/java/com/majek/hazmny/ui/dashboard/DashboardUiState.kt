@@ -50,7 +50,7 @@ data class DashboardUiState(
      * screen a total that disagrees with the rows under it.
      */
     val envelopesRemainingPiastres: Long =
-        envelopes.sumOf { it.allocatedPiastres - it.spentPiastres },
+        envelopes.sumOf { it.remainingPiastres },
     /** The window the ring covers: 1, 3 or 6 months, ending with the month on screen. */
     val periodMonths: Int = 1,
     /**
@@ -124,13 +124,16 @@ data class EnvelopeBalanceUi(
     val name: String,
     val allocatedPiastres: Long,
     val spentPiastres: Long,
+    /** تسوية moves the balance without counting as spending. */
+    val adjustmentPiastres: Long = 0L,
     /** His chosen icon and colour, if he set any; null means the initial and a stable tint. */
     val iconKey: String? = null,
     val colorKey: String? = null,
     /** What the same envelope spent last month; null when there is no month to compare. */
     val previousSpentPiastres: Long? = null
 ) {
-    val remainingPiastres: Long get() = allocatedPiastres - spentPiastres
+    val remainingPiastres: Long
+        get() = allocatedPiastres - spentPiastres - adjustmentPiastres
 
     /** More (+) or less (-) than last month, in piastres; null when nothing to compare. */
     val spendDeltaPiastres: Long?
@@ -148,7 +151,8 @@ data class EnvelopeBalanceUi(
     /** 0f..1f, clamped, for the progress bar. */
     val progress: Float
         get() = if (allocatedPiastres <= 0L) 0f
-        else (spentPiastres.toFloat() / allocatedPiastres.toFloat()).coerceIn(0f, 1f)
+        else ((spentPiastres + adjustmentPiastres).toFloat() / allocatedPiastres.toFloat())
+            .coerceIn(0f, 1f)
 
     /** PROJECT.md §8: an envelope with a zero allocation is shown as not enabled. */
     val isEnabled: Boolean get() = allocatedPiastres > 0L

@@ -75,7 +75,8 @@ class EnvelopeDetailViewModel(
                                 id = entry.id,
                                 description = entry.description,
                                 amountPiastres = entry.amount,
-                                date = entry.date
+                                date = entry.date,
+                                isAdjustment = entry.isAdjustment
                             )
                         }
                     )
