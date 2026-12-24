@@ -97,8 +97,14 @@ data class EnvelopeDetailUiState(
     val allocatedPiastres: Long
         get() = if (items.isNotEmpty()) itemTotalPiastres else manualAllocatedPiastres
 
-    /** What he actually bought. تسوية rows are corrections and are counted separately. */
-    val spentPiastres: Long get() = entries.filterNot { it.isAdjustment }.sumOf { it.amountPiastres }
+    /**
+     * What he actually spent: the expenses plus the بنود he marked مسدد. تسوية rows are
+     * corrections and are counted separately. A paid بند writes no expense row, so the
+     * two lists never describe the same money twice.
+     */
+    val spentPiastres: Long
+        get() = entries.filterNot { it.isAdjustment }.sumOf { it.amountPiastres } +
+            items.filter { it.isPaid }.sumOf { it.amountPiastres }
 
     /** What تسوية moved in this envelope: positive took money out, negative put it back. */
     val adjustmentPiastres: Long get() = entries.filter { it.isAdjustment }.sumOf { it.amountPiastres }

@@ -63,6 +63,51 @@ interface EnvelopeItemDao {
     )
     suspend fun getTotalsByMonth(monthId: Long): List<EnvelopeItemTotal>
 
+    /**
+     * What each envelope of one month has actually paid: the بنود marked مسدد.
+     *
+     * A paid بند is money that left, so it counts in المنصرف and drops المتبقي, exactly like
+     * an expense row. Unpaying it takes the amount back out. It is one source, not two: the
+     * mark writes no EnvelopeEntry, so nothing is counted twice.
+     */
+    @Query(
+        "SELECT i.month_envelope_id AS monthEnvelopeId, COALESCE(SUM(i.amount), 0) AS total " +
+            "FROM EnvelopeItem i JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
+            "WHERE me.month_id = :monthId AND i.deleted_at IS NULL AND i.is_paid = 1 " +
+            "GROUP BY i.month_envelope_id"
+    )
+    suspend fun getPaidTotalsByMonth(monthId: Long): List<EnvelopeItemTotal>
+
+    /** The same paid totals keyed by the envelope template, for الترحيل والمقارنة. */
+    @Query(
+        "SELECT me.envelope_id AS envelopeId, COALESCE(SUM(i.amount), 0) AS spent " +
+            "FROM EnvelopeItem i JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
+            "WHERE me.month_id = :monthId AND i.deleted_at IS NULL AND i.is_paid = 1 " +
+            "GROUP BY me.envelope_id"
+    )
+    suspend fun getPaidByEnvelope(monthId: Long): List<EnvelopeSpendRow>
+
+    /**
+     * Paid بنود per envelope across a run of months, the same window the expense rows are
+     * summed over, so the ring and تقرير السنة show the same spending the month shows.
+     */
+    @Query(
+        """
+        SELECT e.name AS name, SUM(i.amount) AS spent
+        FROM EnvelopeItem i
+        JOIN MonthEnvelope me ON me.id = i.month_envelope_id
+        JOIN Month m ON m.id = me.month_id
+        JOIN Envelope e ON e.id = me.envelope_id
+        WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND i.deleted_at IS NULL AND i.is_paid = 1 AND e.deleted_at IS NULL
+        GROUP BY me.envelope_id, e.name
+        """
+    )
+    suspend fun getPaidByEnvelopeBetween(
+        fromKey: Int,
+        toKey: Int
+    ): List<MonthEnvelopeDao.EnvelopePeriodSpend>
+
     /** How many بنود this envelope has in any month, for the switch's guard. */
     @Query(
         "SELECT COUNT(*) FROM EnvelopeItem i " +

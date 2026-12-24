@@ -343,6 +343,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // entries: the list screen must not run a query per card.
         val itemTotals = envelopeItemDao.getTotalsByMonth(monthId)
             .associate { it.monthEnvelopeId to it.total }
+        // What he marked مسدد is money that left: it counts as spent, so المنصرف and
+        // المتبقي on every screen follow the same number.
+        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId)
+            .associate { it.monthEnvelopeId to it.total }
         return monthEnvelopeDao.getMonthEnvelopesWithNames(monthId).map { row ->
             val itemTotal = itemTotals[row.id] ?: 0L
             EnvelopeBalance(
@@ -353,7 +357,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 allocatedPiastres = if (itemTotal > 0L) itemTotal else row.allocatedAmount,
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
-                spentPiastres = envelopeEntryDao.getTotalSpent(row.id),
+                spentPiastres = envelopeEntryDao.getTotalSpent(row.id) +
+                    (paidItemTotals[row.id] ?: 0L),
                 adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
                 isStopped = row.envelopeDeletedAt != null,
                 templateId = row.envelopeId,
@@ -394,8 +399,17 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * What each envelope of a month spent, keyed by the envelope, in one query. تسوية rows are
      * left out: a correction is not a purchase.
      */
-    suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> =
-        envelopeEntryDao.getSpentByEnvelope(monthId).associate { it.envelopeId to it.spent }
+    suspend fun getEnvelopeSpentTotals(monthId: Long): Map<Long, Long> {
+        val totals = mutableMapOf<Long, Long>()
+        envelopeEntryDao.getSpentByEnvelope(monthId).forEach { row ->
+            totals[row.envelopeId] = (totals[row.envelopeId] ?: 0L) + row.spent
+        }
+        // بنود marked مسدد are spending too, so الترحيل carries what the card shows.
+        envelopeItemDao.getPaidByEnvelope(monthId).forEach { row ->
+            totals[row.envelopeId] = (totals[row.envelopeId] ?: 0L) + row.spent
+        }
+        return totals
+    }
 
     /** What تسوية moved in each envelope of a month, keyed by the envelope. */
     suspend fun getEnvelopeAdjustmentTotals(monthId: Long): Map<Long, Long> =
@@ -454,10 +468,27 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val month = monthDao.getById(monthId) ?: return emptyList()
         val end = java.time.YearMonth.of(month.year, month.month)
         val start = end.minusMonths((months - 1).toLong())
-        return monthEnvelopeDao.getSpentByEnvelopeBetween(
-            fromKey = start.year * 100 + start.monthValue,
-            toKey = end.year * 100 + end.monthValue
+        val fromKey = start.year * 100 + start.monthValue
+        val toKey = end.year * 100 + end.monthValue
+        return mergePeriodSpend(
+            monthEnvelopeDao.getSpentByEnvelopeBetween(fromKey, toKey),
+            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey)
         )
+    }
+
+    /**
+     * Spending per envelope over a window: the expense rows plus the بنود he marked مسدد,
+     * summed by name so one envelope is one slice.
+     */
+    private fun mergePeriodSpend(
+        entries: List<MonthEnvelopeDao.EnvelopePeriodSpend>,
+        paidItems: List<MonthEnvelopeDao.EnvelopePeriodSpend>
+    ): List<MonthEnvelopeDao.EnvelopePeriodSpend> {
+        val totals = LinkedHashMap<String, Long>()
+        (entries + paidItems).forEach { row ->
+            totals[row.name] = (totals[row.name] ?: 0L) + row.spent
+        }
+        return totals.map { (name, spent) -> MonthEnvelopeDao.EnvelopePeriodSpend(name, spent) }
     }
 
     /**
@@ -465,9 +496,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * months draw, summed over the twelve months of that year.
      */
     suspend fun getYearEnvelopeTotals(year: Int): List<MonthEnvelopeDao.EnvelopePeriodSpend> =
-        monthEnvelopeDao.getSpentByEnvelopeBetween(
-            fromKey = year * 100 + 1,
-            toKey = year * 100 + 12
+        mergePeriodSpend(
+            monthEnvelopeDao.getSpentByEnvelopeBetween(year * 100 + 1, year * 100 + 12),
+            envelopeItemDao.getPaidByEnvelopeBetween(year * 100 + 1, year * 100 + 12)
         )
 
     /** One envelope of a month with its expenses, for the detail screen. */
@@ -554,7 +585,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
-    /** تم الدفع is a status only: it never moves money or changes the total. */
+    /**
+     * تم الدفع means the money left: a paid بند counts in المنصرف and drops المتبقي, and
+     * unpaying it takes the amount back out. The mark writes no expense row, so the same
+     * amount can never be counted twice.
+     */
     suspend fun setEnvelopeItemPaid(id: Long, paid: Boolean) {
         val item = envelopeItemDao.getById(id) ?: return
         requireItemEditable(item)
@@ -938,6 +973,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             }
         }
         addOut(walletDao.envelopeSpendAfter(asOf))
+        addOut(walletDao.paidItemsAfter(asOf))
         addOut(walletDao.extraSpendAfter(asOf))
         addOut(walletDao.transfersOutAfter(asOf))
         addOut(
@@ -974,9 +1010,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     /** اللي مالوش طريقة دفع: بيتعرض ومابيدخلش أي رصيد. */
     suspend fun unspecifiedWalletSpend(): Pair<Int, Long> {
         val asOf = walletCutOff() ?: return 0 to 0L
-        val count = walletDao.unspecifiedEnvelopeCountAfter(asOf)
+        val count = walletDao.unspecifiedEnvelopeCountAfter(asOf) +
+            walletDao.unspecifiedPaidItemsCountAfter(asOf)
         val total = walletDao.unspecifiedEnvelopeTotalAfter(asOf) +
-            walletDao.unspecifiedExtraTotalAfter(asOf)
+            walletDao.unspecifiedExtraTotalAfter(asOf) +
+            walletDao.unspecifiedPaidItemsTotalAfter(asOf)
         return count to total
     }
 

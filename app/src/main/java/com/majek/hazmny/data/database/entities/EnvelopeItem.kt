@@ -11,8 +11,10 @@ import java.time.LocalDate
  * A بند inside one envelope of one month: a named line with its own value and a
  * paid mark (his example: ظرف التعليم holds درس عربي، درس انجليزي، درس ماث).
  *
- * The paid mark is a status only. It never changes the item's value and never
- * moves money between envelopes - the cash physically sits in one envelope.
+ * The paid mark is spending: what he marks مسدد is money that left, so it counts in
+ * المنصرف and drops المتبقي (his rule, 1.7.0 bug report). It never changes the item's
+ * value and never moves money between envelopes - the cash physically sits in one
+ * envelope - and it writes no expense row, so nothing is counted twice.
  */
 @Entity(
     tableName = "EnvelopeItem",

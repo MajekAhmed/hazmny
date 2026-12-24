@@ -83,6 +83,18 @@ interface WalletDao {
     )
     suspend fun extraSpendAfter(after: LocalDate): List<WalletFlowRow>
 
+    /** بنود اتعلّمت مسدد من محفظة: مسدد = فلوس خرجت، زي أي مصروف. */
+    @Query(
+        """
+        SELECT i.payment_method AS wallet, COALESCE(SUM(i.amount), 0) AS total
+        FROM EnvelopeItem i JOIN MonthEnvelope me ON me.id = i.month_envelope_id
+        WHERE i.deleted_at IS NULL AND i.is_paid = 1 AND i.paid_date IS NOT NULL
+          AND i.payment_method IS NOT NULL AND i.paid_date > :after
+        GROUP BY i.payment_method
+        """
+    )
+    suspend fun paidItemsAfter(after: LocalDate): List<WalletFlowRow>
+
     /** الفواتير اللي اتسددت من محفظة. */
     @Query(
         """
@@ -128,4 +140,22 @@ interface WalletDao {
         """
     )
     suspend fun unspecifiedExtraTotalAfter(after: LocalDate): Long
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM EnvelopeItem
+        WHERE deleted_at IS NULL AND is_paid = 1 AND paid_date IS NOT NULL
+          AND payment_method IS NULL AND paid_date > :after
+        """
+    )
+    suspend fun unspecifiedPaidItemsCountAfter(after: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(amount), 0) FROM EnvelopeItem
+        WHERE deleted_at IS NULL AND is_paid = 1 AND paid_date IS NOT NULL
+          AND payment_method IS NULL AND paid_date > :after
+        """
+    )
+    suspend fun unspecifiedPaidItemsTotalAfter(after: LocalDate): Long
 }
