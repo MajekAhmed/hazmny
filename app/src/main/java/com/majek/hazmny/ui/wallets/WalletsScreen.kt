@@ -473,16 +473,11 @@ private fun WalletCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = HazmnyColors.TextSecondary
             )
-            if (piastres < 0L) {
-                Text(
-                    text = stringResource(R.string.wallets_negative),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HazmnyHues.Red.deep
-                )
-            }
         }
         Text(
-            text = formatPiastres(piastres),
+            // علامة السالب بتتزحلق لآخر الرقم في التخطيط العربي، والـLRM قبلها
+            // بتخلّيها في أول الرقم زي أي رقم سالب في الدنيا.
+            text = if (piastres < 0L) "\u200E" + formatPiastres(piastres) else formatPiastres(piastres),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = if (piastres < 0L) HazmnyHues.Red.deep else hue.deep
