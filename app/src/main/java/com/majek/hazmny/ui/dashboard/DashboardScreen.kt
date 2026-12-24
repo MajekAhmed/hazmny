@@ -251,8 +251,6 @@ private fun DashboardContent(
             Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
                 SummaryCounters(
                     state = state,
-                    locale = locale,
-                    onOpenExtra = onOpenExtra,
                     onOpenWallets = onOpenWallets,
                     onOpenEnvelopes = onSeeAllEnvelopes,
                     onOpenInstallments = onOpenInstallments,
@@ -1247,8 +1245,6 @@ private fun RecentTransactions(state: DashboardUiState, locale: Locale) {
 @Composable
 private fun SummaryCounters(
     state: DashboardUiState,
-    locale: Locale,
-    onOpenExtra: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenEnvelopes: () -> Unit = {},
     onOpenInstallments: () -> Unit = {},

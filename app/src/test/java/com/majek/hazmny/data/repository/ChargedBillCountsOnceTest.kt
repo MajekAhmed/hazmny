@@ -77,8 +77,11 @@ class ChargedBillCountsOnceTest {
         assertEquals(400_00L, summary.remaining)
         val balance = repository.getEnvelopeBalances(monthId).first()
         assertEquals(100_00L, balance.spentPiastres)
-        // نفس الرقم اللي شاشة الظرف بترسمه: المخصص ناقص المصروف.
-        assertEquals(500_00L, balance.remainingPiastres)
+        // نفس الرقم اللي شاشة الظرف بترسمه: المخصص ناقص المصروف ناقص التسويات.
+        assertEquals(
+            500_00L,
+            balance.allocatedPiastres - balance.spentPiastres - balance.adjustmentPiastres
+        )
     }
 
     /** فاتورة من غير ظرف: سلوكها زي ما هو بالحرف، بتتخصم من الدخل مباشرة. */
