@@ -52,6 +52,25 @@ object DatabaseBackup {
      */
     private val FORWARD: Map<Int, (SupportSQLiteDatabase) -> Unit> = emptyMap()
 
+    /**
+     * An عمود جدّده مخطط أحدث، والقيمة اللي معناها لصفوف أقدم منه.
+     *
+     * A backup taken before the column existed cannot carry it, and the column is required,
+     * so the restore refuses the whole file. That refusal is right for a value nobody can
+     * know - but not for one the schema change itself decided: v14 added `is_adjustment`
+     * to every entry, and every entry written before v14 is a spend, never a تسوية. Filling
+     * it here is the same answer the migration gives an existing file (DEFAULT 0), so a
+     * backup taken on 1.6.0 restores on the new build without losing a row.
+     *
+     * Keyed by the version the column arrived in, so the fill only applies to files older
+     * than it.
+     */
+    private data class FilledColumn(val table: String, val column: String, val value: Any)
+
+    private val FILL_ON_UPGRADE: Map<Int, List<FilledColumn>> = mapOf(
+        14 to listOf(FilledColumn("EnvelopeEntry", "is_adjustment", 0))
+    )
+
     /** Tables SQLite and Room keep for themselves; they are not the owner's data. */
     private val INTERNAL = setOf("room_master_table", "sqlite_sequence", "android_metadata")
 
@@ -101,6 +120,20 @@ object DatabaseBackup {
         val droppedColumns = mutableMapOf<String, List<String>>()
         val rowCounts = mutableMapOf<String, Int>()
         val columns = present.associateWith { columnsOf(db, it) }
+
+        // الأعمدة اللي المخطط الجديد ضافها ومعناها معروف بتتحط قبل الفحص، عشان ملف
+        // من إصدار أقدم يترجع من غير ما يترفض كله بسبب عمود محدش كان بيعرفه.
+        for (version in (backupVersion + 1)..db.version) {
+            FILL_ON_UPGRADE[version]?.forEach { fill ->
+                val rows = tables.optJSONArray(fill.table)
+                if (rows != null) {
+                    for (index in 0 until rows.length()) {
+                        val row = rows.getJSONObject(index)
+                        if (!row.has(fill.column)) row.put(fill.column, fill.value)
+                    }
+                }
+            }
+        }
 
         // Every row is checked before a single write. A refused restore must leave the
         // database exactly as it was, and that has to hold whatever the driver does with the
