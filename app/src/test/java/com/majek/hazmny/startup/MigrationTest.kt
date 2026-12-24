@@ -76,6 +76,8 @@ class MigrationTest {
                 // MIGRATION_3_4 rebuilds the table from the v4 shape; the column v9 added is
                 // applied on top of the repaired table, which is the shape the DAO reads.
                 AppDatabase.MIGRATION_8_9.migrate(db)
+                // وكل خطوة بعدها لسه بتضيف عمود على نفس الجدول: أحدثها envelope_id.
+                AppDatabase.MIGRATION_15_16.migrate(db)
             }
 
             val repository = HazmnyRepository(database)

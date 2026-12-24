@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -69,6 +71,9 @@ class DashboardKpiNavigationTest {
 
         cards.forEach { (tag, screen) ->
             opened.clear()
+            // الشاشة بقت أطول (أزرار سريعة فوق الكروت)، فالصف التاني من الشبكة بيطلع
+            // برة نافذة الاختبار: بنوصّله الأول، وبعدين بنضغطه.
+            composeRule.onNodeWithTag("dashboard-list").performScrollToNode(hasTestTag(tag))
             composeRule.onNodeWithTag(tag).performClick()
             composeRule.waitForIdle()
             assertEquals("كارت $tag لازم يفتح $screen", listOf(screen), opened)

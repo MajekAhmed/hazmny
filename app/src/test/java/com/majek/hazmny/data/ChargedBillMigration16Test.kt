@@ -74,6 +74,9 @@ class ChargedBillMigration16Test {
         // شكل ١٥: نفس الجدول من غير العمود الجديد. الجدول بيتعاد بناه بنفس الأعمدة
         // ونفس الفهارس اللي Room بيعرفها، عشان الفحص بعد الترقية يبقى حقيقي.
         val raw = database.openHelper.writableDatabase
+        // المفتاح الأجنبي بيخلّي DROP TABLE يمسح صفوف الدفع المرتبطة (CASCADE)، فالملف
+        // كان بيتمسح بدل ما يترجّع لشكل ١٥. بيتقفل هنا وبيترجع بعده.
+        raw.execSQL("PRAGMA foreign_keys = OFF")
         raw.execSQL(
             "CREATE TABLE `OnlineObligation_v15` (" +
                 "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -98,6 +101,7 @@ class ChargedBillMigration16Test {
             "CREATE INDEX IF NOT EXISTS `index_OnlineObligation_deleted_at` " +
                 "ON `OnlineObligation` (`deleted_at`)"
         )
+        raw.execSQL("PRAGMA foreign_keys = ON")
         raw.execSQL("PRAGMA user_version = 15")
         assertEquals(15, raw.version)
         database.close()

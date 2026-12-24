@@ -593,7 +593,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                 )
             }
             composable(
-                route = "settings?focus={focus}",
+                route = Routes.Settings + "?focus={focus}",
                 arguments = listOf(
                     navArgument("focus") { type = NavType.StringType; defaultValue = "" }
                 ),

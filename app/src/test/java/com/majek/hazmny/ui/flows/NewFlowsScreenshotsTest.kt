@@ -16,7 +16,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTextReplacement
@@ -344,9 +346,14 @@ class NewFlowsScreenshotsTest {
         waitForState { viewModel.state.value.hasMonth }
         capture("checklist-partial")
 
+        // كارت الإعداد بقى تحت الأزرار السريعة، فبيطلع برة نافذة الاختبار: بنوصّله الأول.
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("setup-row-obligations"))
         composeRule.onNodeWithTag("setup-row-obligations").performClick()
         assertEquals(3, openedStep)
 
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("setup-dismiss"))
         composeRule.onNodeWithTag("setup-dismiss").performClick()
         composeRule.waitForIdle()
         capture("checklist-dismissed")
