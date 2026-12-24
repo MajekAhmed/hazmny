@@ -2,6 +2,7 @@ package com.majek.hazmny
 
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -524,10 +525,31 @@ class LiveWalkthroughTest {
      * Column عادية مش LazyColumn، والسحب عليها هو اللي بيتحرّك فعلًا.
      */
     private fun captureScrolling(prefix: String) {
+        // شاشات التقارير Column عادية: السحب بالإصبع مش مضمون يحرّكها، فالتحريك هنا
+        // بـScrollBy على أول عقدة فيها سكرول، والسحب يبقى بديل لو مفيش.
+        val scrollables = rule.onAllNodes(hasScrollAction())
+        val scrollableCount = scrollables.fetchSemanticsNodes().size
+
+        fun scrollBy(dy: Float): Boolean {
+            if (scrollableCount == 0) return false
+            return runCatching {
+                scrollables[0].performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, dy) }
+                true
+            }.getOrDefault(false)
+        }
+
         // لأول الصفحة.
-        repeat(4) {
-            rule.onRoot().performTouchInput { swipeDown() }
+        repeat(3) {
+            scrollBy(-20000f)
             rule.waitForIdle()
+        }
+        if (scrollableCount == 0) {
+            repeat(3) {
+                rule.onRoot().performTouchInput { swipeDown() }
+                rule.waitForIdle()
+            }
         }
         settle()
 
@@ -565,8 +587,11 @@ class LiveWalkthroughTest {
             save("%s-pages.txt".format(prefix), "0".toByteArray())
             return
         }
-        repeat(8) {
-            rule.onRoot().performTouchInput { swipeUp() }
+        repeat(10) {
+            val moved = scrollBy(600f)
+            if (!moved) {
+                rule.onRoot().performTouchInput { swipeUp() }
+            }
             rule.waitForIdle()
             settle()
             if (!capturePage()) {
