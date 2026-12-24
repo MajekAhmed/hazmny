@@ -135,7 +135,7 @@ fun KpiCard(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = null,
                     tint = HazmnyColors.TextSecondary.copy(alpha = 0.6f),
-                    modifier = Modifier.size(14.dp())
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
