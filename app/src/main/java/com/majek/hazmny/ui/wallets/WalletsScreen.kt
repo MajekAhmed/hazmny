@@ -411,16 +411,14 @@ private fun WalletCard(
     }
     val lastMovement = state.lastMovements[wallet]
     val caption = when (wallet) {
+        // The last movement alone: with the cash in/out figures appended it wrapped onto a
+        // second line under every wallet, and the one thing he reads there is the movement.
         Wallet.CASH -> if (lastMovement != null) {
             stringResource(
                 R.string.wallets_last_movement,
                 lastMovement.description,
                 formatPiastres(lastMovement.piastres),
                 formatDayMonth(lastMovement.date, locale)
-            ) + " · " + stringResource(
-                R.string.wallets_cash_caption,
-                formatPiastres(line?.inPiastres ?: 0L),
-                formatPiastres(line?.outPiastres ?: 0L)
             )
         } else {
             stringResource(

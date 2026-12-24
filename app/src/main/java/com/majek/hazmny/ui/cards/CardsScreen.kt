@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,10 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.majek.hazmny.R
 import com.majek.hazmny.data.database.AppDatabase
-import com.majek.hazmny.data.database.entities.Card
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyHues
+import com.majek.hazmny.theme.HazmnyRadii
 import com.majek.hazmny.theme.HazmnySpacing
 import com.majek.hazmny.theme.SurfaceWhite
 import com.majek.hazmny.ui.format.formatPiastres
@@ -60,11 +59,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * الكروت: the card he spends from, its ceiling when he sets one, what went on it this month
- * and the bills due on it. Nothing here is guessed - a card with no ceiling says so.
+ * Everything the الكروت screen shows, in one value.
  *
- * He reaches it from the كارت المشتريات strip on الرئيسية.
+ * It is a state of its own rather than five values read inside the screen for the same
+ * reason the other screens have one: the layout can be drawn and measured in a test with
+ * figures it is given, instead of opening a database to find some.
  */
+data class CardsUiState(
+    val isLoading: Boolean = false,
+    val cardId: Long? = null,
+    val cardName: String? = null,
+    val lastFour: String? = null,
+    val limitPiastres: Long? = null,
+    val spentPiastres: Long = 0L,
+    val billsPiastres: Long = 0L,
+    val monthlyInstallmentsPiastres: Long = 0L,
+    val remainingInstallmentsPiastres: Long = 0L
+)
+
+/** الكروت: the card he spends from, its ceiling when he sets one, and the bills on it. */
 @Composable
 fun CardsRoute(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -72,13 +85,9 @@ fun CardsRoute(onBack: () -> Unit) {
         HazmnyRepository.getInstance(AppDatabase.getDatabase(context.applicationContext))
     }
     val scope = rememberCoroutineScope()
-    var card by remember { mutableStateOf<Card?>(null) }
-    var spent by remember { mutableLongStateOf(0L) }
-    var bills by remember { mutableLongStateOf(0L) }
+    var state by remember { mutableStateOf(CardsUiState(isLoading = true)) }
     var reload by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
-    var monthlyInstallments by remember { mutableLongStateOf(0L) }
-    var remainingInstallments by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(reload) {
         withContext(Dispatchers.IO) {
@@ -86,17 +95,67 @@ fun CardsRoute(onBack: () -> Unit) {
             // The same summary the strip on الرئيسية reads: one source, so the two surfaces
             // cannot show two different cards.
             val summary = month?.let { repository.getCardSummary(it.id) }
-            card = summary?.card
-            spent = summary?.usedThisMonthPiastres ?: 0L
-            bills = month?.let { repository.getCardBills(it.id) } ?: 0L
-            monthlyInstallments = summary?.installmentsMonthlyPiastres ?: 0L
-            remainingInstallments = summary?.installmentsRemainingPiastres ?: 0L
+            state = CardsUiState(
+                isLoading = false,
+                cardId = summary?.card?.id,
+                cardName = summary?.card?.name,
+                lastFour = summary?.card?.lastFour,
+                limitPiastres = summary?.card?.limitPiastres,
+                spentPiastres = summary?.usedThisMonthPiastres ?: 0L,
+                billsPiastres = month?.let { repository.getCardBills(it.id) } ?: 0L,
+                monthlyInstallmentsPiastres = summary?.installmentsMonthlyPiastres ?: 0L,
+                remainingInstallmentsPiastres = summary?.installmentsRemainingPiastres ?: 0L
+            )
         }
     }
 
-    val shape = RoundedCornerShape(22.dp)
+    CardsScreen(
+        state = state,
+        onBack = onBack,
+        onEdit = { editing = true }
+    )
+
+    if (editing) {
+        CardEditDialog(
+            name = state.cardName,
+            lastFour = state.lastFour,
+            limitPiastres = state.limitPiastres,
+            onDismiss = { editing = false },
+            onSave = { name, lastFour, limitText ->
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        repository.saveCard(
+                            id = state.cardId,
+                            name = name,
+                            lastFour = lastFour,
+                            limitPiastres = if (limitText.isBlank()) null else parsePiastres(limitText)
+                        )
+                    }
+                    editing = false
+                    reload++
+                }
+            }
+        )
+    }
+}
+
+/**
+ * الكروت as it is drawn: one column, three blocks, one radius and one padding across all
+ * three, and the figures on fixed slots so a longer number never moves the caption.
+ *
+ * He reaches it from the كارت المشتريات strip on الرئيسية. Nothing here is guessed: a card
+ * with no ceiling says so instead of drawing an empty bar.
+ */
+@Composable
+fun CardsScreen(
+    state: CardsUiState,
+    onBack: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(HazmnyRadii.card)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(HazmnySpacing.screen),
@@ -117,14 +176,15 @@ fun CardsRoute(onBack: () -> Unit) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onBack)
-                    .padding(horizontal = HazmnySpacing.sm, vertical = 6.dp)
+                    .padding(horizontal = HazmnySpacing.sm, vertical = HazmnySpacing.xs)
             )
         }
 
+        // The face: the one strong element on the screen, the same gradient as the anchor.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(170.dp)
+                .height(CardFaceHeight)
                 .clip(shape)
                 .background(HazmnyStyle.AnchorGradient)
                 .padding(HazmnySpacing.md)
@@ -132,32 +192,34 @@ fun CardsRoute(onBack: () -> Unit) {
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = card?.name ?: stringResource(R.string.cards_none),
+                text = state.cardName ?: stringResource(R.string.cards_none),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = SurfaceWhite
+                color = SurfaceWhite,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("card-face-name")
             )
             Column {
+                // The digits read left to right even in an Arabic line, so they are wrapped
+                // in the left-to-right marks rather than left to the bidi algorithm.
                 Text(
-                    text = "•••• ${card?.lastFour ?: "----"}",
+                    text = "\u200E•••• ${state.lastFour ?: "----"}\u200E",
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
                     color = SurfaceWhite
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(HazmnySpacing.xxs))
                 Text(
-                    text = if (card?.limitPiastres != null) {
-                        stringResource(R.string.card_strip_limit, formatPiastres(card?.limitPiastres ?: 0L))
-                    } else {
-                        stringResource(R.string.card_strip_no_limit)
-                    },
+                    text = state.limitPiastres?.let {
+                        stringResource(R.string.card_strip_limit, formatPiastres(it))
+                    } ?: stringResource(R.string.card_strip_no_limit),
                     style = MaterialTheme.typography.labelSmall,
                     color = SurfaceWhite.copy(alpha = 0.85f)
                 )
             }
         }
 
-        // The two figures الرئيسية now carries as well, from the same summary: what the
-        // installments take every month and what is left of them all.
+        // The two figures الرئيسية carries as well, from the same summary.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,34 +227,18 @@ fun CardsRoute(onBack: () -> Unit) {
                 .background(SurfaceWhite)
                 .padding(HazmnySpacing.md)
                 .testTag("card-installments"),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.installments_monthly),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HazmnyColors.TextSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                MoneyText(
-                    text = formatPiastres(monthlyInstallments),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = HazmnyColors.TextPrimary
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.installments_remaining),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HazmnyColors.TextSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                MoneyText(
-                    text = formatPiastres(remainingInstallments),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = HazmnyColors.TextPrimary
-                )
-            }
+            FigureRow(
+                label = stringResource(R.string.installments_monthly),
+                value = formatPiastres(state.monthlyInstallmentsPiastres),
+                valueTag = "card-monthly-value"
+            )
+            FigureRow(
+                label = stringResource(R.string.installments_remaining),
+                value = formatPiastres(state.remainingInstallmentsPiastres),
+                valueTag = "card-remaining-value"
+            )
         }
 
         Column(
@@ -201,50 +247,64 @@ fun CardsRoute(onBack: () -> Unit) {
                 .clip(shape)
                 .background(SurfaceWhite)
                 .padding(HazmnySpacing.md)
+                .testTag("card-spent")
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 MoneyText(
-                    text = formatPiastres(spent),
+                    text = formatPiastres(state.spentPiastres),
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = HazmnyHues.Violet.deep
+                    color = HazmnyHues.Violet.deep,
+                    modifier = Modifier.testTag("card-spent-value")
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.cards_spent_this_month),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HazmnyColors.TextSecondary,
-                    modifier = Modifier.padding(bottom = 3.dp)
-                )
+                Spacer(Modifier.width(HazmnySpacing.xs))
+                // The caption keeps a line of its own whether or not the figure beside it is
+                // long: it sits in a fixed slot, bottom-aligned with the money.
+                Box(
+                    modifier = Modifier
+                        .height(CaptionSlot)
+                        .padding(bottom = HazmnySpacing.xxs),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Text(
+                        text = stringResource(R.string.cards_spent_this_month),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(HazmnySpacing.xs))
             Text(
-                text = stringResource(R.string.card_strip_bills, formatPiastres(bills)),
+                text = stringResource(R.string.card_strip_bills, formatPiastres(state.billsPiastres)),
                 style = MaterialTheme.typography.labelMedium,
                 color = HazmnyColors.TextSecondary
             )
-            val limit = card?.limitPiastres
+            val limit = state.limitPiastres
             if (limit != null && limit > 0L) {
                 Spacer(Modifier.height(HazmnySpacing.sm))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(BarHeight)
                         .clip(CircleShape)
                         .background(HazmnyColors.AppBackground)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth((spent.toFloat() / limit.toFloat()).coerceIn(0f, 1f))
-                            .height(8.dp)
+                            .fillMaxWidth(
+                                (state.spentPiastres.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+                            )
+                            .height(BarHeight)
                             .clip(CircleShape)
                             .background(HazmnyHues.Violet.base)
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(HazmnySpacing.xs))
                 Text(
                     text = stringResource(
                         R.string.card_strip_available,
-                        formatPiastres((limit - spent).coerceAtLeast(0L))
+                        formatPiastres((limit - state.spentPiastres).coerceAtLeast(0L))
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = HazmnyColors.TextSecondary
@@ -260,8 +320,8 @@ fun CardsRoute(onBack: () -> Unit) {
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(HazmnyHues.Blue.tint)
-                .clickable { editing = true }
-                .padding(horizontal = HazmnySpacing.md, vertical = 10.dp)
+                .clickable(onClick = onEdit)
+                .padding(horizontal = HazmnySpacing.md, vertical = HazmnySpacing.sm)
                 .testTag("card-edit")
         )
 
@@ -271,41 +331,61 @@ fun CardsRoute(onBack: () -> Unit) {
             color = HazmnyColors.TextSecondary
         )
     }
+}
 
-    if (editing) {
-        CardEditDialog(
-            card = card,
-            onDismiss = { editing = false },
-            onSave = { name, lastFour, limitText ->
-                scope.launch {
-                    withContext(Dispatchers.IO) {
-                        repository.saveCard(
-                            id = card?.id,
-                            name = name,
-                            lastFour = lastFour,
-                            limitPiastres = if (limitText.isBlank()) null else parsePiastres(limitText)
-                        )
-                    }
-                    editing = false
-                    reload++
-                }
-            }
+/**
+ * One figure and its name. Both rows on the card share this shape, so the two values start at
+ * the same edge and sit on the same baseline as each other.
+ */
+@Composable
+private fun FigureRow(label: String, value: String, valueTag: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(FigureRowHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = HazmnyColors.TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        MoneyText(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = HazmnyColors.TextPrimary,
+            modifier = Modifier.testTag(valueTag)
         )
     }
 }
 
+/** The card face's height: tall enough for a name and the digits, the same on every phone. */
+private val CardFaceHeight = 172.dp
+
+/** One caption line. Fixed, so the money beside it never moves. */
+private val CaptionSlot = 20.dp
+
+/** The row a figure and its name sit in, both rows the same height. */
+private val FigureRowHeight = 28.dp
+
+/** The ceiling bar. */
+private val BarHeight = 8.dp
+
 /** His card's name, its last four digits and its ceiling - three fields, nothing else. */
 @Composable
 private fun CardEditDialog(
-    card: Card?,
+    name: String?,
+    lastFour: String?,
+    limitPiastres: Long?,
     onDismiss: () -> Unit,
     onSave: (name: String, lastFour: String?, limitText: String) -> Unit
 ) {
-    var name by remember { mutableStateOf(card?.name.orEmpty()) }
-    var lastFour by remember { mutableStateOf(card?.lastFour.orEmpty()) }
-    var limit by remember {
+    var nameText by remember { mutableStateOf(name.orEmpty()) }
+    var lastFourText by remember { mutableStateOf(lastFour.orEmpty()) }
+    var limitText by remember {
         mutableStateOf(
-            card?.limitPiastres?.let { piastres ->
+            limitPiastres?.let { piastres ->
                 if (piastres % 100L == 0L) (piastres / 100L).toString()
                 else String.format("%.2f", piastres / 100.0)
             }.orEmpty()
@@ -317,8 +397,8 @@ private fun CardEditDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(HazmnySpacing.sm)) {
                 TextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    value = nameText,
+                    onValueChange = { nameText = it },
                     label = { Text(stringResource(R.string.cards_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("card-name-field"),
@@ -328,8 +408,8 @@ private fun CardEditDialog(
                     )
                 )
                 TextField(
-                    value = lastFour,
-                    onValueChange = { typed -> lastFour = typed.filter { it.isDigit() }.take(4) },
+                    value = lastFourText,
+                    onValueChange = { typed -> lastFourText = typed.filter { it.isDigit() }.take(4) },
                     label = { Text(stringResource(R.string.cards_last_four)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -340,8 +420,8 @@ private fun CardEditDialog(
                     )
                 )
                 TextField(
-                    value = limit,
-                    onValueChange = { limit = it },
+                    value = limitText,
+                    onValueChange = { limitText = it },
                     label = { Text(stringResource(R.string.cards_limit)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -355,7 +435,9 @@ private fun CardEditDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name, lastFour.takeIf { it.isNotBlank() }, limit) },
+                onClick = {
+                    onSave(nameText, lastFourText.takeIf { it.isNotBlank() }, limitText)
+                },
                 modifier = Modifier.testTag("card-save")
             ) { Text(stringResource(R.string.save)) }
         },
