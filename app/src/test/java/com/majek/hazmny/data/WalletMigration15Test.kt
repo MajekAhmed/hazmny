@@ -78,13 +78,14 @@ class WalletMigration15Test {
         assertEquals(beforeEntries, repository.getEnvelopeEntries(row.id).size)
         assertEquals(beforeRemaining, repository.getEnvelopeRemaining(row.id, 500_000L))
 
-        // والجداول الجديدة شغالة.
+        // والجداول الجديدة شغالة. السريان بعد مصروف «بقالة» (٣ فبراير) عشان يبقى
+        // جوّه الرصيد الافتتاحي، والتحويل بعده عشان يتحسب.
         repository.setWalletOpenings(
             mapOf(Wallet.CASH to 100_000L, Wallet.BANK to 0L, Wallet.CARD to 0L),
-            asOf = LocalDate.of(2027, 2, 1)
+            asOf = LocalDate.of(2027, 2, 4)
         )
         repository.addWalletTransfer(
-            Wallet.BANK, Wallet.CASH, 50_000L, LocalDate.of(2027, 2, 2)
+            Wallet.BANK, Wallet.CASH, 50_000L, LocalDate.of(2027, 2, 5)
         )
         val cash = repository.walletBalances().first { it.wallet == Wallet.CASH }
         assertTrue("المحفظة بتتحسب بعد الترقية", cash.piastres == 150_000L)

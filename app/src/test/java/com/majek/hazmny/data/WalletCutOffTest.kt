@@ -99,16 +99,18 @@ class WalletCutOffTest {
     @Test
     fun aTransferMovesMoneyAndNeverTouchesTheEnvelope() = runBlocking {
         val monthEnvelopeId = seedMonth()
+        // السريان بعد بداية الشهر (٢٥ يناير)، فالمرتب جوّه الرصيد الافتتاحي
+        // ومابيتحسبش تاني — عشان الاختبار يقيس أثر التحويل لوحده.
         repository.setWalletOpenings(
             mapOf(Wallet.CASH to 0L, Wallet.BANK to 1_000_000L, Wallet.CARD to 0L),
-            asOf = today
+            asOf = LocalDate.of(2027, 1, 26)
         )
 
         repository.addWalletTransfer(
             from = Wallet.BANK,
             to = Wallet.CASH,
             amountPiastres = 500_00L,
-            date = today.plusDays(1),
+            date = LocalDate.of(2027, 1, 27),
             note = "سحب للصرف",
             monthEnvelopeId = monthEnvelopeId
         )
