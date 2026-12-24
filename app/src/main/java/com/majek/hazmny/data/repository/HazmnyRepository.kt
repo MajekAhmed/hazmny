@@ -215,7 +215,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // never say 9,760 while its own envelope rows add up to something else.
         val balances = getEnvelopeBalances(monthId)
         val cashAllocated = balances.sumOf { it.allocatedPiastres }
-        val cashSpent = balances.sumOf { it.spentPiastres }
+        // A deleted envelope's rows leave the month, but the money it spent does not: it
+        // stays in المنصرف under «بدون ظرف» so the totals still match the ledger.
+        val cashSpent = balances.sumOf { it.spentPiastres } + getOrphanEnvelopeSpend(monthId)
         val extraSpent = extraExpenseDao.getTotalSpent(monthId)
         // What came in: the month's own income rows, the same rows the income page sums.
         // A month with none keeps its stored salary figure, so an older month shows what it
@@ -368,6 +370,15 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         }
     }
 
+    /**
+     * Spending of envelopes he deleted, in one month. It is money that left, so it stays in
+     * المنصرف under «بدون ظرف» - the same idea as a spend with no payment method: the totals
+     * keep adding up to the ledger while no list draws the deleted envelope again.
+     */
+    suspend fun getOrphanEnvelopeSpend(monthId: Long): Long =
+        monthEnvelopeDao.orphanEnvelopeSpend(monthId) +
+            envelopeItemDao.orphanPaidItems(monthId)
+
     /** Which month the comparison is against, and what each envelope spent in it. */
     data class PreviousEnvelopeSpend(
         val month: Int,
@@ -472,7 +483,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val toKey = end.year * 100 + end.monthValue
         return mergePeriodSpend(
             monthEnvelopeDao.getSpentByEnvelopeBetween(fromKey, toKey),
-            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey)
+            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey),
+            orphan = monthEnvelopeDao.orphanEnvelopeSpendBetween(fromKey, toKey) +
+                envelopeItemDao.orphanPaidItemsBetween(fromKey, toKey)
         )
     }
 
@@ -482,11 +495,15 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      */
     private fun mergePeriodSpend(
         entries: List<MonthEnvelopeDao.EnvelopePeriodSpend>,
-        paidItems: List<MonthEnvelopeDao.EnvelopePeriodSpend>
+        paidItems: List<MonthEnvelopeDao.EnvelopePeriodSpend>,
+        orphan: Long = 0L
     ): List<MonthEnvelopeDao.EnvelopePeriodSpend> {
         val totals = LinkedHashMap<String, Long>()
         (entries + paidItems).forEach { row ->
             totals[row.name] = (totals[row.name] ?: 0L) + row.spent
+        }
+        if (orphan > 0L) {
+            totals[ORPHAN_ENVELOPE_LABEL] = (totals[ORPHAN_ENVELOPE_LABEL] ?: 0L) + orphan
         }
         return totals.map { (name, spent) -> MonthEnvelopeDao.EnvelopePeriodSpend(name, spent) }
     }
@@ -498,7 +515,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getYearEnvelopeTotals(year: Int): List<MonthEnvelopeDao.EnvelopePeriodSpend> =
         mergePeriodSpend(
             monthEnvelopeDao.getSpentByEnvelopeBetween(year * 100 + 1, year * 100 + 12),
-            envelopeItemDao.getPaidByEnvelopeBetween(year * 100 + 1, year * 100 + 12)
+            envelopeItemDao.getPaidByEnvelopeBetween(year * 100 + 1, year * 100 + 12),
+            orphan = monthEnvelopeDao.orphanEnvelopeSpendBetween(year * 100 + 1, year * 100 + 12) +
+                envelopeItemDao.orphanPaidItemsBetween(year * 100 + 1, year * 100 + 12)
         )
 
     /** One envelope of a month with its expenses, for the detail screen. */
@@ -1631,6 +1650,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 }
 
 /** One envelope inside a month with its allocation and spending, in piastres. */
+/**
+ * The bucket a deleted envelope's spending is counted under. The screens show this name,
+ * so it is one string in one place: no screen may draw a deleted envelope's own name again.
+ */
+const val ORPHAN_ENVELOPE_LABEL = "بدون ظرف"
+
 data class EnvelopeBalance(
     val monthEnvelopeId: Long,
     val name: String,

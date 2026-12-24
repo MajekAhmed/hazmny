@@ -1,0 +1,189 @@
+package com.majek.hazmny.data.repository
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.entities.Envelope
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+/**
+ * شرط الإصدار الجديد: الأرقام لازم تتطابق بين كل الشاشات، مش الشاشات تفتح بس.
+ *
+ * البيانات بتتضاف زي ما شخص بيعملها: شهر، أظرف، مصاريف، بند متعلّم مسدد، مصروف إضافي،
+ * فاتورة أون لاين مدفوعة، وظرف بيتحذف. بعدها كل رقم بيتقرا من نفس الاستدعاء اللي الشاشة
+ * بتقرا منه، ويتقارن بالباقي:
+ *
+ *  - كارت الظرف (تبويب الأظرف والتاريخ) = تفاصيل الظرف = الترحيل.
+ *  - منصرف الشهر (الرئيسية) = مجموع شرايح الدونات = تقرير السنة لنفس الشهر.
+ *  - «بدون ظرف» بيدخل في المنصرف، فالمجموع بيساوي اللي في السجل.
+ *  - استخدام الكارت بيتحسب من صفوف الكارت بس، مش من كل مصروف.
+ */
+@RunWith(AndroidJUnit4::class)
+class NumbersAgreeAcrossScreensTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: HazmnyRepository
+
+    private var monthId = 0L
+    private var houseId = 0L
+    private var utilitiesId = 0L
+    private var belovedId = 0L
+    private var houseRowId = 0L
+    private var utilitiesRowId = 0L
+    private var belovedRowId = 0L
+    private var electricityItemId = 0L
+
+    @Before
+    fun setUp() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = HazmnyRepository(database)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    private suspend fun seedTheMonth() {
+        monthId = repository.createMonth(2026, 12, salaryPiastres = 3_000_000L, payday = 25)
+
+        houseId = repository.createEnvelope("ظرف البيت", kind = Envelope.KIND_VARIABLE)
+        utilitiesId = repository.createEnvelope("ظرف المرافق", kind = Envelope.KIND_ITEMS)
+        belovedId = repository.createEnvelope("محبوبة", kind = Envelope.KIND_VARIABLE)
+
+        val rows = repository.getMonthEnvelopes(monthId).associateBy { it.envelopeId }
+        houseRowId = rows.getValue(houseId).id
+        utilitiesRowId = rows.getValue(utilitiesId).id
+        belovedRowId = rows.getValue(belovedId).id
+
+        repository.setEnvelopeAllocation(houseRowId, 500_000L)
+        repository.setEnvelopeAllocation(belovedRowId, 200_000L)
+
+        // ظرف البيت: مصروف كاش ١٢٠٠ ومصروف على الكارت ٣٠٠.
+        repository.addEnvelopeEntry(houseRowId, "بقالة", 120_000L, LocalDate.of(2026, 12, 26), "cash")
+        repository.addEnvelopeEntry(houseRowId, "مفك", 30_000L, LocalDate.of(2026, 12, 27), "card")
+
+        // ظرف المرافق: ٤٠٠ على ٣ بنود، كهرباء ٢٠٠ متعلّمة مسدد.
+        electricityItemId = repository.addEnvelopeItem(utilitiesRowId, "كهرباء", 200_00L, isPaid = true)
+        repository.addEnvelopeItem(utilitiesRowId, "مياه", 100_00L)
+        repository.addEnvelopeItem(utilitiesRowId, "غاز", 100_00L)
+
+        // ظرف بيتحذف بعد ما اتصرف جوّه ٩٠٠.
+        repository.addEnvelopeEntry(belovedRowId, "هدية", 90_000L, LocalDate.of(2026, 12, 28), "cash")
+
+        // مصروف إضافي وفاتورة أون لاين مدفوعة على الكارت.
+        repository.addExtraExpense(monthId, "هدية العيد", 40_000L, LocalDate.of(2026, 12, 29), "cash")
+        val obligationId = repository.createOnlineObligation(
+            name = "النت",
+            amountPiastres = 60_000L,
+            category = "بيت",
+            paymentTool = "card"
+        )
+        val payment = repository.getOnlinePaymentsWithNames(monthId)
+            .first { it.obligationId == obligationId }
+        repository.markOnlinePaid(payment.id, true, "card")
+
+        repository.deleteEnvelope(belovedId)
+    }
+
+    @Test
+    fun theEnvelopeCardTheDetailAndTheCarrySayTheSameNumber() = runBlocking {
+        seedTheMonth()
+        val cards = repository.getEnvelopeBalances(monthId).associateBy { it.name }
+
+        // ظرف البيت: ١٢٠٠ كاش + ٣٠٠ كارت.
+        assertEquals(150_000L, cards.getValue("ظرف البيت").spentPiastres)
+        // ظرف المرافق: البند المسدد بس، والمخصص مجموع البنود.
+        assertEquals(400_00L, cards.getValue("ظرف المرافق").allocatedPiastres)
+        assertEquals(200_00L, cards.getValue("ظرف المرافق").spentPiastres)
+
+        // تفاصيل الظرف = الكارت.
+        val utilitiesDetail = requireNotNull(repository.getEnvelopeDetail(utilitiesRowId))
+        assertEquals(
+            cards.getValue("ظرف المرافق").spentPiastres,
+            utilitiesDetail.items.filter { it.isPaid }.sumOf { it.amount }
+        )
+
+        // الترحيل للشهر الجاي بيشوف نفس المدفوع.
+        val carrySpend = repository.getEnvelopeSpentTotals(monthId)
+        assertEquals(150_000L, carrySpend[houseId])
+        assertEquals(200_00L, carrySpend[utilitiesId])
+
+        // والظرف المحذوف مابقاش له صف في الشهر.
+        assertTrue(cards.keys.none { it == "محبوبة" })
+    }
+
+    @Test
+    fun theMonthTotalTheDonutAndTheYearReportAgree() = runBlocking {
+        seedTheMonth()
+
+        val summary = repository.getMonthSummary(monthId)
+        val orphan = repository.getOrphanEnvelopeSpend(monthId)
+        val cards = repository.getEnvelopeBalances(monthId)
+
+        // شرايح الدونات للشهر: كروت الأظرف + «بدون ظرف».
+        val donutTotal = cards.sumOf { it.spentPiastres } + orphan
+        assertEquals(
+            "الدونات لازم تساوي المنصرف في الرئيسية",
+            summary.cashSpent,
+            donutTotal
+        )
+        assertEquals("والظرف المحذوف بيتحسب تحت بدون ظرف", 90_000L, orphan)
+
+        // تقرير السنة لنفس الشهر.
+        val year = repository.getYearEnvelopeTotals(2026)
+        assertEquals(
+            "تقرير السنة لنفس الشهر",
+            summary.cashSpent,
+            year.sumOf { it.spent }
+        )
+        assertEquals(90_000L, year.first { it.name == ORPHAN_ENVELOPE_LABEL }.spent)
+
+        // دونات آخر ٣ شهور كمان.
+        val quarter = repository.getEnvelopeSpendOverMonths(monthId, 3)
+        assertEquals(summary.cashSpent, quarter.sumOf { it.spent })
+
+        // المصروف الكلي = منصرف الأظرف + الإضافي + الأون لاين.
+        assertEquals(
+            540_000L,
+            repository.getMonthSpentTotal(monthId)
+        )
+
+        // الكارت: صفوف الكارت بس (٣٠٠ ظرف + ٦٠٠ فاتورة)، من غير الكاش.
+        assertEquals(90_000L, repository.getCardSpending(monthId))
+    }
+
+    @Test
+    fun unpayingTheItemMovesEveryOneOfThoseNumbersBack() = runBlocking {
+        seedTheMonth()
+        val before = repository.getMonthSummary(monthId).cashSpent
+
+        repository.setEnvelopeItemPaid(electricityItemId, false)
+
+        val after = repository.getMonthSummary(monthId)
+        assertEquals("المنصرف نزل بمقدار البند", before - 200_00L, after.cashSpent)
+        assertEquals(
+            "والدونات نزلت معاه",
+            after.cashSpent,
+            repository.getEnvelopeBalances(monthId).sumOf { it.spentPiastres } +
+                repository.getOrphanEnvelopeSpend(monthId)
+        )
+        assertEquals(
+            "وتقرير السنة كمان",
+            after.cashSpent,
+            repository.getYearEnvelopeTotals(2026).sumOf { it.spent }
+        )
+    }
+}

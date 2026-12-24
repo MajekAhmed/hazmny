@@ -31,6 +31,12 @@ data class DashboardUiState(
      */
     val comparisonPercent: Int? = null,
     val envelopes: List<EnvelopeBalanceUi> = emptyList(),
+    /**
+     * Spending that belongs to an envelope he deleted. It is not a row in [envelopes] - a
+     * deleted envelope is gone from every list - but the money is still spent, so the ring
+     * counts it under «بدون ظرف» and its total matches المنصرف.
+     */
+    val orphanSpentPiastres: Long = 0L,
 
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,

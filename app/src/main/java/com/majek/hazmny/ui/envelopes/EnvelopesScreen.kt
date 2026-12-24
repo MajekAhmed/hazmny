@@ -196,7 +196,11 @@ fun EnvelopesScreen(
 
                 else -> LazyColumn(
                     modifier = Modifier
-                        .fillMaxSize()
+                        // The list sits under the header, so it takes what is left of the
+                        // column. fillMaxSize() claimed the whole height and pushed its own
+                        // end past the window: the last card could not be scrolled into view.
+                        .weight(1f)
+                        .fillMaxWidth()
                         // The FAB's band is kept out of the scrolling area itself, not only
                         // out of the content: with three cards the list is shorter than the
                         // screen, and a content padding at the end cannot lift them off a

@@ -24,10 +24,11 @@ import java.time.LocalDate
  * بيقرا صفوف الشهر كان بيرجّع الظرف المحذوف زي أي ظرف. الاختبار ده بيقيس الأماكن
  * كلها من الداتابيز نفسها، مش من شاشة واحدة.
  *
- * التكلفة المقصودة: الظرف المحذوف بيخرج كمان من أرقام الشهر (المخصص والمنصرف)، لأن كل
- * رقم في الشهر بيتحسب من نفس الصفوف اللي الشاشات بترسمها. صفوفه في الداتابيز مابتتمسحش:
- * مصاريفه لسه في السجل والبحث، واسترجاعه من الإعدادات بيرجّع صف الشهر ومخصصه ومصروفه
- * زي ما كانوا بالحرف.
+ * الفلوس مابتهربش: الظرف بيخرج من كل قايمة ومن مخصص الشهر، لكن اللي اتصرف جوّه
+ * بيتحسب في منصرف الشهر تحت «بدون ظرف» — نفس فكرة المصروف اللي من غير طريقة دفع.
+ * يعني الإجماليات لسه بتساوي اللي في السجل، ومفيش شاشة بترسم اسمه تاني. صفوفه في
+ * الداتابيز مابتتمسحش: مصاريفه لسه في السجل والبحث، واسترجاعه بيرجّع صف الشهر
+ * ومخصصه ومصروفه زي ما كانوا بالحرف.
  */
 @RunWith(AndroidJUnit4::class)
 class DeletedEnvelopeEverywhereTest {
@@ -128,11 +129,23 @@ class DeletedEnvelopeEverywhereTest {
             "دونات آخر ٣ شهور",
             repository.getEnvelopeSpendOverMonths(decemberId, 3).any { it.name == beloved }
         )
+        assertEquals(
+            "ومصروفه بيتحسب تحت «بدون ظرف»",
+            210_000L,
+            repository.getEnvelopeSpendOverMonths(decemberId, 3)
+                .first { it.name == ORPHAN_ENVELOPE_LABEL }.spent
+        )
 
         // ٤. تقرير السنة.
         assertFalse(
             "تقرير السنة",
             repository.getYearEnvelopeTotals(2026).any { it.name == beloved }
+        )
+        assertEquals(
+            "وسنة ٢٠٢٦ فيها نفس الـ٢١٠ تحت «بدون ظرف»",
+            210_000L,
+            repository.getYearEnvelopeTotals(2026)
+                .first { it.name == ORPHAN_ENVELOPE_LABEL }.spent
         )
 
         // ٥. المقارنة بالشهر اللي فات: مفيش صف للظرف المحذوف.
@@ -152,16 +165,23 @@ class DeletedEnvelopeEverywhereTest {
     }
 
     @Test
-    fun theMonthFiguresStopCountingTheDeletedEnvelope() = runBlocking {
+    fun theMonthKeepsTheMoneyButDropsTheEnvelopeRow() = runBlocking {
         seedTwoMonthsThenDelete()
 
         val summary = repository.getMonthSummary(decemberId)
+        // صف الشهر خرج، فمفيش مخصص ليه.
         assertEquals("المخصص = الحي بس", 1_000_000L, summary.cashAllocated)
-        assertEquals("المنصرف = الحي بس", 290_000L, summary.cashSpent)
         assertEquals(
             "والفرق بينهم هو اللي في الشريط",
             1_000_000L,
             repository.getEnvelopeBalances(decemberId).sumOf { it.allocatedPiastres }
+        )
+        // لكن الفلوس اللي اتصرفت جوّه لسه محسوبة: الحي ٢٩٠٬٠٠٠ + ٩٠٬٠٠٠ بدون ظرف.
+        assertEquals("المنصرف = الحي + بدون ظرف", 380_000L, summary.cashSpent)
+        assertEquals(
+            "و«بدون ظرف» بالظبط اللي اتصرف جوّه الظرف المحذوف",
+            90_000L,
+            repository.getOrphanEnvelopeSpend(decemberId)
         )
     }
 

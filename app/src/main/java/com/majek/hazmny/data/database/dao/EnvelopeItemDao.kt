@@ -108,6 +108,26 @@ interface EnvelopeItemDao {
         toKey: Int
     ): List<MonthEnvelopeDao.EnvelopePeriodSpend>
 
+    /** بنود «مسدد» جوّه ظرف محذوف: مصروف برضه، بيتحسب تحت «بدون ظرف». */
+    @Query(
+        "SELECT COALESCE(SUM(i.amount), 0) FROM EnvelopeItem i " +
+            "JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
+            "JOIN Envelope e ON e.id = me.envelope_id " +
+            "WHERE me.month_id = :monthId AND i.deleted_at IS NULL AND i.is_paid = 1 " +
+            "AND e.deleted_at IS NOT NULL"
+    )
+    suspend fun orphanPaidItems(monthId: Long): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(i.amount), 0) FROM EnvelopeItem i " +
+            "JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
+            "JOIN Envelope e ON e.id = me.envelope_id " +
+            "JOIN Month m ON m.id = me.month_id " +
+            "WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey " +
+            "AND i.deleted_at IS NULL AND i.is_paid = 1 AND e.deleted_at IS NOT NULL"
+    )
+    suspend fun orphanPaidItemsBetween(fromKey: Int, toKey: Int): Long
+
     /** How many بنود this envelope has in any month, for the switch's guard. */
     @Query(
         "SELECT COUNT(*) FROM EnvelopeItem i " +

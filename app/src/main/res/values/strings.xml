@@ -274,6 +274,7 @@
     <string name="settings_restore_confirm_body">This replaces every envelope, item and payment you have now with what is in the file. It cannot be undone.</string>
     <string name="settings_restore_confirm_action">Restore</string>
     <string name="settings_restore_safety_copy">Back up the current state first</string>
+    <string name="dashboard_no_envelope">No envelope</string>
     <string name="dashboard_spending_by_envelope">Spending by envelope</string>
     <string name="dashboard_total_spent">Envelope total</string>
     <string name="dashboard_comparison_less">%1$s less than last month</string>

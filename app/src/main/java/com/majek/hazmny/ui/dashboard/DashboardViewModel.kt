@@ -91,6 +91,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
                 .map { PeriodSpendUi(it.name, it.spent) }
 
+        val orphanSpent = repository.getOrphanEnvelopeSpend(month.id)
         val setup = SetupChecklistUi(
             salaryDone = month.salaryAmount > 0L,
             // من نفس الصفوف اللي الشاشة بترسمها: ظرف محذوف مايخليش الخطوة «خلصت».
@@ -168,6 +169,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                     paymentMethod = it.paymentMethod
                 )
             },
+            orphanSpentPiastres = orphanSpent,
             envelopes = balances.map {
                 EnvelopeBalanceUi(
                     monthEnvelopeId = it.monthEnvelopeId,

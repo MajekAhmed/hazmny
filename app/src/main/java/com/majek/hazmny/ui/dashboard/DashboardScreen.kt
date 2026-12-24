@@ -498,7 +498,16 @@ private fun SpendingDonut(
 ) {
     // The ring's figures: this month's envelopes, or the totals over the chosen window.
     val periodRows: List<Pair<String, Long>> = if (state.periodMonths == 1) {
-        state.envelopes.filter { it.spentPiastres > 0L }.map { it.name to it.spentPiastres }
+        state.envelopes.filter { it.spentPiastres > 0L }.map { it.name to it.spentPiastres } +
+            // Money spent inside a deleted envelope keeps its place in the total, under a
+            // name that is not the one he removed.
+            if (state.orphanSpentPiastres > 0L) {
+                listOf(
+                    stringResource(R.string.dashboard_no_envelope) to state.orphanSpentPiastres
+                )
+            } else {
+                emptyList()
+            }
     } else {
         state.periodSpending.map { it.name to it.spentPiastres }.filter { it.second > 0L }
     }

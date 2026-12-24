@@ -1,5 +1,12 @@
 package com.majek.hazmny.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.majek.hazmny.ui.components.GooeyNavGeometry
 import com.majek.hazmny.data.crash.ScreenTrace
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -310,7 +317,24 @@ fun HazmnyScaffold(
                 } else null
             )
         },
-        content = content
+        content = { inner ->
+            // What the bar actually draws, from the one place that knows: the surface, the
+            // bubble's rise and the system inset under it. The Scaffold's own measurement is
+            // used when it is bigger, never when it is smaller - a screen's last row must
+            // clear the bar on every phone, whatever inset the window reports.
+            val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+            val systemInset = bottomInset ?: WindowInsets.navigationBars
+                .asPaddingValues()
+                .calculateBottomPadding()
+            val reserved = GooeyNavGeometry.totalHeight(screenWidth, systemInset)
+            val safe = PaddingValues(
+                start = inner.calculateStartPadding(LocalLayoutDirection.current),
+                end = inner.calculateEndPadding(LocalLayoutDirection.current),
+                top = inner.calculateTopPadding(),
+                bottom = maxOf(inner.calculateBottomPadding(), reserved)
+            )
+            content(safe)
+        }
     )
 }
 

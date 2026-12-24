@@ -93,6 +93,37 @@ interface MonthEnvelopeDao {
     )
     suspend fun getSpentByEnvelopeBetween(fromKey: Int, toKey: Int): List<EnvelopePeriodSpend>
 
+    /**
+     * Spending that belongs to an envelope he deleted: it still counts in المنصرف, under
+     * «بدون ظرف», so the totals keep adding up to what is in the ledger while no screen
+     * draws the deleted envelope again.
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(ee.amount), 0)
+        FROM EnvelopeEntry ee
+        JOIN MonthEnvelope me ON me.id = ee.month_envelope_id
+        JOIN Envelope e ON e.id = me.envelope_id
+        WHERE me.month_id = :monthId AND ee.deleted_at IS NULL AND ee.is_adjustment = 0
+          AND e.deleted_at IS NOT NULL
+        """
+    )
+    suspend fun orphanEnvelopeSpend(monthId: Long): Long
+
+    /** The same orphan spending over a run of months, for الدونات وتقرير السنة. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(ee.amount), 0)
+        FROM EnvelopeEntry ee
+        JOIN MonthEnvelope me ON me.id = ee.month_envelope_id
+        JOIN Envelope e ON e.id = me.envelope_id
+        JOIN Month m ON m.id = me.month_id
+        WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND ee.deleted_at IS NULL AND ee.is_adjustment = 0 AND e.deleted_at IS NOT NULL
+        """
+    )
+    suspend fun orphanEnvelopeSpendBetween(fromKey: Int, toKey: Int): Long
+
     /** One envelope's total spend over a period, for the dashboard's ring. */
     data class EnvelopePeriodSpend(
         val name: String,
