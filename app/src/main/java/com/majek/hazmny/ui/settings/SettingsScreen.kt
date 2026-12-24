@@ -91,6 +91,8 @@ fun SettingsScreen(
     onOpenIncome: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     fontScale: Float = 1f,
@@ -440,6 +442,58 @@ fun SettingsScreen(
                         )
                         Text(
                             text = stringResource(R.string.about_settings_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+
+            // ==================== الخصوصية والشروط ====================
+            // Two pages, not a dialog: each one is read to the end once, so it gets a screen
+            // with its own back arrow instead of a sheet that can be swiped away.
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenPrivacy)
+                            .testTag("settings_privacy_row")
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legal_privacy_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legal_privacy_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HazmnyColors.TextSecondary
+                        )
+                    }
+                }
+            }
+            item {
+                SectionCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTerms)
+                            .testTag("settings_terms_row")
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.legal_terms_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = HazmnyColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.legal_terms_caption),
                             style = MaterialTheme.typography.labelSmall,
                             color = HazmnyColors.TextSecondary
                         )
@@ -1321,6 +1375,8 @@ fun SettingsRouteContent(
     onOpenIncome: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     onOpenMonthSetup: () -> Unit = {},
@@ -1413,6 +1469,8 @@ fun SettingsRouteContent(
         onStepPayday = viewModel::stepPayday,
         onSavePayday = viewModel::savePayday,
         onOpenAbout = onOpenAbout,
+        onOpenPrivacy = onOpenPrivacy,
+        onOpenTerms = onOpenTerms,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
         fontScale = fontScale,

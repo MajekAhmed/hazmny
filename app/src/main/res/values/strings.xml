@@ -477,4 +477,36 @@
     <string name="dashboard_kpi_wallets">Total you have</string>
     <string name="dashboard_kpi_wallets_caption">Cash + bank − what is on the card</string>
     <string name="wallets_last_movement">Last movement: %1$s %2$s EGP · %3$s</string>
+    <!-- The legal screens: written from the published privacy page so the two agree. -->
+    <string name="legal_privacy_title">Privacy policy</string>
+    <string name="legal_privacy_caption">What is stored, and where</string>
+    <string name="legal_terms_title">Terms and conditions</string>
+    <string name="legal_terms_caption">How the app may be used</string>
+    <string name="legal_privacy_intro">Hazmny runs on your phone alone.</string>
+    <string name="legal_privacy_stored_title">What is stored</string>
+    <string name="legal_privacy_stored_body">The months (salary, payday, envelopes and their amounts), the expenses, the income sources, the monthly commitments, the installments, your name if you typed one in the profile, and the app settings. All of it in a database on this device only.</string>
+    <string name="legal_privacy_pin_title">The app lock code</string>
+    <string name="legal_privacy_pin_body">If you turn the app lock on, it is kept as a salted PBKDF2 hash, not as the code itself.</string>
+    <string name="legal_privacy_notdone_title">What the app does not do</string>
+    <string name="legal_privacy_notdone_body">No internet: the app does not ask for the internet permission at all. No analytics, no tracking, no ads, no accounts, and no server that receives your data. Nothing is sold or shared with any third party.</string>
+    <string name="legal_privacy_permissions_title">Permissions</string>
+    <string name="legal_privacy_permissions_body">Notifications, for the commitment reminders you set up, and starting after the phone restarts, so those reminders come back on their own. No camera, no contacts, no location.</string>
+    <string name="legal_privacy_backup_title">Backups</string>
+    <string name="legal_privacy_backup_body">When you export or share a copy, the app prepares a JSON file and puts it where you choose. The file stays in your hands: the app does not upload it and does not delete it.</string>
+    <string name="legal_privacy_delete_title">Deleting</string>
+    <string name="legal_privacy_delete_body">If you clear the app data or uninstall the app, everything is gone for good. There is no copy on our side to restore.</string>
+    <string name="legal_privacy_contact_title">Contact</string>
+    <string name="legal_privacy_contact_body">Any question: an issue on the project repository on GitHub. The full policy is on the privacy page of the site.</string>
+    <string name="legal_privacy_full_policy">Full policy</string>
+    <string name="legal_terms_intro">Hazmny is a personal household-budget tool, distributed under the MIT licence (its code is open on GitHub).</string>
+    <string name="legal_terms_numbers_title">Your numbers</string>
+    <string name="legal_terms_numbers_body">Every figure in the app comes from what you enter. The app helps you add and subtract; it gives no financial or investment advice, and it is not responsible for any decision you take on its numbers.</string>
+    <string name="legal_terms_backup_title">Backups are your responsibility</string>
+    <string name="legal_terms_backup_body">The data lives on your device only, so take a copy before any update or phone change. There is no copy on our side to restore.</string>
+    <string name="legal_terms_usage_title">Use</string>
+    <string name="legal_terms_usage_body">The app is for your personal use. You may read and change the code under the MIT licence.</string>
+    <string name="legal_terms_updates_title">Updates</string>
+    <string name="legal_terms_updates_body">We fix and build on it, so the look may change. Any change to the data is done by an upgrade that keeps what you have, and nothing is deleted without you knowing.</string>
+    <string name="legal_terms_disclaimer_title">Disclaimer</string>
+    <string name="legal_terms_disclaimer_body">The app is provided as is, without warranty of any kind. The MIT licence sets the limits of liability.</string>
 </resources>

@@ -107,6 +107,9 @@ import com.majek.hazmny.ui.history.HistoryScreen
 import com.majek.hazmny.ui.addtransaction.AddTransactionRoute
 import com.majek.hazmny.ui.about.AboutLinks
 import com.majek.hazmny.ui.about.AboutScreen
+import com.majek.hazmny.ui.legal.LegalLinks
+import com.majek.hazmny.ui.legal.PrivacyScreen
+import com.majek.hazmny.ui.legal.TermsScreen
 import com.majek.hazmny.ui.importer.LegacyImportRoute
 import com.majek.hazmny.ui.income.IncomeRoute
 import com.majek.hazmny.ui.cards.CardsRoute
@@ -164,6 +167,12 @@ object Routes {
     /** عن التطبيق: who wrote it and how to reach him, at the foot of الإعدادات. */
     const val About = "about"
 
+    /** سياسة الخصوصية: إيه اللي بيتخزن وفين، من الإعدادات. */
+    const val Privacy = "privacy"
+
+    /** الشروط والأحكام: استخدام التطبيق وحدود المسؤولية، من الإعدادات. */
+    const val Terms = "terms"
+
     /** استيراد بيانات النسخة القديمة: pick his 1.2 file, see the dry run, then agree. */
     const val LegacyImport = "legacy_import"
 
@@ -199,6 +208,8 @@ private fun titleFor(route: String?): Int = when (route) {
     Routes.Income -> R.string.income_title
     Routes.Wallets -> R.string.wallets_title
     Routes.About -> R.string.about_title
+    Routes.Privacy -> R.string.legal_privacy_title
+    Routes.Terms -> R.string.legal_terms_title
     Routes.LegacyImport -> R.string.legacy_import_title
     Routes.AppLock -> R.string.lock_settings_title
     Routes.YearReport -> R.string.year_report_title
@@ -215,6 +226,8 @@ private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Reports -> Routes.Dashboard
     Routes.Income -> Routes.Dashboard
     Routes.About -> Routes.Dashboard
+    Routes.Privacy -> Routes.Dashboard
+    Routes.Terms -> Routes.Dashboard
     Routes.LegacyImport -> Routes.Dashboard
     Routes.AppLock -> Routes.Dashboard
     Routes.YearReport -> Routes.Dashboard
@@ -523,6 +536,17 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onOpenProject = { context.openUrl(AboutLinks.Project) }
                 )
             }
+            // The full policy opens in the browser: the app asks for no internet permission,
+            // so the page is never loaded inside it.
+            composable(Routes.Privacy) {
+                val context = LocalContext.current
+                PrivacyScreen(
+                    onOpenFullPolicy = { context.openUrl(LegalLinks.PrivacyPolicy) }
+                )
+            }
+            composable(Routes.Terms) {
+                TermsScreen()
+            }
             composable(Routes.Online) {
                 OnlineRoute(onOpenInstallments = { navController.navigate(Routes.Installments) })
             }
@@ -568,6 +592,8 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                 SettingsRoute(
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
+                    onOpenPrivacy = { navController.navigate(Routes.Privacy) },
+                    onOpenTerms = { navController.navigate(Routes.Terms) },
                     onOpenIncome = { navController.navigate(Routes.Income) },
                     onOpenWallets = { navController.navigate(Routes.Wallets) },
                     onOpenLegacyImport = { navController.navigate(Routes.LegacyImport) },
@@ -700,6 +726,8 @@ private fun SettingsRoute(
     onOpenIncome: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
     onOpenLegacyImport: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     onOpenMonthSetup: () -> Unit = {}
@@ -715,6 +743,8 @@ private fun SettingsRoute(
         onOpenIncome = onOpenIncome,
         onOpenWallets = onOpenWallets,
         onOpenAbout = onOpenAbout,
+        onOpenPrivacy = onOpenPrivacy,
+        onOpenTerms = onOpenTerms,
         onOpenLegacyImport = onOpenLegacyImport,
         onOpenAppLock = onOpenAppLock,
         onOpenMonthSetup = onOpenMonthSetup,
