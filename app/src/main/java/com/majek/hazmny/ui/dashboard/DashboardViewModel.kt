@@ -129,6 +129,13 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             periodLengthDays = java.time.temporal.ChronoUnit.DAYS.between(periodStart, nextStart).toInt(),
             daysToPayday = if (today < periodStart) -1
             else java.time.temporal.ChronoUnit.DAYS.between(today, nextStart).toInt().coerceAtLeast(0),
+            lastTodayPiastres = recent.firstOrNull { it.date == today }?.amountPiastres ?: 0L,
+            averagePerDayPiastres = if (today < periodStart) 0L else {
+                val elapsed =
+                    java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1
+                val spent = summary.cashSpent + summary.extraSpent + summary.onlinePaid
+                if (elapsed <= 0) 0L else spent / elapsed
+            },
             incomePiastres = summary.income,
             payday = month.salaryDay,
             onlineDuePiastres = summary.onlineDue,

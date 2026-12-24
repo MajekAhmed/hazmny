@@ -512,4 +512,8 @@
     <string name="dashboard_day_of_period">Day %1$s of %2$s</string>
     <string name="dashboard_days_to_payday">%1$s days to payday</string>
     <string name="dashboard_payday_today">Payday is today</string>
+    <string name="dashboard_pulse_title">Month pulse</string>
+    <string name="dashboard_pulse_last_today">Last spend today</string>
+    <string name="dashboard_pulse_average">Daily average</string>
+    <string name="dashboard_pulse_days_left">Days left</string>
 </resources>

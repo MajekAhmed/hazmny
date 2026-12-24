@@ -524,4 +524,8 @@
     <string name="dashboard_day_of_period">يوم %1$s من %2$s</string>
     <string name="dashboard_days_to_payday">فاضل %1$s يوم للقبض</string>
     <string name="dashboard_payday_today">يوم القبض النهارده</string>
+    <string name="dashboard_pulse_title">نبض الشهر</string>
+    <string name="dashboard_pulse_last_today">آخر حركة اليوم</string>
+    <string name="dashboard_pulse_average">متوسط اليوم</string>
+    <string name="dashboard_pulse_days_left">أيام متبقية</string>
 </resources>

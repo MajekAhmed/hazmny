@@ -209,6 +209,7 @@ private fun DashboardContent(
             }
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
+        item { MonthPulse(state = state) }
         if (state.setup.visible) {
             item {
                 SetupChecklistCard(
@@ -475,6 +476,70 @@ private fun AvailableHero(
  * One control, one row, so the choice reads as a mode of the same chart.
  */
 /** One small pill of the month's own arithmetic: the day it is, or the days left to payday. */
+
+/**
+ * نبض الشهر: three figures that say how the month is going rather than how big it is —
+ * what left today, what an average day has cost, and how many days are left in it.
+ */
+@Composable
+private fun MonthPulse(state: DashboardUiState) {
+    val shape = RoundedCornerShape(HazmnyRadii.card)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SurfaceWhite)
+            .padding(horizontal = HazmnySpacing.md, vertical = HazmnySpacing.sm)
+            .testTag("month-pulse")
+    ) {
+        Text(
+            text = stringResource(R.string.dashboard_pulse_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = HazmnyColors.TextPrimary
+        )
+        Spacer(Modifier.height(HazmnySpacing.xs))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            PulseStat(
+                label = stringResource(R.string.dashboard_pulse_last_today),
+                value = formatPiastres(state.lastTodayPiastres),
+                tag = "pulse-last-today",
+                modifier = Modifier.weight(1f)
+            )
+            PulseStat(
+                label = stringResource(R.string.dashboard_pulse_average),
+                value = formatPiastres(state.averagePerDayPiastres),
+                tag = "pulse-average",
+                modifier = Modifier.weight(1f)
+            )
+            PulseStat(
+                label = stringResource(R.string.dashboard_pulse_days_left),
+                value = if (state.daysToPayday >= 0) formatNumber(state.daysToPayday) else "—",
+                tag = "pulse-days-left",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulseStat(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+        Spacer(Modifier.height(2.dp))
+        MoneyText(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            color = HazmnyColors.TextPrimary,
+            modifier = Modifier.testTag(tag)
+        )
+    }
+}
+
 @Composable
 private fun PeriodChip(text: String, tint: Color, textColor: Color, tag: String) {
     Text(

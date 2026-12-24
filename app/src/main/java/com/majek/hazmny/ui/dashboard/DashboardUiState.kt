@@ -96,6 +96,9 @@ data class DashboardUiState(
     val periodLengthDays: Int = 0,
     /** Days left until the next payday; -1 when the month has no window on screen. */
     val daysToPayday: Int = -1,
+    /** What left today, and what an average day of this month has cost so far. */
+    val lastTodayPiastres: Long = 0L,
+    val averagePerDayPiastres: Long = 0L,
     val nextMonth: Int = 1,
     val nextYear: Int = 2026,
 
