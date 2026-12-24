@@ -202,6 +202,7 @@ class LiveWalkthroughTest {
                 rule.onNodeWithTag("dashboard-list").performSemanticsAction(
                     androidx.compose.ui.semantics.SemanticsActions.ScrollBy
                 ) { it(0f, step) }
+                true
             }.getOrDefault(false)
             rule.waitForIdle()
             settle()
