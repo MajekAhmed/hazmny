@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
 import com.majek.hazmny.data.database.entities.MonthOnlinePayment
 import java.time.LocalDate
 
@@ -94,6 +95,38 @@ interface MonthOnlinePaymentDao {
         """
     )
     suspend fun getPaidByEnvelope(monthId: Long): List<EnvelopeChargedTotal>
+
+    /** الفواتير المدفوعة المتحوّلة على ظرف، على مدى شهور، بنفس شكل مصروف الظرف. */
+    @Query(
+        """
+        SELECT e.name AS name, SUM(p.amount_paid) AS spent
+        FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        INNER JOIN Month m ON m.id = p.month_id
+        INNER JOIN Envelope e ON e.id = o.envelope_id
+        WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND p.is_paid = 1 AND e.deleted_at IS NULL
+        GROUP BY o.envelope_id, e.name
+        """
+    )
+    suspend fun getPaidByEnvelopeBetween(
+        fromKey: Int,
+        toKey: Int
+    ): List<MonthEnvelopeDao.EnvelopePeriodSpend>
+
+    /** نفس الحاجة لظرف اتحذف: بيروح لـ«بدون ظرف». */
+    @Query(
+        """
+        SELECT COALESCE(SUM(p.amount_paid), 0)
+        FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        INNER JOIN Month m ON m.id = p.month_id
+        INNER JOIN Envelope e ON e.id = o.envelope_id
+        WHERE (m.year * 100 + m.month) >= :fromKey AND (m.year * 100 + m.month) <= :toKey
+          AND p.is_paid = 1 AND e.deleted_at IS NOT NULL
+        """
+    )
+    suspend fun orphanPaidBillsBetween(fromKey: Int, toKey: Int): Long
 
     data class EnvelopeChargedTotal(
         @ColumnInfo(name = "envelopeId") val envelopeId: Long,

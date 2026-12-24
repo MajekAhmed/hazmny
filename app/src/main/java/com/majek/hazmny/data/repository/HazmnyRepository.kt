@@ -497,9 +497,12 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val toKey = end.year * 100 + end.monthValue
         return mergePeriodSpend(
             monthEnvelopeDao.getSpentByEnvelopeBetween(fromKey, toKey),
-            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey),
+            // مصروف الظرف على مدى شهور = صفوفه + بنوده المدفوعة + فواتيره المدفوعة.
+            envelopeItemDao.getPaidByEnvelopeBetween(fromKey, toKey) +
+                monthOnlinePaymentDao.getPaidByEnvelopeBetween(fromKey, toKey),
             orphan = monthEnvelopeDao.orphanEnvelopeSpendBetween(fromKey, toKey) +
-                envelopeItemDao.orphanPaidItemsBetween(fromKey, toKey)
+                envelopeItemDao.orphanPaidItemsBetween(fromKey, toKey) +
+                monthOnlinePaymentDao.orphanPaidBillsBetween(fromKey, toKey)
         )
     }
 
