@@ -1312,16 +1312,13 @@ private fun SummaryCounters(
                 tag = "kpi-envelopes"
             )
         )
-        if (due > 0L) {
+        // «على الكروت» = رصيد الكارت اللي عليه، نفس رقم تفاصيل الكارت — مش مستحق الأون لاين.
+        if (state.cardBalancePiastres > 0L) {
             add(
                 KpiSpec(
                     label = stringResource(R.string.dashboard_kpi_cards),
-                    amount = formatPiastres(due),
-                    caption = stringResource(
-                        R.string.dashboard_kpi_cards_caption,
-                        formatPiastres((due - state.onlinePaidPiastres).coerceAtLeast(0L)),
-                        formatPiastres(due)
-                    ),
+                    amount = formatPiastres(state.cardBalancePiastres),
+                    caption = "منهم مستحق الشهر ده ${formatPiastres(state.cardDueThisMonthPiastres)} · أقساط ${state.installmentsCount}",
                     tint = HazmnyHues.Blue.tint,
                     accent = HazmnyHues.Blue.base,
                     progress = cardsProgress,
@@ -1838,6 +1835,12 @@ val DashboardPreviewState = DashboardUiState(
     // بيتشال. فالرقم هنا مش صفر عشان المعاينة تفضل على الشكل المعتمد.
     installmentsOutstandingPiastres = 170_000L,
     installmentsCount = 2,
+    cardBalancePiastres = 86_000L,
+    cardDueThisMonthPiastres = 46_000L,
+    obligationsDueThisMonthPiastres = 156_000L,
+    obligationsPaidThisMonthPiastres = 60_000L,
+    obligationsCount = 9,
+    obligationsPaidCount = 4,
     cashAllocatedPiastres = PreviewMonth.cashAllocatedPiastres,
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,

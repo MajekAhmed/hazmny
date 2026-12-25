@@ -118,7 +118,7 @@ class KpiGridAlignmentTest {
         // الكارت** مش على الإحداثي المطلق، لأن الصف التاني تحت الأول بطبيعته.
         val slots = listOf(
             Triple("kpi-envelopes", "الأظرف", "2,360"),
-            Triple("kpi-cards", "على الكروت", "1,190"),
+            Triple("kpi-cards", "على الكروت", "860"),
             Triple("kpi-installments", "متبقي أقساط", "1,700")
         ).map { (tag, label, value) ->
             val card = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()

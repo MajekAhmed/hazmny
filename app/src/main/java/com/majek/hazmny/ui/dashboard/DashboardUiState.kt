@@ -38,6 +38,18 @@ data class DashboardUiState(
      */
     val orphanSpentPiastres: Long = 0L,
 
+    /** رصيد الكارت اللي عليه — نفس رقم شاشة تفاصيل الكارت، مش رقم تاني. */
+    val cardBalancePiastres: Long = 0L,
+
+    /** مستحق الشهر ده من التزامات الكارت، اللي بيتكتب تحت الرصيد. */
+    val cardDueThisMonthPiastres: Long = 0L,
+
+    /** التزامات الشهر: مستحق، مدفوع، وعددهم — نفس حساب صفحة «التزامات الشهر». */
+    val obligationsDueThisMonthPiastres: Long = 0L,
+    val obligationsPaidThisMonthPiastres: Long = 0L,
+    val obligationsCount: Int = 0,
+    val obligationsPaidCount: Int = 0,
+
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
     /** إجمالي اللي معاه في المحافظ: كاش + بنك − اللي على الكارت. */

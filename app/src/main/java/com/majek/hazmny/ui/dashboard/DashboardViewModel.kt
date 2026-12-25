@@ -98,6 +98,15 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         val card = cardSummary.card
         val cardSpent = cardSummary.usedThisMonthPiastres
         val cardBills = repository.getCardBills(month.id)
+        // التزامات الشهر من حساب واحد: نفس اللي صفحة «التزامات الشهر» وتفاصيل الكارت بيقراه.
+        val monthObligations = repository.getMonthObligations(month.id)
+        val cardObligationRows = monthObligations.rows.filter {
+            (it.source as? com.majek.hazmny.data.obligations.MonthObligations.Source.Card) != null
+        }
+        // الأقساط الشغالة = اللي لسه على الكارت ومتبقيه أكبر من صفر، مش أي التزام له تاريخ نهاية.
+        val runningInstallments = monthObligations.rows.filter {
+            it.remainingCount != null && it.remainingPiastres > 0L
+        }
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
@@ -118,8 +127,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         // stays away; after it, and while that month does not exist yet, it offers to start it.
         // أقرب قسط = اللي تاريخ نهايته أقرب. القسط مالوش يوم استحقاق في الموديل،
         // فماينفعش نقول «مستحق يوم كام»؛ بنقول آخر قسط إمتى.
-        val nearestInstallment = installmentRows
-            .mapNotNull { row -> row.endDate?.let { row to it } }
+        // أقرب قسط من نفس الأقساط الشغالة اللي فوق: اللي نهايته أقرب، ومش منتهي.
+        val nearestInstallment = runningInstallments
+            .mapNotNull { row -> row.endsOn?.let { row to it } }
             .filter { (_, end) -> !end.isBefore(today.withDayOfMonth(1)) }
             .minByOrNull { (_, end) -> end }
         val periodStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
@@ -167,13 +177,21 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             envelopesRemainingPiastres = balances.sumOf {
                 it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres
             },
-            installmentsOutstandingPiastres = installments.totalPiastres,
+            installmentsOutstandingPiastres = runningInstallments.sumOf { it.remainingPiastres },
             walletsTotalPiastres = walletsTotal,
             hasWallets = repository.walletCutOff() != null || wallets.any { it.piastres != 0L },
-            installmentsCount = installments.count,
+            installmentsCount = runningInstallments.size,
             nearestInstallmentName = nearestInstallment?.first?.name,
-            nearestInstallmentAmountPiastres = nearestInstallment?.first?.amount ?: 0L,
+            nearestInstallmentAmountPiastres = nearestInstallment?.first?.duePiastres ?: 0L,
             nearestInstallmentLastDate = nearestInstallment?.second,
+            cardBalancePiastres = cardObligationRows.sumOf {
+                if (it.remainingCount != null) it.remainingPiastres else if (it.isPaid) 0L else it.duePiastres
+            },
+            cardDueThisMonthPiastres = cardObligationRows.filter { !it.isPaid }.sumOf { it.duePiastres },
+            obligationsDueThisMonthPiastres = monthObligations.duePiastres,
+            obligationsPaidThisMonthPiastres = monthObligations.paidPiastres,
+            obligationsCount = monthObligations.count,
+            obligationsPaidCount = monthObligations.paidCount,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
             cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,
