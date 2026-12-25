@@ -150,6 +150,9 @@ object Routes {
 
     /** صفحة «التزامات الشهر»: من كارت التذكير على الرئيسية. */
     const val MonthObligations = "month_obligations"
+
+    /** تفاصيل الكارت: اللي عليه والتزاماته. */
+    const val CardDetail = "card_detail"
     const val Extra = "extra"
     const val History = "history"
 
@@ -230,6 +233,7 @@ private fun titleFor(route: String?): Int = when (route) {
 private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Installments -> Routes.Online
     Routes.MonthObligations -> Routes.Dashboard
+    Routes.CardDetail -> Routes.Dashboard
     Routes.EnvelopeDetailRoute -> Routes.Envelopes
     Routes.MonthSetup -> Routes.Envelopes
     Routes.Extra -> Routes.Dashboard
@@ -456,7 +460,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onStartNewMonth = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
-                    onOpenCard = { navController.navigate(Routes.Cards) },
+                    onOpenCard = { navController.navigate(Routes.CardDetail) },
                     onOpenWallets = { navController.navigate(Routes.Wallets) },
                     // مصروف الشهر بيفتح تبويب التاريخ، وهو نفسه شاشة المعاملات: بيفتح على
                     // الشهر الحالي من غير فلتر، مش قايمة مفلترة أو فاضية.
@@ -535,6 +539,12 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             composable(Routes.MonthObligations) {
                 com.majek.hazmny.ui.obligations.MonthObligationsRoute(
                     onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.CardDetail) {
+                com.majek.hazmny.ui.cards.CardDetailRoute(
+                    onBack = { navController.popBackStack() },
+                    onAddObligation = { navController.navigateToTab(Routes.Online) }
                 )
             }
             composable(Routes.Cards) {
