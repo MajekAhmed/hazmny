@@ -2,7 +2,8 @@ package com.majek.hazmny.data
 
 /**
  * The envelopes a brand-new install starts with, in the order the wizard's split step shows
- * them.
+ * them, and the names are the mockup's own: seven rows, no personal names, and any of them can
+ * be renamed later from the envelope screen like any other envelope.
  *
  * Nothing exists in a release build on first launch, so «وَرَّع الأظرف» had nothing to
  * distribute and «اقترح توزيع» had nothing to fill: the second step of the wizard was a dead
@@ -19,11 +20,13 @@ object StarterEnvelopes {
     data class Starter(val name: String, val icon: String)
 
     val SET: List<Starter> = listOf(
-        Starter("ظرف البيت", "home"),
-        Starter("ظرف الأكل", "restaurant"),
-        Starter("ظرف المواصلات", "car"),
-        Starter("ظرف الطوارئ", "warning"),
-        Starter("ظرف الصحة", "medical")
+        Starter("معروف البيت", "home"),
+        Starter("مواصلات", "car"),
+        Starter("طعام بره", "restaurant"),
+        Starter("مرافق", "bolt"),
+        Starter("تعليم", "school"),
+        Starter("طوارئ", "warning"),
+        Starter("مصاريف شخصية", "person")
     )
 
     val NAMES: List<String> = SET.map { it.name }

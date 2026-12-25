@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.style
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Checkroom
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
@@ -119,6 +121,8 @@ val EnvelopeIconChoices: List<Pair<String, ImageVector>> = listOf(
     "cleaning" to Icons.Rounded.CleaningServices,
     "calendar" to Icons.Rounded.Event,
     "warning" to Icons.Rounded.Warning,
+    "bolt" to Icons.Rounded.Bolt,
+    "person" to Icons.Rounded.Person,
     "favorite" to Icons.Rounded.Favorite,
     "send" to Icons.Rounded.Send
 )

@@ -1436,11 +1436,13 @@ class LiveWalkthroughTest {
         step("wizard-step-2-starter-envelopes") {
             // The strings exactly as the screen draws them (no diacritics).
             awaitText("وزّع الأظرف")
-            awaitText("ظرف البيت")
-            awaitText("ظرف الأكل")
-            awaitText("ظرف المواصلات")
-            awaitText("ظرف الطوارئ")
-            awaitText("ظرف الصحة")
+            awaitText("معروف البيت")
+            awaitText("مواصلات")
+            awaitText("طعام بره")
+            awaitText("مرافق")
+            awaitText("تعليم")
+            awaitText("طوارئ")
+            awaitText("مصاريف شخصية")
         }
         step("wizard-step-2-suggested") {
             tapText("اقترح توزيع")
@@ -1449,11 +1451,11 @@ class LiveWalkthroughTest {
             awaitText("المخصص 10,000 من 10,000")
         }
         step("wizard-step-2-last-envelope-reachable") {
-            // Five rows do not fit on one screen: the list has to scroll and the last envelope
+            // Seven rows do not fit on one screen: the list has to scroll and the last envelope
             // has to end up on screen, not hidden under the button.
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().performScrollTo()
+            rule.onAllNodesWithText("مصاريف شخصية", substring = true).onFirst().performScrollTo()
             rule.waitForIdle()
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().assertIsDisplayed()
+            rule.onAllNodesWithText("مصاريف شخصية", substring = true).onFirst().assertIsDisplayed()
         }
 
         // Leaving the wizard the way a person would: the app is usable from here.
@@ -1626,7 +1628,7 @@ class LiveWalkthroughTest {
 
         step("home-05-from-the-other-tabs") {
             tab("الأظرف")
-            awaitText("ظرف البيت")
+            awaitText("معروف البيت")
             tab("الرئيسية")
             awaitText("يوم القبض")
             openOnline()
@@ -1688,7 +1690,7 @@ class LiveWalkthroughTest {
         }
         step("backup-03-expense-150") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
@@ -1739,7 +1741,7 @@ class LiveWalkthroughTest {
             awaitText("400")
             awaitText("9,600")
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("4,660.26")
             awaitText("بقالة")
             awaitText("خضار")
@@ -1848,10 +1850,10 @@ class LiveWalkthroughTest {
         // ---------- يوم 1: 26 نوفمبر ----------
         step("journey-08-envelopes-tab") {
             tab("الأظرف")
-            awaitText("ظرف البيت")
+            awaitText("معروف البيت")
         }
         step("journey-09-open-envelope") {
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("المصاريف")
         }
         step("journey-10-day1-expense-150") {
@@ -1867,7 +1869,7 @@ class LiveWalkthroughTest {
         step("journey-11-day2-move") { setDay("120510002026.00", "5 ديسمبر") }
         step("journey-12-day2-expense-250") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
@@ -1879,7 +1881,7 @@ class LiveWalkthroughTest {
         step("journey-13-day3-move") { setDay("122010002026.00", "20 ديسمبر") }
         step("journey-14-day3-expense-100") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "100")
             runCatching { typeInto(1, "عشاء") }
@@ -1946,7 +1948,7 @@ class LiveWalkthroughTest {
             awaitSplashGone()
             toDashboard()
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("المصاريف")
             assertTrue(
                 "شهر مقفول ولسه فيه زر «إضافة مصروف»",
@@ -2058,7 +2060,7 @@ class LiveWalkthroughTest {
         // 23d. تسوية: بيعدّ اللي فاضل فعلاً، والتطبيق بيسجل الفرق كحركة لوحدها.
         step("journey-23d-envelope-reconcile") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("تسوية")
             tapText("تسوية")
             awaitText("تسوية الظرف")
@@ -2230,7 +2232,7 @@ class LiveWalkthroughTest {
         awaitSplashGone()
         toDashboard()
         tab("الأظرف")
-        awaitText("ظرف البيت")
+        awaitText("معروف البيت")
         rule.waitForIdle()
     }
 
