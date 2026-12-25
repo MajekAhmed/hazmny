@@ -73,6 +73,9 @@ class OnlineViewModel(
                         )
                     }
                     val installments = repository.getInstallments()
+                    // قايمة الأظرف للاختيار في الشيت: الظرف اختياري، واللي مش مختار بيتحمل
+                    // على الشهر نفسه.
+                    val envelopeOptions = repository.getActiveEnvelopes().map { it.id to it.name }
                     OnlineUiState(
                         isLoading = false,
                         hasMonth = true,
@@ -82,7 +85,8 @@ class OnlineViewModel(
                         rows = rows,
                         decisions = decisions,
                         installmentCount = installments.size,
-                        installmentMonthlyPiastres = installments.sumOf { it.amount }
+                        installmentMonthlyPiastres = installments.sumOf { it.amount },
+                        envelopeOptions = envelopeOptions
                     )
                 }
             } catch (error: Exception) {
@@ -103,9 +107,10 @@ class OnlineViewModel(
             categoryText = "",
             toolText = "",
             sheetError = false,
-            reminderOn = false,
+            reminderOn = true,
             reminderAtMillis = null,
-            reminderPastError = false
+            reminderPastError = false,
+            envelopeId = null
         )
     }
 
@@ -125,9 +130,21 @@ class OnlineViewModel(
                 sheetError = false,
                 reminderOn = obligation.reminderAtMillis != null,
                 reminderAtMillis = obligation.reminderAtMillis,
-                reminderPastError = false
+                reminderPastError = false,
+                envelopeId = obligation.envelopeId
             )
         }
+    }
+
+    /** الظرف اختياري: «من غير ظرف» معناها null. */
+    fun onEnvelopeChange(envelopeId: Long?) {
+        _state.value = _state.value.copy(envelopeId = envelopeId)
+    }
+
+    private fun monthStartReminder(): Long {
+        val firstOfNextMonth = java.time.LocalDate.now().withDayOfMonth(1).plusMonths(1)
+        return firstOfNextMonth.atTime(9, 0)
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
     fun dismissSheet() {
@@ -208,14 +225,8 @@ class OnlineViewModel(
             _state.value = current.copy(sheetError = true)
             return
         }
-        val reminderAt = if (current.reminderOn) current.reminderAtMillis else null
-        if (current.reminderOn &&
-            (reminderAt == null || reminderAt <= System.currentTimeMillis())
-        ) {
-            // A moment that has gone by cannot ring, so it is not saved as one.
-            _state.value = current.copy(reminderPastError = true)
-            return
-        }
+        // «يفكرني أول الشهر»: أول يوم في الشهر الجاي الساعة ٩. مش تاريخ وساعة بيختارهم.
+        val reminderAt = if (current.reminderOn) monthStartReminder() else null
         viewModelScope.launch {
             try {
                 val savedId = if (current.editingObligationId == null) {
@@ -224,7 +235,8 @@ class OnlineViewModel(
                         amountPiastres = amount,
                         category = current.categoryText,
                         paymentTool = current.toolText,
-                        reminderAtMillis = reminderAt
+                        reminderAtMillis = reminderAt,
+                        envelopeId = current.envelopeId
                     )
                 } else {
                     repository.updateOnlineObligation(
@@ -233,7 +245,8 @@ class OnlineViewModel(
                         amountPiastres = amount,
                         category = current.categoryText,
                         paymentTool = current.toolText,
-                        reminderAtMillis = reminderAt
+                        reminderAtMillis = reminderAt,
+                        envelopeId = current.envelopeId
                     )
                     current.editingObligationId
                 }

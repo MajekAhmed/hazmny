@@ -51,7 +51,11 @@ data class OnlineUiState(
     val toolText: String = "",
     val sheetError: Boolean = false,
     /** The reminder: off, or on with the exact moment he picked. */
-    val reminderOn: Boolean = false,
+    /** «يفكرني أول الشهر»: سويتش واحد بدل تاريخ وساعة. */
+    val reminderOn: Boolean = true,
+    /** الظرف اللي الالتزام بيتحمّله في الميزانية، أو null لمن غير ظرف. */
+    val envelopeId: Long? = null,
+    val envelopeOptions: List<Pair<Long, String>> = emptyList(),
     val reminderAtMillis: Long? = null,
     /** He picked a moment that has already gone by; the sheet says so instead of saving it. */
     val reminderPastError: Boolean = false,

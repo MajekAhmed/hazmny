@@ -1061,6 +1061,7 @@ private fun OnlineRoute(onOpenInstallments: () -> Unit = {}) {
         onToolChange = viewModel::onToolChange,
         onSaveObligation = viewModel::saveObligation,
         onReminderToggle = viewModel::toggleReminder,
+        onEnvelopeChange = viewModel::onEnvelopeChange,
         onReminderDate = viewModel::setReminderDate,
         onReminderTime = viewModel::setReminderTime,
         onUndoDelete = viewModel::undoDelete,
