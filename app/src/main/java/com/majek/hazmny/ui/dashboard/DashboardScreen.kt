@@ -1037,7 +1037,8 @@ private fun SpendingDonut(
 private fun CardStrip(state: DashboardUiState, onOpenCard: () -> Unit = {}) {
     val shape = RoundedCornerShape(HazmnyRadii.card)
     val limit = state.cardLimitPiastres
-    val used = state.cardSpentPiastres
+    // نفس رقم كارت «على الكروت» وتفاصيل الكارت: اللي عليه، مش مصروف الشهر على الكارت.
+    val used = state.cardBalancePiastres
     val progress = if (limit != null && limit > 0L) {
         (used.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
     } else 0f
