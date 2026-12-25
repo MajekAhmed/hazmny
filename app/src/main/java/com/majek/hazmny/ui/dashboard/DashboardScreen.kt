@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -561,8 +562,10 @@ private fun MonthPulse(state: DashboardUiState, locale: Locale) {
             PulseStat(
                 label = stringResource(R.string.dashboard_pulse_today),
                 value = formatPiastres(state.todaySpentPiastres),
-                caption = stringResource(
-                    R.string.dashboard_pulse_today_count,
+                // عدد الحركات بيتصرّف: «حركة واحدة»، «حركتين»، «٥ حركات».
+                caption = pluralStringResource(
+                    R.plurals.dashboard_pulse_today_count,
+                    state.todayCount,
                     formatNumber(state.todayCount)
                 ),
                 tag = "pulse-today",

@@ -532,7 +532,14 @@
     <string name="dashboard_pulse_updated_at">آخر تحديث %1$s</string>
     <string name="dashboard_pulse_updated">آخر تحديث النهارده</string>
     <string name="dashboard_pulse_today">مصروف النهارده</string>
-    <string name="dashboard_pulse_today_count">%1$s حركات</string>
+    <plurals name="dashboard_pulse_today_count">
+        <item quantity="zero">مفيش حركة</item>
+        <item quantity="one">حركة واحدة</item>
+        <item quantity="two">حركتين</item>
+        <item quantity="few">%1$s حركات</item>
+        <item quantity="many">%1$s حركة</item>
+        <item quantity="other">%1$s حركة</item>
+    </plurals>
     <string name="dashboard_pulse_average_from">من %1$s</string>
     <string name="dashboard_pulse_top">أعلى حركة</string>
     <string name="dashboard_pulse_top_empty">مفيش حركة النهارده</string>

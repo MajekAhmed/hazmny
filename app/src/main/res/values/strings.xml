@@ -519,7 +519,10 @@
     <string name="dashboard_pulse_updated_at">Updated %1$s</string>
     <string name="dashboard_pulse_updated">Updated today</string>
     <string name="dashboard_pulse_today">Spent today</string>
-    <string name="dashboard_pulse_today_count">%1$s movements</string>
+    <plurals name="dashboard_pulse_today_count">
+        <item quantity="one">%1$s movement</item>
+        <item quantity="other">%1$s movements</item>
+    </plurals>
     <string name="dashboard_pulse_average_from">of %1$s</string>
     <string name="dashboard_pulse_top">Largest spend</string>
     <string name="dashboard_pulse_top_empty">Nothing spent today</string>
