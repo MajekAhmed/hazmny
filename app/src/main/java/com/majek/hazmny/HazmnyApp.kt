@@ -37,9 +37,6 @@ class HazmnyApp : Application() {
                 if (BuildConfig.DEBUG) {
                     repository.seedDemoDataIfEmpty()
                 }
-                // توزيع ماجيك: كل التزام بند جوه ظرفه. آمن على كل تشغيل، وبياخد اللي لسه
-                // بره الأظرف بس.
-                repository.applyEnvelopeDistribution()
                 // His name and photo go into the data once, so a backup carries them.
                 com.majek.hazmny.data.prefs.ProfileStore.seedIfMissing(this@HazmnyApp, repository)
             } catch (error: Throwable) {
