@@ -34,6 +34,9 @@ class LegacyBackupRestoreTest {
 
     @After
     fun tearDown() {
+        // Close the connection before letting go of the instance: a database left open here
+        // locks the file for whatever test runs next.
+        if (::database.isInitialized) database.close()
         AppDatabase.destroyInstance()
         HazmnyRepository.destroyInstance()
     }
