@@ -158,7 +158,13 @@ fun OnlineScreen(
                         )
                     }
                 }
-                item { SummaryCard(state) }
+                // كارت الملخص بيتكلم عن اللي لسه بره الأظرف بس: الباقي بيتدفع من جوه ظرفه.
+                if (state.outsideRows.isNotEmpty()) {
+                    item { SummaryCard(state) }
+                }
+                if (state.decisions.isNotEmpty()) {
+                    item { MergeDecisionCard(state.decisions) }
+                }
                 item {
                     InstallmentsEntryCard(
                         count = state.installmentCount,
@@ -219,6 +225,64 @@ fun OnlineScreen(
                     bottom = FabInsets.ListBottomPadding
                 )
         )
+    }
+}
+
+/**
+ * «محتاج قرار»: فاتورة أون لاين اسمها زي بند جوه ظرف، والمبلغ مختلف.
+ *
+ * التطبيق سابها زي ما هي ومغيّرش رقم من نفسه — السطر بيقول الرقمين والقرار لماجيك.
+ * بتظهر بس لما يكون فيه اختلاف، فالشهر اللي كل حاجة فيه متطابقة بيفضل زي الديزاين.
+ */
+@Composable
+private fun MergeDecisionCard(decisions: List<MergeDecisionRow>) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.RemainingLight)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("merge-decisions")
+    ) {
+        Text(
+            text = stringResource(R.string.merge_decision_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = HazmnyColors.Amber
+        )
+        Text(
+            text = stringResource(R.string.merge_decision_body),
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+        decisions.forEach { decision ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = decision.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Text(
+                text = stringResource(
+                    R.string.merge_decision_online,
+                    formatPiastres(decision.onlineAmountPiastres)
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary
+            )
+            Text(
+                text = stringResource(
+                    R.string.merge_decision_envelope,
+                    decision.envelopeName,
+                    formatPiastres(decision.envelopeAmountPiastres)
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
     }
 }
 
@@ -724,14 +788,31 @@ private fun OnlineCard(
                 fontWeight = FontWeight.Bold,
                 color = HazmnyColors.TextPrimary
             )
-            MoneyText(
-                text = formatPiastres(row.amountPiastres),
-                style = MaterialTheme.typography.bodyMedium,
-                color = HazmnyColors.TextSecondary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MoneyText(
+                    text = formatPiastres(row.amountPiastres),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary
+                )
+                row.envelopeName?.let { envelope ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = envelope,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazmnyColors.BlueAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(HazmnyColors.OnlineLight)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        PaidSwitch(isPaid = row.isPaid, enabled = enabled, onToggle = onTogglePaid)
+        // «مسدد» بتتعلّم من جوه الظرف لما الالتزام يبقى جواه: مصدر واحد للفلوس.
+        if (row.envelopeName == null) {
+            Spacer(Modifier.width(10.dp))
+            PaidSwitch(isPaid = row.isPaid, enabled = enabled, onToggle = onTogglePaid)
+        }
     }
 }
 

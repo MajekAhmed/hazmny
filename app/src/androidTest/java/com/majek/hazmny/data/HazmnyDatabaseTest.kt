@@ -208,26 +208,20 @@ class HazmnyDatabaseTest {
         // against an older sample set and quietly stopped matching it.
         // onlineDue is everything due online this month, paid or not - the same figure
         // the dashboard's "أون لاين" card and the online tab's total show.
-        assertEquals(
-            DemoData.obligations.sumOf { it.amount },
-            summary.onlineDue
-        )
-        assertEquals(
-            DemoData.obligations.filter { it.paidThisMonth }.sumOf { it.amount },
-            summary.onlinePaid
-        )
-        assertEquals(
-            DemoData.obligations.count { it.paidThisMonth },
-            summary.onlinePaidCount
-        )
-        assertEquals(DemoData.obligations.size, summary.onlineTotalCount)
+        // بعد التوزيع: الأون لاين هو اللي لسه بره الأظرف بس (الأقساط اللي من غير ظرف)،
+        // وكل التزام ليه ظرف بقى بيتحسب جوه ظرفه.
+        val outside = DemoData.obligations.filter { it.envelope == null }
+        assertEquals(outside.sumOf { it.amount }, summary.onlineDue)
+        assertEquals(outside.filter { it.paidThisMonth }.sumOf { it.amount }, summary.onlinePaid)
+        assertEquals(outside.count { it.paidThisMonth }, summary.onlinePaidCount)
+        assertEquals(outside.size, summary.onlineTotalCount)
         assertEquals(
             DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.cashAllocated
         )
         assertEquals(0L, summary.cashSpent)
         assertEquals(
-            DemoData.SALARY_PIASTRES - DemoData.obligations.sumOf { it.amount } -
+            DemoData.SALARY_PIASTRES - outside.sumOf { it.amount } -
                 DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.remaining
         )

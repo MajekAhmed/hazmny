@@ -23,6 +23,17 @@ data class ItemRow(
     val isPaid: Boolean
 )
 
+/**
+ * بند بيتكرر كل شهر جوه الظرف: هو نفسه التزام متحوّل على الظرف.
+ * [id] هو صف الشهر اللي بيتعلم مدفوع.
+ */
+data class RecurringRow(
+    val id: Long,
+    val name: String,
+    val amountPiastres: Long,
+    val isPaid: Boolean
+)
+
 /** State of screen 4 — تفاصيل الظرف. */
 data class EnvelopeDetailUiState(
     val isLoading: Boolean = true,
@@ -40,6 +51,8 @@ data class EnvelopeDetailUiState(
      */
     val kind: String = "items",
     val items: List<ItemRow> = emptyList(),
+    /** بنود متكررة: فواتير متحوّلة على الظرف، بتتولد كل شهر غير مدفوعة. */
+    val recurringItems: List<RecurringRow> = emptyList(),
     val entries: List<ExpenseRow> = emptyList(),
     // The بند sheet: closed, creating, or editing one row.
     val isItemSheetOpen: Boolean = false,

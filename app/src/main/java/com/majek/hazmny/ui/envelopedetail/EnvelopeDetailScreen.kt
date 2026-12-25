@@ -79,6 +79,8 @@ fun EnvelopeDetailScreen(
     onAddItem: () -> Unit = {},
     onItemClick: (Long) -> Unit = {},
     onToggleItemPaid: (Long) -> Unit = {},
+    /** «مسدد» على بند متكرر: بيتكتب على صف الشهر، مش على التعريف. */
+    onToggleRecurringPaid: (Long) -> Unit = {},
     onDismissItemSheet: () -> Unit = {},
     onItemNameChange: (String) -> Unit = {},
     onItemAmountChange: (String) -> Unit = {},
@@ -168,12 +170,13 @@ fun EnvelopeDetailScreen(
                                 color = HazmnyColors.TextPrimary,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (state.items.isNotEmpty()) {
+                            val itemsCount = state.items.size + state.recurringItems.size
+                            if (itemsCount > 0) {
                                 Text(
                                     text = pluralStringResource(
                                         R.plurals.items_count,
-                                        state.items.size,
-                                        formatNumber(state.items.size)
+                                        itemsCount,
+                                        formatNumber(itemsCount)
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = HazmnyColors.TextSecondary
@@ -181,7 +184,7 @@ fun EnvelopeDetailScreen(
                             }
                         }
                     }
-                    if (state.items.isEmpty()) {
+                    if (state.items.isEmpty() && state.recurringItems.isEmpty()) {
                         item {
                             Text(
                                 text = stringResource(R.string.items_empty),
@@ -193,6 +196,16 @@ fun EnvelopeDetailScreen(
                             )
                         }
                     } else {
+                        // البنود المتكررة الأول: دي اللي ماجيك بيدخل الظرف عشانها كل شهر.
+                        items(state.recurringItems, key = { "recurring-" + it.id }) { item ->
+                            RecurringItemCard(
+                                name = item.name,
+                                amountPiastres = item.amountPiastres,
+                                isPaid = item.isPaid,
+                                enabled = !state.isMonthClosed,
+                                onTogglePaid = { onToggleRecurringPaid(item.id) }
+                            )
+                        }
                         items(state.items, key = { "item-" + it.id }) { item ->
                             ItemCard(
                                 item = item,
@@ -549,6 +562,58 @@ private fun ItemCard(
             enabled = enabled,
             onToggle = onTogglePaid
         )
+    }
+}
+
+/**
+ * بند متكرر: زي كارت البند بالظبط، وبفرق واحد — شيب صغير «كل شهر» بيقول إنه مش بند
+ * الشهر ده لوحده، وإنه بيتولد تاني الشهر الجاي غير مدفوع.
+ */
+@Composable
+private fun RecurringItemCard(
+    name: String,
+    amountPiastres: Long,
+    isPaid: Boolean,
+    enabled: Boolean,
+    onTogglePaid: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.SurfaceWhite)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = HazmnyColors.TextPrimary
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.item_recurring),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.BlueAccent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(HazmnyColors.OnlineLight)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+            MoneyText(
+                text = formatPiastres(amountPiastres),
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        PaidSwitch(isPaid = isPaid, enabled = enabled, onToggle = onTogglePaid)
     }
 }
 

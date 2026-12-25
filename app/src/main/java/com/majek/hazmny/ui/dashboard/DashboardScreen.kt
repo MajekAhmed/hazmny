@@ -313,30 +313,48 @@ private fun AvailableHero(
     val available = state.remainingPiastres.coerceAtLeast(0L)
     val freePercent = if (salary > 0L) ((available * 100) / salary).toInt() else 0
 
-    // Four parts of one salary. Each one is a figure the app already computes; the bar
-    // only shows how they sit next to each other.
-    val parts = listOf(
-        Triple(
-            HazmnyHues.Navy.base,
-            stringResource(R.string.dashboard_legend_envelopes),
-            state.cashAllocatedPiastres.coerceAtLeast(0L)
-        ),
-        Triple(
-            HazmnyHues.Blue.base,
-            stringResource(R.string.dashboard_legend_online),
-            state.onlineDuePiastres.coerceAtLeast(0L)
-        ),
-        Triple(
-            HazmnyHues.Orange.base,
-            stringResource(R.string.dashboard_legend_extra),
-            state.extraSpentPiastres.coerceAtLeast(0L)
-        ),
-        Triple(
-            HazmnyHues.Green.base,
-            stringResource(R.string.dashboard_legend_available),
-            available
+    // أجزاء الراتب. الجزء اللي عدده صفر مش بيتحسب ومش بيتكتب: بعد ما كل التزام بقى جوه
+    // ظرفه، «التزامات» بقى صفر في الشهور اللي كل حاجة فيها متوزّعة، والأسطورة بتقرأ
+    // «أظرف + إضافي + متاح» زي ما ماجيك وصف.
+    val parts = buildList {
+        val envelopes = state.cashAllocatedPiastres.coerceAtLeast(0L)
+        val online = state.onlineDuePiastres.coerceAtLeast(0L)
+        val extra = state.extraSpentPiastres.coerceAtLeast(0L)
+        if (envelopes > 0L) {
+            add(
+                Triple(
+                    HazmnyHues.Navy.base,
+                    stringResource(R.string.dashboard_legend_envelopes),
+                    envelopes
+                )
+            )
+        }
+        if (online > 0L) {
+            add(
+                Triple(
+                    HazmnyHues.Blue.base,
+                    stringResource(R.string.dashboard_legend_online),
+                    online
+                )
+            )
+        }
+        if (extra > 0L) {
+            add(
+                Triple(
+                    HazmnyHues.Orange.base,
+                    stringResource(R.string.dashboard_legend_extra),
+                    extra
+                )
+            )
+        }
+        add(
+            Triple(
+                HazmnyHues.Green.base,
+                stringResource(R.string.dashboard_legend_available),
+                available
+            )
         )
-    )
+    }
     val total = parts.sumOf { it.third }.coerceAtLeast(1L)
 
     Column(

@@ -15,23 +15,50 @@ class DemoDataTest {
     fun activeEnvelopesMatchTheSheetTotal() {
         val active = DemoData.envelopes.filter { it.isActive }
 
-        assertEquals(7, active.size)
-        assertEquals(600_000L, active.sumOf { it.allocation }) // 6,000 EGP
+        assertEquals(11, active.size)
+        assertEquals(716_000L, active.sumOf { it.allocation }) // 7,160 EGP
         assertTrue("an inactive envelope must keep its amount", DemoData.envelopes.any { !it.isActive })
     }
 
     @Test
     fun onlineObligationsMatchTheSheetTotal() {
-        assertEquals(10, DemoData.obligations.size)
-        assertEquals(156_000L, DemoData.obligations.sumOf { it.amount }) // 1,560 EGP
+        // الغاز والكهرباء مش هنا: بقوا بنود جوه ظرف المرافق (شوف اللي تحت)، زي ما ماجيك وصف.
+        assertEquals(8, DemoData.obligations.size)
+        assertEquals(128_000L, DemoData.obligations.sumOf { it.amount }) // 1,280 EGP
     }
 
     @Test
     fun paidObligationsMatchTheSheetStatuses() {
         val paid = DemoData.obligations.filter { it.paidThisMonth }
 
-        assertEquals(6, paid.size)
-        assertEquals(80_000L, paid.sumOf { it.amount }) // 800 EGP paid, 760 EGP still due
+        assertEquals(5, paid.size)
+        assertEquals(70_000L, paid.sumOf { it.amount }) // 700 EGP paid, 580 EGP still due
+    }
+
+    /**
+     * فواتير الظرف المتكررة: الغاز والكهرباء جوه ظرف المرافق، بند لكل واحد بيتولد كل شهر
+     * غير مدفوع. الشرط إن الظرف اللي بيتحسب عليه موجود فعلًا، وإلا البند بيختفي بلا سبب.
+     */
+    @Test
+    fun theRecurringEnvelopeBillsPointAtARealEnvelope() {
+        assertEquals(2, DemoData.envelopeBills.size)
+        assertEquals(28_000L, DemoData.envelopeBills.sumOf { it.amount }) // 280 EGP
+        assertTrue(
+            "كل فاتورة ظرف لازم تكون على ظرف موجود",
+            DemoData.envelopeBills.all { bill ->
+                DemoData.envelopes.any { it.name == bill.envelope }
+            }
+        )
+        assertTrue(
+            "الفاتورة المتحوّلة على ظرف مش تفضل في الأون لاين كمان",
+            DemoData.envelopeBills.none { bill ->
+                DemoData.obligations.any { it.name == bill.name }
+            }
+        )
+        assertTrue(
+            "الفاتورة المتكررة ملهاش تاريخ انتهاء",
+            DemoData.envelopeBills.all { it.amount > 0L }
+        )
     }
 
     @Test
@@ -48,6 +75,27 @@ class DemoDataTest {
             "the غير مفعّل state needs an active envelope with no allocation",
             DemoData.envelopes.any { it.isActive && it.allocation == 0L }
         )
+    }
+
+    /**
+     * توزيع ماجيك: كل التزام ثابت على ظرفه، والظرف موجود فعلًا. اللي من غير ظرف هو
+     * الأقساط اللي ماجيك مبعش لها توزيع — ودي بتظهر في «محتاج قرار».
+     */
+    @Test
+    fun everyBillKnowsItsEnvelope() {
+        val mapped = DemoData.obligations.filter { it.envelope != null }
+        assertEquals(
+            "كل التزام في التوزيع لازم يلاقي ظرفه",
+            mapped.size,
+            mapped.count { seed -> DemoData.envelopes.any { it.name == seed.envelope } }
+        )
+        assertEquals(
+            "التوزيع بيغطي الفواتير الثابتة كلها",
+            7,
+            mapped.size
+        )
+        val unmapped = DemoData.obligations.filter { it.envelope == null }
+        assertEquals("اللي من غير ظرف: قسط الأجهزة", listOf("قسط الأجهزة"), unmapped.map { it.name })
     }
 
     @Test

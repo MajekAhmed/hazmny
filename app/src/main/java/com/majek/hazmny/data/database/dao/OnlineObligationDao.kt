@@ -1,5 +1,6 @@
 package com.majek.hazmny.data.database.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -49,4 +50,33 @@ interface OnlineObligationDao {
      */
     @Query("SELECT * FROM OnlineObligation")
     suspend fun getAllForBackup(): List<OnlineObligation>
+
+    /**
+     * «محتاج قرار»: فاتورة اسمها زي بند جوه ظرف في الشهر ده، بس المبلغ مختلف.
+     *
+     * الترقية مبتلمسش الصفوف دي — بندوها بالفلوس اللي هو كتبها، والاختيار له هو. الصف
+     * بيرجع بالرقمين مع بعض عشان الشاشة تقولهم في سطر واحد.
+     */
+    @Query(
+        "SELECT o.id AS obligationId, o.name AS name, o.amount AS onlineAmount, " +
+            "i.amount AS envelopeAmount, e.name AS envelopeName " +
+            "FROM OnlineObligation o " +
+            "INNER JOIN EnvelopeItem i ON i.name = o.name AND i.deleted_at IS NULL " +
+            "AND i.amount <> o.amount " +
+            "INNER JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
+            "AND me.month_id = :monthId " +
+            "INNER JOIN Envelope e ON e.id = me.envelope_id AND e.deleted_at IS NULL " +
+            "WHERE o.envelope_id IS NULL AND o.deleted_at IS NULL AND o.end_date IS NULL " +
+            "AND o.is_active = 1 " +
+            "GROUP BY o.id ORDER BY o.name ASC"
+    )
+    suspend fun getMergeDecisions(monthId: Long): List<MergeDecisionRow>
+
+    data class MergeDecisionRow(
+        @ColumnInfo(name = "obligationId") val obligationId: Long,
+        val name: String,
+        @ColumnInfo(name = "onlineAmount") val onlineAmount: Long,
+        @ColumnInfo(name = "envelopeAmount") val envelopeAmount: Long,
+        @ColumnInfo(name = "envelopeName") val envelopeName: String
+    )
 }

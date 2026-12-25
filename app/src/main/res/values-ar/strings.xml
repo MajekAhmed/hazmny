@@ -2,7 +2,7 @@
     <string name="app_name">حزمني</string>
     <string name="dashboard">الرئيسية</string>
     <string name="envelopes">الأظرف</string>
-    <string name="online">الأون لاين</string>
+    <string name="online">الالتزامات</string>
     <string name="history">الحركات</string>
     <string name="settings">الإعدادات</string>
     <string name="add_expense">إضافة مصروف</string>
@@ -82,6 +82,11 @@
     <string name="item_add">إضافة بند</string>
     <string name="item_name">اسم البند</string>
     <string name="item_amount">القيمة</string>
+    <string name="item_recurring">كل شهر</string>
+    <string name="merge_decision_title">محتاج قرار</string>
+    <string name="merge_decision_body">فواتير ليها نفس اسم بند جوه ظرف، والمبلغ مختلف. سبتها زي ما هي — راجع المبلغ فيهم.</string>
+    <string name="merge_decision_online">في الالتزامات: %1$s</string>
+    <string name="merge_decision_envelope">جوه %1$s: %2$s</string>
     <string name="item_paid">تم الدفع</string>
     <string name="item_unpaid">غير مدفوع</string>
     <string name="item_paid_switch">مسدد</string>
@@ -123,10 +128,10 @@
     <string name="language_english">English</string>
     <string name="back">رجوع</string>
 
-    <string name="online_due">إجمالي أون لاين</string>
+    <string name="online_due">إجمالي الالتزامات</string>
     <string name="online_paid">مدفوع</string>
-    <string name="online_remaining">متبقي أون لاين</string>
-    <string name="online_empty">مفيش أون لاين في الشهر ده</string>
+    <string name="online_remaining">متبقي التزامات</string>
+    <string name="online_empty">مفيش التزامات الشهر ده</string>
     <plurals name="online_paid_count">
         <item quantity="zero">مدفوع 0 من %2$s</item>
         <item quantity="one">مدفوع واحد من %2$s</item>

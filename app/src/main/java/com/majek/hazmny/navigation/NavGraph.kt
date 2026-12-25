@@ -1142,6 +1142,7 @@ private fun EnvelopeDetailRoute(
         onAddItem = viewModel::openNewItem,
         onItemClick = viewModel::openItem,
         onToggleItemPaid = viewModel::toggleItemPaid,
+        onToggleRecurringPaid = viewModel::toggleRecurringPaid,
         onDismissItemSheet = viewModel::dismissItemSheet,
         onItemNameChange = viewModel::onItemNameChange,
         onItemAmountChange = viewModel::onItemAmountChange,

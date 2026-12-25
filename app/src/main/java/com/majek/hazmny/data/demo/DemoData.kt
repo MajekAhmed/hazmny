@@ -31,33 +31,64 @@ object DemoData {
         val amount: Long,
         val category: String,
         val paymentTool: String,
-        val paidThisMonth: Boolean
+        val paidThisMonth: Boolean,
+        /** الظرف اللي بيتخصم منه، بتوزيع ماجيك. null = لسه محتاج قرار. */
+        val envelope: String? = null
     )
 
-    /** Seven active envelopes, one of them at zero, plus one inactive. */
+    /**
+     * الأظرف اللي ماجيك وزّع عليها التزاماته: المرافق، تكنولوجيا، الصحة، السيارة،
+     * صدقة جارية، جمعيات. الأربعة الأخيرة اتعملوا في التوزيع ده، و«ظرف جمعيات» سايبه
+     * على صفر عشان حالة «غير مفعّل» تفضل ظاهرة في الرندر.
+     */
     val envelopes = listOf(
         EnvelopeSeed("ظرف مصروف البيت", 300_000L, true, 1),
-        EnvelopeSeed("ظرف المرافق", 60_000L, true, 2),
+        EnvelopeSeed("ظرف المرافق", 88_000L, true, 2),
         EnvelopeSeed("ظرف المواصلات", 80_000L, true, 3),
         EnvelopeSeed("ظرف الطعام خارج المنزل", 50_000L, true, 4),
         EnvelopeSeed("ظرف الطوارئ", 40_000L, true, 5),
         EnvelopeSeed("ظرف التعليم", 70_000L, true, 6),
-        EnvelopeSeed("ظرف الصحة", 0L, true, 7),
-        EnvelopeSeed("ظرف السفر", 50_000L, false, 8)
+        EnvelopeSeed("ظرف الصحة", 25_000L, true, 7),
+        EnvelopeSeed("ظرف السفر", 50_000L, false, 8),
+        EnvelopeSeed("ظرف تكنولوجيا", 41_000L, true, 9),
+        EnvelopeSeed("ظرف السيارة", 12_000L, true, 10),
+        EnvelopeSeed("ظرف جمعيات", 0L, true, 11),
+        EnvelopeSeed("ظرف صدقة جارية", 10_000L, true, 12)
     )
 
-    /** Sample online obligations: generic names, round amounts. */
+    /**
+     * الالتزامات الثابتة، كل واحد على ظرفه بتوزيع ماجيك. «قسط الأجهزة» هو الوحيد اللي
+     * ماجيك مبعش له ظرف لحد الآن، فبيظهر في «محتاج قرار» برقمه.
+     */
     val obligations = listOf(
-        ObligationSeed("اشتراك الإنترنت", 20_000L, "اتصالات", "حساب بنكي", true),
-        ObligationSeed("باقة الموبايل", 15_000L, "اتصالات", "حساب بنكي", true),
-        ObligationSeed("قسط الأجهزة", 40_000L, "مشتريات منزلية", "كارت المشتريات", false),
-        ObligationSeed("تأمين طبي", 25_000L, "تأمين", "حساب بنكي", true),
-        ObligationSeed("اشتراك تطبيقات", 6_000L, "اشتراكات", "كارت المشتريات", false),
-        ObligationSeed("غاز", 10_000L, "مرافق", "نقدي", true),
-        ObligationSeed("كهرباء", 18_000L, "مرافق", "حساب بنكي", false),
-        ObligationSeed("صدقة شهرية", 10_000L, "صدقة", "حساب بنكي", true),
-        ObligationSeed("جمعية العائلة", 0L, "جمعية", "حساب بنكي", true),
-        ObligationSeed("صيانة السيارة", 12_000L, "صيانة", "نقدي", false)
+        ObligationSeed("اشتراك الإنترنت", 20_000L, "اتصالات", "حساب بنكي", true, "ظرف تكنولوجيا"),
+        ObligationSeed("باقة الموبايل", 15_000L, "اتصالات", "حساب بنكي", true, "ظرف تكنولوجيا"),
+        ObligationSeed("قسط الأجهزة", 40_000L, "مشتريات منزلية", "كارت المشتريات", false, null),
+        ObligationSeed("تأمين طبي", 25_000L, "تأمين", "حساب بنكي", true, "ظرف الصحة"),
+        ObligationSeed("اشتراك تطبيقات", 6_000L, "اشتراكات", "كارت المشتريات", false, "ظرف تكنولوجيا"),
+        ObligationSeed("صدقة شهرية", 10_000L, "صدقة", "حساب بنكي", true, "ظرف صدقة جارية"),
+        ObligationSeed("جمعية العائلة", 0L, "جمعية", "حساب بنكي", true, "ظرف جمعيات"),
+        ObligationSeed("صيانة السيارة", 12_000L, "صيانة", "نقدي", false, "ظرف السيارة")
+    )
+
+    /**
+     * فواتير متكررة بتتخصم من ظرف، زي ما ماجيك وصف: الغاز والكهرباء جوه ظرف المرافق.
+     *
+     * مش من الأون لاين: بيتولّد لها بند جوه الظرف كل شهر غير مدفوع، وهو بيعلمه مسدد لما
+     * يدفع. ونفس الشيء ينطبق على تمارين عليا جوه ظرف عليا.
+     */
+    data class EnvelopeBillSeed(
+        val name: String,
+        val amount: Long,
+        val category: String,
+        val paymentTool: String,
+        /** The envelope it is charged to, by the name the envelopes list uses. */
+        val envelope: String
+    )
+
+    val envelopeBills = listOf(
+        EnvelopeBillSeed("غاز", 10_000L, "مرافق", "نقدي", "ظرف المرافق"),
+        EnvelopeBillSeed("كهرباء", 18_000L, "مرافق", "حساب بنكي", "ظرف المرافق")
     )
 
     /**

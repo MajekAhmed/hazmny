@@ -35,7 +35,7 @@ interface MonthOnlinePaymentDao {
                o.name AS obligation_name, o.amount AS obligation_amount
         FROM MonthOnlinePayment mop
         JOIN OnlineObligation o ON mop.obligation_id = o.id
-        WHERE mop.month_id = :monthId
+        WHERE mop.month_id = :monthId AND o.envelope_id IS NULL
         ORDER BY o.priority DESC, o.name ASC
         """
     )
@@ -95,6 +95,33 @@ interface MonthOnlinePaymentDao {
         """
     )
     suspend fun getPaidByEnvelope(monthId: Long): List<EnvelopeChargedTotal>
+
+    /**
+     * بنود الظرف المتكررة: فواتير الشهر اللي متحوّلة على الظرف ده.
+     *
+     * دي بند جوه الظرف، مش فاتورة أون لاين: بتظهر في شاشته وبيعلّمها مسدد زي أي بند تاني،
+     * وبتتولد لوحدها كل شهر لأن createMonth بيعمل صف لكل التزام مفعّل.
+     */
+    @Query(
+        """
+        SELECT p.id AS id, p.obligation_id AS obligationId, o.name AS name,
+               p.amount_paid AS amountPaid, p.is_paid AS isPaid
+        FROM MonthOnlinePayment p
+        INNER JOIN OnlineObligation o ON o.id = p.obligation_id
+        WHERE p.month_id = :monthId AND o.envelope_id = :envelopeId
+          AND o.deleted_at IS NULL
+        ORDER BY o.priority DESC, o.name ASC
+        """
+    )
+    suspend fun getChargedToEnvelope(monthId: Long, envelopeId: Long): List<EnvelopeBillRow>
+
+    data class EnvelopeBillRow(
+        val id: Long,
+        @ColumnInfo(name = "obligationId") val obligationId: Long,
+        val name: String,
+        @ColumnInfo(name = "amountPaid") val amountPaid: Long,
+        @ColumnInfo(name = "isPaid") val isPaid: Boolean
+    )
 
     /** الفواتير المدفوعة المتحوّلة على ظرف، على مدى شهور، بنفس شكل مصروف الظرف. */
     @Query(
@@ -156,6 +183,64 @@ interface MonthOnlinePaymentDao {
 
     @Query("SELECT COUNT(*) FROM MonthOnlinePayment WHERE month_id = :monthId")
     suspend fun countByMonth(monthId: Long): Int
+
+    /**
+     * نفس العدّادين، بس للفواتير اللي بره الأظرف: دي اللي قايمة الأون لاين بترسمها.
+     * الفاتورة المتحوّلة على ظرف بقت بند جوه الظرف، فعدّها هنا كان بيطلّع «٦ من ١٠»
+     * والقايمة فيها ٨ صفوف.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM MonthOnlinePayment p " +
+            "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
+            "WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NULL"
+    )
+    suspend fun countPaidOutsideEnvelopes(monthId: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM MonthOnlinePayment p " +
+            "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
+            "WHERE p.month_id = :monthId AND o.envelope_id IS NULL"
+    )
+    suspend fun countOutsideEnvelopes(monthId: Long): Int
+
+    /**
+     * كل التزامات الشهر ومعاها ظرفها: دي قايمة «الالتزامات» بعد التوزيع. الفاتورة بقت
+     * بند جوه ظرفها، فالشاشة بقت مكان إدارة الالتزام نفسه، والدفع من جوه الظرف.
+     */
+    @Query(
+        "SELECT p.id AS id, p.obligation_id AS obligationId, o.name AS name, " +
+            "p.amount_paid AS amountPaid, p.is_paid AS isPaid, e.name AS envelopeName " +
+            "FROM MonthOnlinePayment p " +
+            "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
+            "LEFT JOIN Envelope e ON e.id = o.envelope_id " +
+            "WHERE p.month_id = :monthId AND o.deleted_at IS NULL " +
+            "ORDER BY o.priority DESC, o.name ASC"
+    )
+    suspend fun getAllWithEnvelopeNames(monthId: Long): List<MonthOnlinePaymentWithEnvelope>
+
+    data class MonthOnlinePaymentWithEnvelope(
+        val id: Long,
+        @ColumnInfo(name = "obligationId") val obligationId: Long,
+        val name: String,
+        @ColumnInfo(name = "amountPaid") val amountPaid: Long,
+        @ColumnInfo(name = "isPaid") val isPaid: Boolean,
+        @ColumnInfo(name = "envelopeName") val envelopeName: String?
+    )
+
+    /** كل اللي متحوّل على ظرف في الشهر، مدفوع أو لأ: ده مجموع بنود الظرف المتكررة. */
+    @Query(
+        "SELECT o.envelope_id AS envelopeId, COALESCE(SUM(p.amount_paid), 0) AS total " +
+            "FROM MonthOnlinePayment p " +
+            "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
+            "WHERE p.month_id = :monthId AND o.envelope_id IS NOT NULL " +
+            "GROUP BY o.envelope_id"
+    )
+    suspend fun getChargedTotalsByEnvelope(monthId: Long): List<EnvelopeChargedSum>
+
+    data class EnvelopeChargedSum(
+        @ColumnInfo(name = "envelopeId") val envelopeId: Long,
+        @ColumnInfo(name = "total") val total: Long
+    )
 
     data class MonthOnlinePaymentWithObligation(
         val id: Long,

@@ -49,15 +49,27 @@ class OnlineViewModel(
                 if (month == null) {
                     OnlineUiState(isLoading = false, hasMonth = false)
                 } else {
-                    val rows = repository.getOnlinePaymentsWithNames(month.id).map { row ->
+                    // كل التزامات الشهر ومعاها ظرفها: الالتزام بند جوه ظرفه، والشاشة دي
+                    // بقت مكان إدارة الالتزام نفسه.
+                    val rows = repository.getBillsWithEnvelopeNames(month.id).map { row ->
                         OnlineRow(
-                            paymentId = row.id,
+                            paymentId = row.paymentId,
                             obligationId = row.obligationId,
-                            name = row.obligationName,
-                            amountPiastres = row.amountPaid,
+                            name = row.name,
+                            amountPiastres = row.amountPiastres,
                             category = "",
                             paymentTool = "",
-                            isPaid = row.isPaid
+                            isPaid = row.isPaid,
+                            envelopeName = row.envelopeName
+                        )
+                    }
+                    val decisions = repository.getMergeDecisions(month.id).map { row ->
+                        MergeDecisionRow(
+                            obligationId = row.obligationId,
+                            name = row.name,
+                            onlineAmountPiastres = row.onlineAmountPiastres,
+                            envelopeAmountPiastres = row.envelopeAmountPiastres,
+                            envelopeName = row.envelopeName
                         )
                     }
                     val installments = repository.getInstallments()
@@ -68,6 +80,7 @@ class OnlineViewModel(
                         year = month.displayYear,
                         isMonthClosed = month.isClosed,
                         rows = rows,
+                        decisions = decisions,
                         installmentCount = installments.size,
                         installmentMonthlyPiastres = installments.sumOf { it.amount }
                     )
