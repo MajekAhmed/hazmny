@@ -17,6 +17,7 @@ import com.majek.hazmny.data.database.dao.OnlineObligationDao
 import com.majek.hazmny.data.PaymentMethod
 import com.majek.hazmny.data.database.entities.BillConversionLog
 import com.majek.hazmny.data.database.entities.Envelope
+import com.majek.hazmny.data.obligations.MonthObligations
 import com.majek.hazmny.data.database.entities.EnvelopeEntry
 import com.majek.hazmny.data.database.entities.EnvelopeItem
 import com.majek.hazmny.data.database.dao.IncomeSourceDao
@@ -221,6 +222,34 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val today = java.time.LocalDate.now()
         return if (!today.isBefore(start) && !today.isAfter(end)) today else end
     }
+
+    /**
+     * التزامات الشهر زي ما الشاشات بتحسبها: كل التزام لسه شغال في الشهر ده، مستحق كام،
+     * واتدفع منه إيه، ومن فين بيتخصم. المنتهي واللي على صفر بره الحساب (MonthObligations).
+     */
+    suspend fun getMonthObligations(monthId: Long): MonthObligations.Totals {
+        val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
+        val start = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
+        val end = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay).minusDays(1)
+        val payments = monthOnlinePaymentDao.getByMonth(monthId).associateBy { it.obligationId }
+        val envelopeNames = envelopeDao.getAll().associate { it.id to it.name }
+        return MonthObligations.of(
+            obligations = onlineObligationDao.getActive(),
+            payments = payments,
+            envelopeNames = envelopeNames,
+            periodStart = start,
+            periodEnd = end
+        )
+    }
+
+    /**
+     * رصيد الكارت: اللي عليه فعلاً — متبقي الأقساط اللي على الكارت + الفواتير اللي على
+     * الكارت ولسه ما اتدفعتش الشهر ده. نفس الرقم اللي شاشة تفاصيل الكارت بتعرضه.
+     */
+    suspend fun getCardBalancePiastres(monthId: Long, cardName: String = MonthObligations.CARD): Long =
+        getMonthObligations(monthId).rows
+            .filter { (it.source as? MonthObligations.Source.Card)?.name == cardName }
+            .sumOf { if (it.remainingCount != null) it.remainingPiastres else if (it.isPaid) 0L else it.duePiastres }
 
     suspend fun getMonthSummary(monthId: Long): MonthSummary {
         val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
