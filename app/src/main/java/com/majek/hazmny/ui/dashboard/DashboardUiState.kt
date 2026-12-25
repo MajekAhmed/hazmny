@@ -50,6 +50,9 @@ data class DashboardUiState(
     val obligationsCount: Int = 0,
     val obligationsPaidCount: Int = 0,
 
+    /** كارت تذكير أول الشهر: بيظهر أول ٧ أيام، وبيفضل طول ما فيه التزام متعلمش. */
+    val obligationsReminderVisible: Boolean = false,
+
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
     /** إجمالي اللي معاه في المحافظ: كاش + بنك − اللي على الكارت. */

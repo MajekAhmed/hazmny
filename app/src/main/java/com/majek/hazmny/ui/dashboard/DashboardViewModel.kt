@@ -193,6 +193,10 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             obligationsPaidThisMonthPiastres = monthObligations.paidPiastres,
             obligationsCount = monthObligations.count,
             obligationsPaidCount = monthObligations.paidCount,
+            // تذكير أول الشهر: أول ٧ أيام من الشهر، وطول ما فيه التزام لسه ما اتعلمش.
+            obligationsReminderVisible = monthObligations.count > 0 &&
+                monthObligations.paidCount < monthObligations.count &&
+                java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() in 0..6,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
             cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,

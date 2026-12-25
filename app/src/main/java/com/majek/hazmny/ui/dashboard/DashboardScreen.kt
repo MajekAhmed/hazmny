@@ -147,7 +147,9 @@ fun DashboardScreen(
     /** كارت الأقساط: بيفتح شاشة الأقساط والجمعيات. */
     onOpenInstallments: () -> Unit = {},
     /** كارت المصروف: بيفتح المعاملات على الشهر الحالي. */
-    onOpenTransactions: () -> Unit = {}
+    onOpenTransactions: () -> Unit = {},
+    /** تذكير أول الشهر: بيفتح صفحة «التزامات الشهر». */
+    onOpenMonthObligations: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -173,6 +175,7 @@ fun DashboardScreen(
                 onOpenCard = onOpenCard,
                 onOpenWallets = onOpenWallets,
                 onOpenInstallments = onOpenInstallments,
+                onOpenMonthObligations = onOpenMonthObligations,
                 onOpenTransactions = onOpenTransactions
             )
         }
@@ -198,7 +201,8 @@ private fun DashboardContent(
     onOpenCard: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenInstallments: () -> Unit = {},
-    onOpenTransactions: () -> Unit = {}
+    onOpenTransactions: () -> Unit = {},
+    onOpenMonthObligations: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -227,6 +231,17 @@ private fun DashboardContent(
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         item { MonthPulse(state = state, locale = locale) }
+        if (state.obligationsReminderVisible) {
+            item {
+                MonthObligationsReminder(
+                    duePiastres = state.obligationsDueThisMonthPiastres,
+                    paidPiastres = state.obligationsPaidThisMonthPiastres,
+                    remainingPiastres = state.obligationsDueThisMonthPiastres -
+                        state.obligationsPaidThisMonthPiastres,
+                    onClick = onOpenMonthObligations
+                )
+            }
+        }
         // ترتيب الديزاين المعتمد بالحرف: كارت الشهر ← نبض الشهر ← الأزرار السريعة ←
         // خلص إعداد الشهر ← الأربع كروت ← أقرب قسط ← عرض المصاريف الإضافية ← الدونات.
         item {
@@ -1842,6 +1857,7 @@ val DashboardPreviewState = DashboardUiState(
     obligationsPaidThisMonthPiastres = 60_000L,
     obligationsCount = 9,
     obligationsPaidCount = 4,
+    obligationsReminderVisible = true,
     cashAllocatedPiastres = PreviewMonth.cashAllocatedPiastres,
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,
@@ -1936,3 +1952,68 @@ private data class KpiSpec(
     val onClick: () -> Unit,
     val tag: String
 )
+
+
+/**
+ * تذكير التزامات الشهر: كارت مضغوط على الرئيسية، ٣ سطور بس — العنوان، والمستحق، وشريط
+ * التقدّم. أي ضغطة عليه تفتح صفحة «التزامات الشهر».
+ */
+@Composable
+private fun MonthObligationsReminder(
+    duePiastres: Long,
+    paidPiastres: Long,
+    remainingPiastres: Long,
+    onClick: () -> Unit
+) {
+    val progress = if (duePiastres > 0L) {
+        (paidPiastres.toFloat() / duePiastres).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyRadii.card))
+            .background(SurfaceWhite)
+            .clickable(onClick = onClick)
+            .padding(HazmnySpacing.md)
+            .testTag("month-obligations-reminder"),
+        verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "تذكير التزامات الشهر",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "‹",
+                style = MaterialTheme.typography.titleMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        Text(
+            text = "مستحق الشهر ده ${formatPiastres(remainingPiastres)} من ${formatPiastres(duePiastres)}",
+            style = MaterialTheme.typography.labelMedium,
+            color = HazmnyColors.TextSecondary,
+            modifier = Modifier.testTag("month-obligations-reminder-due")
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(HazmnyColors.BarSurface)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(HazmnyColors.NavyPrimary)
+            )
+        }
+    }
+}
