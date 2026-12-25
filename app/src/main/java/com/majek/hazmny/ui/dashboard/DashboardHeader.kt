@@ -76,11 +76,24 @@ fun DashboardHeader(onSettings: () -> Unit) {
             .padding(horizontal = HazmnySpacing.screen, vertical = HazmnySpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // الدايرة البيضا بتتلف ورا حرف أو صورة بس. من غير اسم ولا صورة كانت بتفضل
+        // مستطيل أبيض فاضي فوق العنوان، فالخلفية بتبقى شفافة.
+        val monogram = if (photo == null) {
+            com.majek.hazmny.data.prefs.ProfilePrefs.monogram(context)
+        } else {
+            ""
+        }
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(if (photo != null) SurfaceWhite.copy(alpha = 0.16f) else SurfaceWhite),
+                .background(
+                    if (photo != null || monogram.isEmpty()) {
+                        SurfaceWhite.copy(alpha = 0.16f)
+                    } else {
+                        SurfaceWhite
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (photo != null) {
@@ -91,9 +104,8 @@ fun DashboardHeader(onSettings: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                // No photo: his own first letter, and an empty disc when he has not given a
+                // No photo: his own first letter, and a quiet disc when he has not given a
                 // name either. Nothing here stands in for him with the app's own mark.
-                val monogram = com.majek.hazmny.data.prefs.ProfilePrefs.monogram(context)
                 if (monogram.isNotEmpty()) {
                     Text(
                         text = monogram,

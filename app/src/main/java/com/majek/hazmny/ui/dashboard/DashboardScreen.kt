@@ -1851,7 +1851,10 @@ val DashboardPreviewState = DashboardUiState(
     todayCount = PreviewMonth.todayEntries.size,
     topTodayPiastres = PreviewMonth.topTodayEntry?.amountPiastres ?: 0L,
     topTodayName = PreviewMonth.topTodayEntry?.description.orEmpty(),
-    averagePerDayPiastres = PreviewMonth.averagePerDayPiastres,
+    // المتوسط في المعاينة من نفس مجموع الشهر اللي تحتيه مكتوب، مش من رقم تاني.
+    averagePerDayPiastres = (
+        PreviewMonth.envelopeSpentPiastres + PreviewMonth.extrasPiastres + PreviewMonth.onlinePaidPiastres
+        ) / PreviewMonth.dayOfPeriod.coerceAtLeast(1),
     periodStart = PreviewMonth.periodStart,
     periodEnd = PreviewMonth.periodEnd,
     dayOfPeriod = PreviewMonth.dayOfPeriod,

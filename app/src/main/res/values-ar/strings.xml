@@ -311,7 +311,7 @@
     <string name="dashboard_spent_pill">%1$s%% مصروف</string>
     <string name="dashboard_extras_link">عرض المصاريف الإضافية</string>
     <string name="dashboard_spent_label">المصروف</string>
-    <string name="dashboard_outside_envelopes">بدون ظرف</string>
+    <string name="dashboard_outside_envelopes">برّه الأظرف — مش داخل الإجمالي</string>
     <string name="dashboard_add_action">إضافة حركة</string>
     <string name="dashboard_add_envelope">إضافة ظرف</string>
     <string name="settings_profile">الملف الشخصي</string>
