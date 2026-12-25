@@ -188,7 +188,7 @@ class HazmnyDatabaseTest {
 
         assertTrue(repository.getEnvelopeEntries(monthEnvelope.id).isEmpty())
         assertNotNull("the row must still exist", database.envelopeEntryDao().getById(entryId))
-        assertEquals(0L, database.envelopeEntryDao().getTotalSpent(monthEnvelope.id, java.time.LocalDate.now()))
+        assertEquals(0L, database.envelopeEntryDao().getTotalSpent(monthEnvelope.id))
     }
 
     @Test

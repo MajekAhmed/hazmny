@@ -73,10 +73,9 @@ interface MonthOnlinePaymentDao {
         SELECT COALESCE(SUM(p.amount_paid), 0) FROM MonthOnlinePayment p
         INNER JOIN OnlineObligation o ON o.id = p.obligation_id
         WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NULL
-          AND (p.paid_date IS NULL OR p.paid_date <= :today)
         """
     )
-    suspend fun getTotalPaidOutsideEnvelopes(monthId: Long, today: java.time.LocalDate): Long
+    suspend fun getTotalPaidOutsideEnvelopes(monthId: Long): Long
 
     /**
      * What each envelope paid of its own bills this month, keyed by the envelope template.
@@ -92,14 +91,10 @@ interface MonthOnlinePaymentDao {
         INNER JOIN OnlineObligation o ON o.id = p.obligation_id
         LEFT JOIN Envelope e ON e.id = o.envelope_id
         WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NOT NULL
-          AND (p.paid_date IS NULL OR p.paid_date <= :today)
         GROUP BY o.envelope_id
         """
     )
-    suspend fun getPaidByEnvelope(
-        monthId: Long,
-        today: java.time.LocalDate
-    ): List<EnvelopeChargedTotal>
+    suspend fun getPaidByEnvelope(monthId: Long): List<EnvelopeChargedTotal>
 
     /**
      * بنود الظرف المتكررة: فواتير الشهر اللي متحوّلة على الظرف ده.

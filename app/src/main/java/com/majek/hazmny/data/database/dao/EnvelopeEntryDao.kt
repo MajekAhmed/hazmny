@@ -104,10 +104,10 @@ interface EnvelopeEntryDao {
         """
         SELECT COALESCE(SUM(amount), 0) FROM EnvelopeEntry
         WHERE month_envelope_id = :monthEnvelopeId AND deleted_at IS NULL
-          AND is_adjustment = 0 AND date <= :today
+          AND is_adjustment = 0
         """
     )
-    suspend fun getTotalSpent(monthEnvelopeId: Long, today: java.time.LocalDate): Long
+    suspend fun getTotalSpent(monthEnvelopeId: Long): Long
 
     /** What تسوية moved in this envelope: positive took money out, negative put it back. */
     @Query(
