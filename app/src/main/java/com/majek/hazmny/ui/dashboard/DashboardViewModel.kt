@@ -151,8 +151,10 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             dayOfPeriod = if (today < periodStart || today >= nextStart) 0
             else java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1,
             periodLengthDays = java.time.temporal.ChronoUnit.DAYS.between(periodStart, nextStart).toInt(),
+            // «فاضل كام يوم للقبض» = الأيام اللي لسه في الشهر، مش المسافة ليوم القبض:
+            // يوم ١ من ٣١ معناها فاضل ٣٠.
             daysToPayday = if (today < periodStart) -1
-            else java.time.temporal.ChronoUnit.DAYS.between(today, nextStart).toInt().coerceAtLeast(0),
+            else java.time.temporal.ChronoUnit.DAYS.between(today, periodEnd).toInt().coerceAtLeast(0),
             // نبض الشهر من حركات النهارده نفسها: نفس الصفوف اللي «آخر الحركات» بترسمها،
             // فالكارت مايقولش رقم غير اللي تحتيه في الصفحة.
             todaySpentPiastres = todayRows.sumOf { it.amountPiastres },
