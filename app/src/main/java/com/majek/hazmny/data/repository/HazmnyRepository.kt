@@ -320,7 +320,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             "envelope row not found"
         }
         requireEditable(monthEnvelope.monthId)
-        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, LocalDate.now())
+        val cutoff = monthDao.getById(monthEnvelope.monthId)?.let { spendCutoff(it) }
+            ?: LocalDate.now()
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, cutoff)
         val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
         val delta = ReconcileMath.delta(
             currentRemainingPiastres = monthEnvelope.allocatedAmount - spent - adjustments,
@@ -356,7 +358,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     /** What is left: the allocation, minus what he bought, minus what تسوية moved. */
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
-        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, LocalDate.now())
+        val cutoff = monthEnvelopeDao.getById(monthEnvelopeId)
+            ?.let { monthDao.getById(it.monthId) }
+            ?.let { spendCutoff(it) }
+            ?: LocalDate.now()
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, cutoff)
         val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
         return allocatedAmount - spent - adjustments
     }
@@ -426,7 +432,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeDao.orphanEnvelopeSpend(monthId) +
             envelopeItemDao.orphanPaidItems(monthId) +
             // فاتورة ظرفها اتحذف: الفلوس خرجت برضه، فبتتحسب تحت «بدون ظرف».
-            monthOnlinePaymentDao.getPaidByEnvelope(monthId, LocalDate.now())
+            monthOnlinePaymentDao.getPaidByEnvelope(
+                monthId,
+                monthDao.getById(monthId)?.let { spendCutoff(it) } ?: LocalDate.now()
+            )
                 .filter { it.envelopeDeleted != 0 }
                 .sumOf { it.total }
 
@@ -1701,9 +1710,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * ([getTotalExtraExpenses]); the two are added together where a total is shown.
      */
     suspend fun getTotalCashSpent(monthId: Long): Long {
+        val cutoff = monthDao.getById(monthId)?.let { spendCutoff(it) } ?: LocalDate.now()
         var total = 0L
         monthEnvelopeDao.getByMonth(monthId).forEach { monthEnvelope ->
-            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id, LocalDate.now())
+            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id, cutoff)
         }
         return total
     }
@@ -1713,7 +1723,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getRemainingBalance(month: Month): Long {
         val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(month.id)
         val cashAllocated = monthEnvelopeDao.getTotalAllocated(month.id)
-        val extra = extraExpenseDao.getTotalSpent(month.id, LocalDate.now())
+        val extra = extraExpenseDao.getTotalSpent(month.id, spendCutoff(month))
         return month.salaryAmount - onlineDue - cashAllocated - extra
     }
 
