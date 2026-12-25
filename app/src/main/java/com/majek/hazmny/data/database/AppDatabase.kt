@@ -671,10 +671,18 @@ abstract class AppDatabase : RoomDatabase() {
          * path is the one under test rather than a copy of it.
          */
         internal fun buildWithMigrations(context: Context): AppDatabase =
+            buildWithMigrationsAt(context, DATABASE_NAME)
+
+        /**
+         * The release path, on a file of its own. A test that needs a database to itself
+         * takes a name here instead of borrowing the app's file: two tests sharing one
+         * database leave each other locks and half-written journals.
+         */
+        internal fun buildWithMigrationsAt(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
-                DATABASE_NAME
+                name
             )
                 .addMigrations(*allMigrations)
                 .build()

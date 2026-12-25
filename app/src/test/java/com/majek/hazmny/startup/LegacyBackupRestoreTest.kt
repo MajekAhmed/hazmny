@@ -30,6 +30,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [31])
 class LegacyBackupRestoreTest {
 
+    private companion object {
+        const val OWN_DATABASE = "legacy_restore_test"
+    }
+
     private lateinit var database: AppDatabase
 
     @After
@@ -37,8 +41,11 @@ class LegacyBackupRestoreTest {
         // Close the connection before letting go of the instance: a database left open here
         // locks the file for whatever test runs next.
         if (::database.isInitialized) database.close()
-        AppDatabase.destroyInstance()
         HazmnyRepository.destroyInstance()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        listOf("", "-wal", "-shm").forEach { suffix ->
+            java.io.File(context.getDatabasePath(OWN_DATABASE).path + suffix).delete()
+        }
     }
 
     private fun fixture(name: String): String =
@@ -46,12 +53,17 @@ class LegacyBackupRestoreTest {
             "missing test resource legacy/$name"
         }.bufferedReader().readText()
 
+    /**
+     * A database of this test's own, on the release path. It never touches the app's file,
+     * so the schema-history test that runs after it finds nothing of ours to trip over.
+     */
     private fun freshDatabase(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        AppDatabase.destroyInstance()
         HazmnyRepository.destroyInstance()
-        context.getDatabasePath("hazmny_database").delete()
-        return AppDatabase.getDatabase(context)
+        listOf("", "-wal", "-shm").forEach { suffix ->
+            java.io.File(context.getDatabasePath(OWN_DATABASE).path + suffix).delete()
+        }
+        return AppDatabase.buildWithMigrationsAt(context, OWN_DATABASE)
     }
 
     private fun countRows(db: SupportSQLiteDatabase, table: String): Long =
@@ -93,7 +105,9 @@ class LegacyBackupRestoreTest {
         }
 
         // And the rows are readable the way the app reads them, not just present in SQLite.
-        val repository = HazmnyRepository.getInstance(database)
+        // Constructed on this test's own database: the app-wide singleton would hand back
+        // a repository still pointing at a database another test has already closed.
+        val repository = HazmnyRepository(database)
         runBlocking(Dispatchers.IO) {
             val months = repository.getAllMonths()
             assertEquals("months the app can list", carried["Month"] ?: 0, months.size)
