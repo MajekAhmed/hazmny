@@ -23,8 +23,8 @@ class DemoDataTest {
     @Test
     fun onlineObligationsMatchTheSheetTotal() {
         // الغاز والكهرباء مش هنا: بقوا بنود جوه ظرف المرافق (شوف اللي تحت)، زي ما ماجيك وصف.
-        assertEquals(8, DemoData.obligations.size)
-        assertEquals(128_000L, DemoData.obligations.sumOf { it.amount }) // 1,280 EGP
+        assertEquals(7, DemoData.obligations.size)
+        assertEquals(88_000L, DemoData.obligations.sumOf { it.amount }) // 880 EGP
     }
 
     @Test
@@ -94,8 +94,10 @@ class DemoDataTest {
             7,
             mapped.size
         )
-        val unmapped = DemoData.obligations.filter { it.envelope == null }
-        assertEquals("اللي من غير ظرف: قسط الأجهزة", listOf("قسط الأجهزة"), unmapped.map { it.name })
+        assertTrue(
+            "مفيش التزام ثابت بره ظرف",
+            DemoData.obligations.none { it.envelope == null }
+        )
     }
 
     @Test
