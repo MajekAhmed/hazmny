@@ -164,7 +164,15 @@ object PreviewMonth {
     val envelopesRemainingPiastres: Long
         get() = envelopes.sumOf { it.allocatedPiastres } - envelopeSpentPiastres
 
-    val remainingPiastres: Long get() = incomePiastres - spentPiastres
+    /**
+     * المتاح للصرف بعد اللي اتخصص: الدخل ناقص المخصص للأظرف ناقص فواتير الشهر ناقص الإضافي.
+     *
+     * نفس معادلة MonthSummary.remaining في الريبو بالحرف، عشان أسطورة الكارت تجمع للدخل
+     * بالظبط. كانت هنا income − كل المصروف، وده رقم تاني (اللي فاضل بعد الصرف) فكان
+     * الأسطورة بتجمع 10,860 على شهر دخله 8,500.
+     */
+    val remainingPiastres: Long
+        get() = incomePiastres - onlinePaidPiastres - cashAllocatedPiastres - extrasPiastres
 
     // ---- The months before November, so التقارير can chart a window ----
     //
