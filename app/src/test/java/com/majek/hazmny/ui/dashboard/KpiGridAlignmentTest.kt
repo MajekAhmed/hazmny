@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
@@ -84,6 +85,10 @@ class KpiGridAlignmentTest {
     }
 
     private fun checkTheGrid(capture: String) {
+        // الشبكة بقت تحت كارت نبض الشهر والأزرار السريعة، فبتطلع برة نافذة الاختبار:
+        // بنوصلها الأول، وبعدها بنقيس.
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("kpi-envelopes"))
         val envelopes = composeRule.onNodeWithTag("kpi-envelopes").getUnclippedBoundsInRoot()
         val cards = composeRule.onNodeWithTag("kpi-cards").getUnclippedBoundsInRoot()
         val installments = composeRule.onNodeWithTag("kpi-installments").getUnclippedBoundsInRoot()
