@@ -230,21 +230,8 @@ private fun DashboardContent(
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         item { MonthPulse(state = state, locale = locale) }
-        // ترتيب الشاشة اللي الأب طلبه: كارت الشهر، نبض الشهر، الأربع كروت، وبعدهم الباقي.
-        item {
-            // Tagged so the inset test can scroll the two KPI cards into full view: in a
-            // screenshot of the top of the list they sit half under the bar.
-            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
-                SummaryCounters(
-                    state = state,
-                    onOpenWallets = onOpenWallets,
-                    onOpenEnvelopes = onSeeAllEnvelopes,
-                    onOpenInstallments = onOpenInstallments,
-                    onOpenTransactions = onOpenTransactions,
-                    onOpenCard = onOpenCard
-                )
-            }
-        }
+        // ترتيب الديزاين المعتمد بالحرف: كارت الشهر ← نبض الشهر ← الأزرار السريعة ←
+        // خلص إعداد الشهر ← الأربع كروت ← أقرب قسط ← عرض المصاريف الإضافية ← الدونات.
         item {
             QuickActions(
                 onAddExpense = onAddExpense,
@@ -259,6 +246,20 @@ private fun DashboardContent(
                     onOpenStep = onOpenSetupStep,
                     onRecordExpense = onRecordFirstExpense,
                     onDismiss = onDismissSetup
+                )
+            }
+        }
+        item {
+            // Tagged so the inset test can scroll the two KPI cards into full view: in a
+            // screenshot of the top of the list they sit half under the bar.
+            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
+                SummaryCounters(
+                    state = state,
+                    onOpenWallets = onOpenWallets,
+                    onOpenEnvelopes = onSeeAllEnvelopes,
+                    onOpenInstallments = onOpenInstallments,
+                    onOpenTransactions = onOpenTransactions,
+                    onOpenCard = onOpenCard
                 )
             }
         }
