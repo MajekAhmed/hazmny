@@ -110,6 +110,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             envelopesDone = balances.any { it.allocatedPiastres > 0L },
             obligationsDone = repository.getOnlineObligations().any { it.isActive },
             installmentsDone = installmentRows.isNotEmpty(),
+            installmentsApplicable = installmentRows.isNotEmpty(),
             firstExpenseDone = recent.isNotEmpty()
         )
 

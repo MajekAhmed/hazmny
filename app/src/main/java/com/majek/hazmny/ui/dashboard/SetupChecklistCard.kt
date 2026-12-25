@@ -127,12 +127,14 @@ fun SetupChecklistCard(
             onClick = { onOpenStep(3) },
             tag = "setup-row-obligations"
         )
-        CheckRow(
-            label = "الأقساط",
-            done = setup.installmentsDone,
-            onClick = { onOpenStep(4) },
-            tag = "setup-row-installments"
-        )
+        if (setup.installmentsApplicable) {
+            CheckRow(
+                label = "الأقساط",
+                done = setup.installmentsDone,
+                onClick = { onOpenStep(4) },
+                tag = "setup-row-installments"
+            )
+        }
         CheckRow(
             label = "سجّل أول مصروف",
             done = setup.firstExpenseDone,

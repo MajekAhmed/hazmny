@@ -131,14 +131,24 @@ data class SetupChecklistUi(
     val envelopesDone: Boolean = false,
     val obligationsDone: Boolean = false,
     val installmentsDone: Boolean = false,
+    /**
+     * الأقساط خطوة بس لما فيه قسط شغال. مفيش أقساط شغالة = مفيش حاجة تتضاف، فالخطوة
+     * مش موجودة أصلًا بدل ما تفضل ناقصة للأبد والكارت يقف على «٤ من ٥».
+     */
+    val installmentsApplicable: Boolean = true,
     val firstExpenseDone: Boolean = false,
     val dismissed: Boolean = false
 ) {
     val doneCount: Int
-        get() = listOf(salaryDone, envelopesDone, obligationsDone, installmentsDone, firstExpenseDone)
-            .count { it }
+        get() = listOfNotNull(
+            salaryDone,
+            envelopesDone,
+            obligationsDone,
+            if (installmentsApplicable) installmentsDone else null,
+            firstExpenseDone
+        ).count { it }
 
-    val total: Int get() = 5
+    val total: Int get() = if (installmentsApplicable) 5 else 4
 
     val allDone: Boolean get() = doneCount == total
 

@@ -260,12 +260,15 @@ private fun DashboardContent(
                 )
             }
         }
-        item {
-            NearestInstallmentCard(
-                state = state,
-                locale = locale,
-                onOpenInstallments = onOpenInstallments
-            )
+        // مفيش قسط شغال = مفيش «أقرب قسط»: الكارت الفاضي بيتشال مش بيتعرض.
+        if (state.nearestInstallmentName != null) {
+            item {
+                NearestInstallmentCard(
+                    state = state,
+                    locale = locale,
+                    onOpenInstallments = onOpenInstallments
+                )
+            }
         }
         item { ExtrasLink(amountPiastres = state.extraSpentPiastres, onClick = onOpenExtra) }
         item {
@@ -1290,9 +1293,11 @@ private fun SummaryCounters(
     val spentProgress = (spent.toFloat() / income.toFloat()).coerceIn(0f, 1f)
     val spentPercent = (spentProgress * 100).toInt()
 
-    Column(verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
-            KpiCard(
+    // الكارت اللي مفيش فيه رقم بيتشال خالص، والشبكة بتتظبط على اللي فاضل: بعد ما كل
+    // التزام بقى جوه ظرفه والأقساط خلصت، «الالتزامات» و«الأقساط» بيبقوا صفر ومش بيتعرضوا.
+    val cards = buildList {
+        add(
+            KpiSpec(
                 label = stringResource(R.string.dashboard_kpi_envelopes),
                 amount = formatPiastres(state.envelopesRemainingPiastres),
                 caption = stringResource(
@@ -1303,47 +1308,46 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Navy.tint,
                 accent = HazmnyHues.Navy.base,
                 progress = envelopeProgress,
-                showChevron = true,
                 onClick = onOpenEnvelopes,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("kpi-envelopes")
+                tag = "kpi-envelopes"
             )
-            KpiCard(
-                label = stringResource(R.string.dashboard_kpi_cards),
-                amount = formatPiastres(due),
-                caption = stringResource(
-                    R.string.dashboard_kpi_cards_caption,
-                    formatPiastres((due - state.onlinePaidPiastres).coerceAtLeast(0L)),
-                    formatPiastres(due)
-                ),
-                tint = HazmnyHues.Blue.tint,
-                accent = HazmnyHues.Blue.base,
-                progress = cardsProgress,
-                showChevron = true,
-                onClick = onOpenCard,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("kpi-cards")
+        )
+        if (due > 0L) {
+            add(
+                KpiSpec(
+                    label = stringResource(R.string.dashboard_kpi_cards),
+                    amount = formatPiastres(due),
+                    caption = stringResource(
+                        R.string.dashboard_kpi_cards_caption,
+                        formatPiastres((due - state.onlinePaidPiastres).coerceAtLeast(0L)),
+                        formatPiastres(due)
+                    ),
+                    tint = HazmnyHues.Blue.tint,
+                    accent = HazmnyHues.Blue.base,
+                    progress = cardsProgress,
+                    onClick = onOpenCard,
+                    tag = "kpi-cards"
+                )
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
-            KpiCard(
-                label = stringResource(R.string.dashboard_kpi_installments),
-                amount = formatPiastres(state.installmentsOutstandingPiastres),
-                caption = stringResource(
-                    R.string.dashboard_kpi_installments_caption,
-                    state.installmentsCount.toString()
-                ),
-                tint = HazmnyHues.Violet.tint,
-                accent = HazmnyHues.Violet.base,
-                showChevron = true,
-                onClick = onOpenInstallments,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("kpi-installments")
+        if (state.installmentsCount > 0) {
+            add(
+                KpiSpec(
+                    label = stringResource(R.string.dashboard_kpi_installments),
+                    amount = formatPiastres(state.installmentsOutstandingPiastres),
+                    caption = stringResource(
+                        R.string.dashboard_kpi_installments_caption,
+                        state.installmentsCount.toString()
+                    ),
+                    tint = HazmnyHues.Violet.tint,
+                    accent = HazmnyHues.Violet.base,
+                    onClick = onOpenInstallments,
+                    tag = "kpi-installments"
+                )
             )
-            KpiCard(
+        }
+        add(
+            KpiSpec(
                 label = stringResource(R.string.dashboard_kpi_spend),
                 amount = stringResource(
                     R.string.dashboard_kpi_spend_percent,
@@ -1357,12 +1361,31 @@ private fun SummaryCounters(
                 tint = HazmnyHues.Orange.tint,
                 accent = HazmnyHues.Orange.base,
                 progress = spentProgress,
-                showChevron = true,
                 onClick = onOpenTransactions,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("kpi-spend")
+                tag = "kpi-spend"
             )
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+        cards.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)) {
+                pair.forEach { card ->
+                    KpiCard(
+                        label = card.label,
+                        amount = card.amount,
+                        caption = card.caption,
+                        tint = card.tint,
+                        accent = card.accent,
+                        progress = card.progress,
+                        showChevron = true,
+                        onClick = card.onClick,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(card.tag)
+                    )
+                }
+            }
         }
         // إجمالي اللي معاك: نفس الرقم اللي في شاشة المحافظ، وضغطة عليه بتفتحها.
         if (state.hasWallets) {
@@ -1889,3 +1912,15 @@ private fun DashboardPreview() {
         )
     }
 }
+
+/** One figure on the four-card grid: what it says and where it goes. */
+private data class KpiSpec(
+    val label: String,
+    val amount: String,
+    val caption: String,
+    val tint: androidx.compose.ui.graphics.Color,
+    val accent: androidx.compose.ui.graphics.Color,
+    val progress: Float = 0f,
+    val onClick: () -> Unit,
+    val tag: String
+)
