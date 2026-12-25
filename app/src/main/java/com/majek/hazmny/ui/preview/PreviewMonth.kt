@@ -132,12 +132,23 @@ object PreviewMonth {
 
     val topTodayEntry: Entry? get() = todayEntries.maxByOrNull { it.amountPiastres }
 
-    /** نافذة الشهر: من يوم القبض ليوم القبض اللي بعده. */
+    /**
+     * نافذة الشهر: من يوم القبض ليوم القبض اللي بعده.
+     *
+     * الشهر هنا معروض بالاسم اللي بيتصرف فيه (نوفمبر)، والمخزّن اللي بيبدأ الدورة هو اللي
+     * قبله (أكتوبر): نفس قاعدة PaydayCalendar اللي الشاشة الحقيقية بتستخدمها، عشان
+     * المعاينة ماتحطش حركات نوفمبر قبل بداية النافذة.
+     */
+    private val storedMonth: YearMonth get() = YearMonth.of(year, month).minusMonths(1)
+
     val periodStart: LocalDate
-        get() = com.majek.hazmny.data.PaydayCalendar.startOf(year, month, payday)
+        get() = com.majek.hazmny.data.PaydayCalendar
+            .startOf(storedMonth.year, storedMonth.monthValue, payday)
 
     val periodEnd: LocalDate
-        get() = com.majek.hazmny.data.PaydayCalendar.startOfNext(year, month, payday).minusDays(1)
+        get() = com.majek.hazmny.data.PaydayCalendar
+            .startOfNext(storedMonth.year, storedMonth.monthValue, payday)
+            .minusDays(1)
 
     val dayOfPeriod: Int
         get() = java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1
