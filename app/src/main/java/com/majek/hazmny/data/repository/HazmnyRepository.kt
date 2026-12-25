@@ -231,7 +231,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId, cutoff)
         // The cash figures come from the same rows the screens draw, so a month detail can
         // never say 9,760 while its own envelope rows add up to something else.
-        val balances = getEnvelopeBalances(monthId, cutoff)
+        val balances = getEnvelopeBalances(monthId)
         val cashAllocated = balances.sumOf { it.allocatedPiastres }
         // A deleted envelope's rows leave the month, but the money it spent does not: it
         // stays in المنصرف under «بدون ظرف» so the totals still match the ledger.
@@ -379,10 +379,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeDao.getMonthEnvelopesWithNames(monthId)
 
     /** Envelope rows of one month with their spent total, for the dashboard. */
-    suspend fun getEnvelopeBalances(
-        monthId: Long,
-        cutoff: java.time.LocalDate = java.time.LocalDate.now()
-    ): List<EnvelopeBalance> {
+    suspend fun getEnvelopeBalances(monthId: Long): List<EnvelopeBalance> {
+        val cutoff = monthDao.getById(monthId)?.let { spendCutoff(it) } ?: LocalDate.now()
         // One query for every envelope's بنود, then one per envelope for its
         // entries: the list screen must not run a query per card.
         val itemTotals = envelopeItemDao.getTotalsByMonth(monthId)

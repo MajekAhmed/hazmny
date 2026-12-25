@@ -74,8 +74,8 @@ class NumbersAgreeAcrossScreensTest {
         repository.setEnvelopeAllocation(belovedRowId, 200_000L)
 
         // ظرف البيت: مصروف كاش ١٢٠٠ ومصروف على الكارت ٣٠٠.
-        repository.addEnvelopeEntry(houseRowId, "بقالة", 120_000L, LocalDate.of(2026, 12, 26), "cash")
-        repository.addEnvelopeEntry(houseRowId, "مفك", 30_000L, LocalDate.of(2026, 12, 27), "card")
+        repository.addEnvelopeEntry(houseRowId, "بقالة", 120_000L, LocalDate.of(2026, 12, 22), "cash")
+        repository.addEnvelopeEntry(houseRowId, "مفك", 30_000L, LocalDate.of(2026, 12, 23), "card")
 
         // ظرف المرافق: ٤٠٠ على ٣ بنود، كهرباء ٢٠٠ متعلّمة مسدد.
         electricityItemId = repository.addEnvelopeItem(utilitiesRowId, "كهرباء", 200_00L, isPaid = true)
@@ -83,10 +83,10 @@ class NumbersAgreeAcrossScreensTest {
         repository.addEnvelopeItem(utilitiesRowId, "غاز", 100_00L)
 
         // ظرف بيتحذف بعد ما اتصرف جوّه ٩٠٠.
-        repository.addEnvelopeEntry(belovedRowId, "هدية", 90_000L, LocalDate.of(2026, 12, 28), "cash")
+        repository.addEnvelopeEntry(belovedRowId, "هدية", 90_000L, LocalDate.of(2026, 12, 24), "cash")
 
         // مصروف إضافي وفاتورة أون لاين مدفوعة على الكارت.
-        repository.addExtraExpense(monthId, "هدية العيد", 40_000L, LocalDate.of(2026, 12, 29), "cash")
+        repository.addExtraExpense(monthId, "هدية العيد", 40_000L, LocalDate.of(2026, 12, 25), "cash")
         val obligationId = repository.createOnlineObligation(
             name = "النت",
             amountPiastres = 60_000L,

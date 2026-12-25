@@ -88,7 +88,7 @@ class DeletedEnvelopeEverywhereTest {
             monthEnvelopeId = row.monthEnvelopeId,
             description = description,
             amountPiastres = amount,
-            date = LocalDate.of(2026, if (monthId == novemberId) 11 else 12, 26),
+            date = LocalDate.of(2026, if (monthId == novemberId) 11 else 12, 25),
             paymentMethod = "cash"
         )
     }
