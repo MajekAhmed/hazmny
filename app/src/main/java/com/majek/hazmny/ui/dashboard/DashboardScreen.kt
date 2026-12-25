@@ -127,7 +127,6 @@ fun DashboardScreen(
     onOpenExtra: () -> Unit = {},
     /** The ring's window: 1, 3 or 6 months. */
     onPeriodChange: (Int) -> Unit = {},
-    onOpenReports: () -> Unit = {},
     /** Opens one onboarding step from the setup card; the step number is the checklist row. */
     onOpenSetupStep: (Int) -> Unit = {},
     /** The fifth row: record the first expense. */
@@ -160,7 +159,6 @@ fun DashboardScreen(
             else -> DashboardContent(
                 onOpenExtra = onOpenExtra,
                 onPeriodChange = onPeriodChange,
-                onOpenReports = onOpenReports,
                 state = state,
                 onEnvelopeClick = onEnvelopeClick,
                 onSeeAllEnvelopes = onSeeAllEnvelopes,
@@ -190,7 +188,6 @@ private fun DashboardContent(
     locale: Locale,
     onOpenExtra: () -> Unit = {},
     onPeriodChange: (Int) -> Unit = {},
-    onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
     onAddExpense: () -> Unit = onRecordFirstExpense,
@@ -284,7 +281,6 @@ private fun DashboardContent(
                 onOpenCard = onOpenCard
             )
         }
-        item { ReportsEntry(onClick = onOpenReports) }
         item { RecentTransactions(state = state, locale = locale) }
         item { EnvelopesHeader(onSeeAllEnvelopes = onSeeAllEnvelopes) }
         item {
@@ -846,47 +842,6 @@ private fun PeriodControl(selected: Int, onSelect: (Int) -> Unit) {
                 )
             }
         }
-    }
-}
-
-/** The way into التقارير from the screen he opens first. */
-@Composable
-private fun ReportsEntry(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
-            .clip(RoundedCornerShape(HazmnyRadii.card))
-            .background(SurfaceWhite)
-            .clickable(onClick = onClick)
-            .padding(HazmnySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconTile(
-            icon = Icons.Rounded.Insights,
-            color = HazmnyHues.Violet.base,
-            size = 36.dp,
-            radius = 12.dp
-        )
-        Spacer(Modifier.width(HazmnySpacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.reports_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = HazmnyColors.TextPrimary
-            )
-            Text(
-                text = stringResource(R.string.reports_entry_caption),
-                style = MaterialTheme.typography.labelSmall,
-                color = HazmnyColors.TextSecondary
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-            contentDescription = null,
-            tint = HazmnyColors.TextSecondary
-        )
     }
 }
 
