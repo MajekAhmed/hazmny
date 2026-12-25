@@ -361,15 +361,16 @@ class NewFlowsScreenshotsTest {
     }
 
     @Test
-    fun theChecklistCollapsesToASingleGreenLineWhenComplete() {
+    fun theChecklistDisappearsWhenTheMonthIsComplete() {
         seedCompleteLedger()
         val viewModel = dashboardViewModel()
         composeRule.setContent { DashboardHost(viewModel) }
         waitForState { viewModel.state.value.hasMonth }
         assertEquals(5, viewModel.state.value.setup.doneCount)
         capture("checklist-done")
-        composeRule.onNodeWithTag("setup-done").assertExists()
+        // الشهر اللي إعداده خلص مالوش كارت خالص: لا خمس سطور ولا سطر أخضر.
         composeRule.onNodeWithTag("setup-checklist").assertDoesNotExist()
+        composeRule.onNodeWithTag("setup-done").assertDoesNotExist()
     }
 
     // ------------------------------------------------------------------------------------

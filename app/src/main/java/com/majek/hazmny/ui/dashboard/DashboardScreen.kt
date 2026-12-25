@@ -230,6 +230,21 @@ private fun DashboardContent(
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
         item { MonthPulse(state = state, locale = locale) }
+        // ترتيب الشاشة اللي الأب طلبه: كارت الشهر، نبض الشهر، الأربع كروت، وبعدهم الباقي.
+        item {
+            // Tagged so the inset test can scroll the two KPI cards into full view: in a
+            // screenshot of the top of the list they sit half under the bar.
+            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
+                SummaryCounters(
+                    state = state,
+                    onOpenWallets = onOpenWallets,
+                    onOpenEnvelopes = onSeeAllEnvelopes,
+                    onOpenInstallments = onOpenInstallments,
+                    onOpenTransactions = onOpenTransactions,
+                    onOpenCard = onOpenCard
+                )
+            }
+        }
         item {
             QuickActions(
                 onAddExpense = onAddExpense,
@@ -244,20 +259,6 @@ private fun DashboardContent(
                     onOpenStep = onOpenSetupStep,
                     onRecordExpense = onRecordFirstExpense,
                     onDismiss = onDismissSetup
-                )
-            }
-        }
-        item {
-            // Tagged so the inset test can scroll the two KPI cards into full view: in a
-            // screenshot of the top of the list they sit half under the bar.
-            Box(modifier = Modifier.testTag("dashboard-kpi-cards")) {
-                SummaryCounters(
-                    state = state,
-                    onOpenWallets = onOpenWallets,
-                    onOpenEnvelopes = onSeeAllEnvelopes,
-                    onOpenInstallments = onOpenInstallments,
-                    onOpenTransactions = onOpenTransactions,
-                    onOpenCard = onOpenCard
                 )
             }
         }
@@ -763,22 +764,6 @@ private fun NearestInstallmentCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = HazmnyColors.TextSecondary,
                 modifier = Modifier.testTag("nearest-installment-line")
-            )
-        }
-        Spacer(Modifier.width(HazmnySpacing.sm))
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(HazmnyHues.Violet.base)
-                .clickable(onClick = onOpenInstallments)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .testTag("nearest-installment-add"),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.dashboard_add_installment),
-                color = SurfaceWhite,
-                style = MaterialTheme.typography.labelMedium
             )
         }
     }
@@ -1867,6 +1852,15 @@ val DashboardPreviewState = DashboardUiState(
     daysToPayday = java.time.temporal.ChronoUnit.DAYS
         .between(PreviewMonth.today, PreviewMonth.periodEnd).toInt() + 1,
     lastUpdatedAt = java.time.LocalTime.of(14, 20),
+    // إعداد الشهر من نفس أرقامه: كل خطوة بتتحقق من الصفوف اللي في PreviewMonth.
+    // الشهر ده مكتمل، فالكارت مش بيظهر خالص.
+    setup = SetupChecklistUi(
+        salaryDone = PreviewMonth.incomePiastres > 0L,
+        envelopesDone = PreviewMonth.cashAllocatedPiastres > 0L,
+        obligationsDone = PreviewMonth.onlinePaidPiastres > 0L,
+        installmentsDone = PreviewMonth.entries.any { it.envelopeName == "ظرف الأقساط" },
+        firstExpenseDone = PreviewMonth.entries.isNotEmpty()
+    ),
     // كارت المحافظ في المعاينة: نفس الرقم اللي شاشة المحافظ بتعرضه (10,450).
     walletsTotalPiastres = 1_045_000L,
     hasWallets = true,
