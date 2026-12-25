@@ -147,6 +147,9 @@ object Routes {
     const val Envelopes = "envelopes"
     const val Online = "online"
     const val Installments = "installments"
+
+    /** صفحة «التزامات الشهر»: من كارت التذكير على الرئيسية. */
+    const val MonthObligations = "month_obligations"
     const val Extra = "extra"
     const val History = "history"
 
@@ -226,6 +229,7 @@ private fun titleFor(route: String?): Int = when (route) {
 
 private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Installments -> Routes.Online
+    Routes.MonthObligations -> Routes.Dashboard
     Routes.EnvelopeDetailRoute -> Routes.Envelopes
     Routes.MonthSetup -> Routes.Envelopes
     Routes.Extra -> Routes.Dashboard
@@ -458,6 +462,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     // الشهر الحالي من غير فلتر، مش قايمة مفلترة أو فاضية.
                     onOpenTransactions = { navController.navigateToTab(Routes.History) },
                     onOpenInstallments = { navController.navigateToTab(Routes.Installments) },
+                    onOpenMonthObligations = { navController.navigate(Routes.MonthObligations) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )
@@ -527,6 +532,11 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             }
             // التقارير had the same hole as مصادر الدخل: a route, a pill on الرئيسية that
             // navigates to it, and no destination. ReportsRoute was written and never wired.
+            composable(Routes.MonthObligations) {
+                com.majek.hazmny.ui.obligations.MonthObligationsRoute(
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(Routes.Cards) {
                 CardsRoute(onBack = { navController.popBackStack() })
             }
@@ -661,6 +671,7 @@ private fun DashboardRoute(
     onOpenWallets: () -> Unit = {},
     onOpenTransactions: () -> Unit = {},
     onOpenInstallments: () -> Unit = {},
+    onOpenMonthObligations: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {

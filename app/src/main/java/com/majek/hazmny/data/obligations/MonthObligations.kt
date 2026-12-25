@@ -24,6 +24,8 @@ object MonthObligations {
 
     data class Row(
         val obligationId: Long,
+        /** صف الدفع بتاع الشهر ده، عشان الشاشة تعلمه مدفوع أو ترجّعه. */
+        val paymentId: Long? = null,
         val name: String,
         /** اللي بيتدفع الشهر ده. */
         val duePiastres: Long,
@@ -81,6 +83,7 @@ object MonthObligations {
                 val remaining = remainingCount?.let { it * obligation.amount } ?: obligation.amount
                 Row(
                     obligationId = obligation.id,
+                    paymentId = payment?.id,
                     name = obligation.name,
                     duePiastres = obligation.amount,
                     isPaid = isPaid,
