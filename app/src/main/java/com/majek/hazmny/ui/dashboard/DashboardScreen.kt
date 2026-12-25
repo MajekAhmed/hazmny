@@ -94,6 +94,7 @@ import com.majek.hazmny.theme.HazmnyTheme
 import com.majek.hazmny.theme.NavyPrimary
 import com.majek.hazmny.theme.RedAlert
 import com.majek.hazmny.theme.SurfaceWhite
+import com.majek.hazmny.ui.format.formatClock
 import com.majek.hazmny.ui.format.formatDayMonth
 import com.majek.hazmny.ui.format.formatMonthYear
 import com.majek.hazmny.ui.format.formatNumber
@@ -227,7 +228,7 @@ private fun DashboardContent(
             }
         }
         item { AvailableHero(state = state, locale = locale, onOpenMonthSheet = onOpenMonthSheet) }
-        item { MonthPulse(state = state) }
+        item { MonthPulse(state = state, locale = locale) }
         item {
             QuickActions(
                 onAddExpense = onAddExpense,
@@ -517,7 +518,7 @@ private fun AvailableHero(
  * what left today, what an average day has cost, and how many days are left in it.
  */
 @Composable
-private fun MonthPulse(state: DashboardUiState) {
+private fun MonthPulse(state: DashboardUiState, locale: Locale) {
     val shape = RoundedCornerShape(HazmnyRadii.card)
     // اللي خرج الشهر كله: السطر الصغير تحت «متوسط اليوم» بيقول المتوسط محسوب من كام.
     val monthSpent = state.cashSpentPiastres + state.extraSpentPiastres + state.onlinePaidPiastres
@@ -537,8 +538,17 @@ private fun MonthPulse(state: DashboardUiState) {
                 color = HazmnyColors.TextPrimary
             )
             Spacer(Modifier.weight(1f))
+            // «آخر تحديث 2:20 ص»: السطر بيقول إمتى الداتا اتقرأت، مش كلمة من غير وقت.
+            val updatedAt = state.lastUpdatedAt
             Text(
-                text = stringResource(R.string.dashboard_pulse_updated),
+                text = if (updatedAt == null) {
+                    stringResource(R.string.dashboard_pulse_updated)
+                } else {
+                    stringResource(
+                        R.string.dashboard_pulse_updated_at,
+                        formatClock(updatedAt, locale)
+                    )
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = HazmnyColors.TextSecondary
             )
@@ -1841,6 +1851,19 @@ val DashboardPreviewState = DashboardUiState(
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,
     remainingPiastres = PreviewMonth.remainingPiastres,
+    // نبض الشهر في المعاينة: نفس أرقام الشهر، مش أصفار جانب رقم كبير.
+    todaySpentPiastres = PreviewMonth.todaySpentPiastres,
+    todayCount = PreviewMonth.todayEntries.size,
+    topTodayPiastres = PreviewMonth.topTodayEntry?.amountPiastres ?: 0L,
+    topTodayName = PreviewMonth.topTodayEntry?.description.orEmpty(),
+    averagePerDayPiastres = PreviewMonth.averagePerDayPiastres,
+    periodStart = PreviewMonth.periodStart,
+    periodEnd = PreviewMonth.periodEnd,
+    dayOfPeriod = PreviewMonth.dayOfPeriod,
+    periodLengthDays = PreviewMonth.periodLengthDays,
+    daysToPayday = java.time.temporal.ChronoUnit.DAYS
+        .between(PreviewMonth.today, PreviewMonth.periodEnd).toInt() + 1,
+    lastUpdatedAt = java.time.LocalTime.of(14, 20),
     // كارت المحافظ في المعاينة: نفس الرقم اللي شاشة المحافظ بتعرضه (10,450).
     walletsTotalPiastres = 1_045_000L,
     hasWallets = true,

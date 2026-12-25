@@ -516,6 +516,7 @@
     <string name="dashboard_pulse_last_today">Last spend today</string>
     <string name="dashboard_pulse_average">Daily average</string>
     <string name="dashboard_pulse_days_left">Days left</string>
+    <string name="dashboard_pulse_updated_at">Updated %1$s</string>
     <string name="dashboard_pulse_updated">Updated today</string>
     <string name="dashboard_pulse_today">Spent today</string>
     <string name="dashboard_pulse_today_count">%1$s movements</string>

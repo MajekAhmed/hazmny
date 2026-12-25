@@ -35,6 +35,10 @@ fun formatMonthYear(month: Int, year: Int, locale: Locale): String {
     return YearMonth.of(year, month).format(formatter)
 }
 
+/** "2:20 ص" — the clock, in the reader's language, for «آخر تحديث». */
+fun formatClock(time: java.time.LocalTime, locale: Locale): String =
+    time.format(DateTimeFormatter.ofPattern("h:mm a", locale))
+
 /** "25 نوفمبر" — used on the salary card next to the payday. */
 fun formatDayMonth(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofPattern("d MMMM", locale))

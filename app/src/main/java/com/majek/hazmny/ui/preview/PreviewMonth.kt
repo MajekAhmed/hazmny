@@ -117,6 +117,38 @@ object PreviewMonth {
     val extrasPiastres: Long
         get() = entries.filter { it.kind == Kind.Extra }.sumOf { it.amountPiastres }
 
+    // ---- نبض الشهر: نفس اليوم اللي الشهر واقف عليه ----
+    //
+    // المعاينة كانت بتسيب أرقام النهارده والمتوسط صفر، فالكارت كان يقول «متوسط اليوم 0»
+    // وتحته «من 5,580». كل رقم هنا مشتق من الصفوف، زي أي رقم تاني في الملف.
+
+    /** اليوم اللي المعاينة واقفة عليه: أحدث حركة في الشهر. */
+    val today: LocalDate get() = entries.first().date
+
+    /** حركات اليوم ده. */
+    val todayEntries: List<Entry> get() = entries.filter { it.date == today }
+
+    val todaySpentPiastres: Long get() = todayEntries.sumOf { it.amountPiastres }
+
+    val topTodayEntry: Entry? get() = todayEntries.maxByOrNull { it.amountPiastres }
+
+    /** نافذة الشهر: من يوم القبض ليوم القبض اللي بعده. */
+    val periodStart: LocalDate
+        get() = com.majek.hazmny.data.PaydayCalendar.startOf(year, month, payday)
+
+    val periodEnd: LocalDate
+        get() = com.majek.hazmny.data.PaydayCalendar.startOfNext(year, month, payday).minusDays(1)
+
+    val dayOfPeriod: Int
+        get() = java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1
+
+    val periodLengthDays: Int
+        get() = java.time.temporal.ChronoUnit.DAYS.between(periodStart, periodEnd).toInt() + 1
+
+    /** المتوسط على الأيام اللي عدّت من الشهر، مش على حركات النهارده. */
+    val averagePerDayPiastres: Long
+        get() = if (dayOfPeriod <= 0) 0L else spentPiastres / dayOfPeriod
+
     /** What is left across every envelope. */
     val envelopesRemainingPiastres: Long
         get() = envelopes.sumOf { it.allocatedPiastres } - envelopeSpentPiastres

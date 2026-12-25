@@ -147,6 +147,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             todayCount = todayRows.size,
             topTodayPiastres = todayRows.maxOfOrNull { it.amountPiastres } ?: 0L,
             topTodayName = todayRows.maxByOrNull { it.amountPiastres }?.description.orEmpty(),
+            lastUpdatedAt = java.time.LocalTime.now(),
             averagePerDayPiastres = if (today < periodStart) 0L else {
                 val elapsed =
                     java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1

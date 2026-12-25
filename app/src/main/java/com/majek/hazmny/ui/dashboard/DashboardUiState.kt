@@ -113,6 +113,8 @@ data class DashboardUiState(
     val averagePerDayPiastres: Long = 0L,
     val topTodayPiastres: Long = 0L,
     val topTodayName: String = "",
+    /** وقت آخر قراءة للداتا: «آخر تحديث 2:20 ص» في راس الكارت. */
+    val lastUpdatedAt: java.time.LocalTime? = null,
     val nextMonth: Int = 1,
     val nextYear: Int = 2026,
 
