@@ -209,20 +209,34 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     }
 
     /** Aggregated numbers the dashboard needs, in piastres. */
+    /**
+     * آخر يوم بيتحسب في الشهر ده: الشهر اللي إحنا فيه بيتحسب لحد النهارده (اللي لسه ما
+     * حصلش مش منصرف)، وأي شهر تاني بيتحسب بكامله — الشهور اللي فاتت خلصت، والجايّة
+     * بتعرض تخطيطها زي ما هي.
+     */
+    private fun spendCutoff(month: Month): java.time.LocalDate {
+        val start = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
+        val end = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
+            .minusDays(1)
+        val today = java.time.LocalDate.now()
+        return if (!today.isBefore(start) && !today.isAfter(end)) today else end
+    }
+
     suspend fun getMonthSummary(monthId: Long): MonthSummary {
         val month = requireNotNull(monthDao.getById(monthId)) { "month $monthId not found" }
         // الفواتير اللي من غير ظرف بس: اللي متحوّلة على ظرف بتتخصم جوه الظرف، ومخصصه
         // متخصوم من الدخل أصلًا، فحسابها هنا كمان بيخرج نفس الفلوس مرتين.
         val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(monthId)
-        val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId, LocalDate.now())
+        val cutoff = spendCutoff(month)
+        val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId, cutoff)
         // The cash figures come from the same rows the screens draw, so a month detail can
         // never say 9,760 while its own envelope rows add up to something else.
-        val balances = getEnvelopeBalances(monthId)
+        val balances = getEnvelopeBalances(monthId, cutoff)
         val cashAllocated = balances.sumOf { it.allocatedPiastres }
         // A deleted envelope's rows leave the month, but the money it spent does not: it
         // stays in المنصرف under «بدون ظرف» so the totals still match the ledger.
         val cashSpent = balances.sumOf { it.spentPiastres } + getOrphanEnvelopeSpend(monthId)
-        val extraSpent = extraExpenseDao.getTotalSpent(monthId, LocalDate.now())
+        val extraSpent = extraExpenseDao.getTotalSpent(monthId, cutoff)
         // What came in: the month's own income rows, the same rows the income page sums.
         // A month with none keeps its stored salary figure, so an older month shows what it
         // was given instead of a zero.
@@ -359,18 +373,21 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeDao.getMonthEnvelopesWithNames(monthId)
 
     /** Envelope rows of one month with their spent total, for the dashboard. */
-    suspend fun getEnvelopeBalances(monthId: Long): List<EnvelopeBalance> {
+    suspend fun getEnvelopeBalances(
+        monthId: Long,
+        cutoff: java.time.LocalDate = java.time.LocalDate.now()
+    ): List<EnvelopeBalance> {
         // One query for every envelope's بنود, then one per envelope for its
         // entries: the list screen must not run a query per card.
         val itemTotals = envelopeItemDao.getTotalsByMonth(monthId)
             .associate { it.monthEnvelopeId to it.total }
         // What he marked مسدد is money that left: it counts as spent, so المنصرف and
         // المتبقي on every screen follow the same number.
-        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId, LocalDate.now())
+        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId, cutoff)
             .associate { it.monthEnvelopeId to it.total }
         // فاتورة الأون لاين اللي متحوّلة على ظرف: مصروفه هو، مش مصروف الشهر.
         // المحذوف ظرفها بيروح لـ«بدون ظرف» مع باقي مصروف الظرف المحذوف.
-        val chargedByEnvelope = monthOnlinePaymentDao.getPaidByEnvelope(monthId, LocalDate.now())
+        val chargedByEnvelope = monthOnlinePaymentDao.getPaidByEnvelope(monthId, cutoff)
             .filter { it.envelopeDeleted == 0 }
             .associate { it.envelopeId to it.total }
         // والبنود المتكررة كلها، مدفوعة أو لأ: دي بنود الظرف زي أي بند تاني.
@@ -388,7 +405,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 allocatedPiastres = if (row.allocatedAmount > 0L) row.allocatedAmount else itemTotal,
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
-                spentPiastres = envelopeEntryDao.getTotalSpent(row.id, LocalDate.now()) +
+                spentPiastres = envelopeEntryDao.getTotalSpent(row.id, cutoff) +
                     (paidItemTotals[row.id] ?: 0L) +
                     (chargedByEnvelope[row.envelopeId] ?: 0L),
                 adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
@@ -568,6 +585,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val recurring = month?.let {
             monthOnlinePaymentDao.getChargedToEnvelope(it.id, monthEnvelope.envelopeId)
         }.orEmpty()
+        val cutoff = month?.let { spendCutoff(it) } ?: java.time.LocalDate.now()
         val itemTotal = items.sumOf { it.amount } + recurring.sumOf { it.amountPaid }
         // ناقص: بنود الظرف أكتر من مخصصاته. مفيش فلوس بتتنقل لوحدها — الزرار هو اللي بيحرّك.
         val allocated = monthEnvelope.allocatedAmount
