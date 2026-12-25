@@ -59,7 +59,8 @@ class ChargedBillCountsOnceTest {
             envelopeId = envelopeId
         )
         // الفاتورة بتتولد لصف الشهر زي أي التزام.
-        val payment = repository.getOnlinePaymentsWithNames(monthId)
+        // الفاتورة المتحوّلة مش في قايمة الأون لاين بقصد: بنقراها من قايمة الالتزامات.
+        val payment = repository.getBillsWithEnvelopeNames(monthId)
             .first { it.obligationId == obligationId }
 
         // قبل الدفع: مفيش حاجة خرجت من الدخل، والمخصص لسه هو اللي متخصوم.
@@ -67,7 +68,7 @@ class ChargedBillCountsOnceTest {
         assertEquals("الفاتورة مش من فواتير الشهر", 0L, summary.onlineDue)
         assertEquals(400_00L, summary.remaining)
 
-        repository.markOnlinePaid(payment.id, paid = true)
+        repository.markOnlinePaid(payment.paymentId, paid = true)
 
         summary = repository.getMonthSummary(monthId)
         // مرة واحدة: مصروف الظرف زاد، والمنصرف زاد، والمتبقي ماتغيرش تاني.
@@ -100,14 +101,15 @@ class ChargedBillCountsOnceTest {
             category = "اتصالات",
             paymentTool = "حساب بنكي"
         )
-        val payment = repository.getOnlinePaymentsWithNames(monthId)
+        // الفاتورة المتحوّلة مش في قايمة الأون لاين بقصد: بنقراها من قايمة الالتزامات.
+        val payment = repository.getBillsWithEnvelopeNames(monthId)
             .first { it.obligationId == obligationId }
 
         var summary = repository.getMonthSummary(monthId)
         assertEquals(100_00L, summary.onlineDue)
         assertEquals(300_00L, summary.remaining)
 
-        repository.markOnlinePaid(payment.id, paid = true)
+        repository.markOnlinePaid(payment.paymentId, paid = true)
 
         summary = repository.getMonthSummary(monthId)
         assertEquals(100_00L, summary.onlinePaid)
@@ -134,9 +136,10 @@ class ChargedBillCountsOnceTest {
             paymentTool = "نقدي",
             envelopeId = envelopeId
         )
-        val payment = repository.getOnlinePaymentsWithNames(monthId)
+        // الفاتورة المتحوّلة مش في قايمة الأون لاين بقصد: بنقراها من قايمة الالتزامات.
+        val payment = repository.getBillsWithEnvelopeNames(monthId)
             .first { it.obligationId == obligationId }
-        repository.markOnlinePaid(payment.id, paid = true)
+        repository.markOnlinePaid(payment.paymentId, paid = true)
 
         repository.deleteEnvelope(envelopeId)
 

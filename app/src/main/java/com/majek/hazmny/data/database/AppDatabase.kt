@@ -316,18 +316,20 @@ abstract class AppDatabase : RoomDatabase() {
                 val latestMonth = "SELECT id FROM Month ORDER BY year DESC, month DESC LIMIT 1"
 
                 // البند اللي بيثبت التحويل: في الشهر المفتوح، نفس الاسم، نفس المبلغ، وظرف موجود.
-                fun matchingItem(item: String): String =
+                // اسم الجدول الخارجي لازم يتكتب بالطريقة اللي الاستعلام بيستخدمها: في UPDATE
+                // الجدول من غير alias، وفي INSERT الجدول متسمّى o.
+                fun matchingItem(item: String, outer: String): String =
                     "SELECT me.envelope_id AS envelope_id, e.name AS envelope_name, " +
                         item + ".id AS item_id FROM EnvelopeItem " + item +
                         " INNER JOIN MonthEnvelope me ON me.id = " + item + ".month_envelope_id" +
                         " INNER JOIN Envelope e ON e.id = me.envelope_id AND e.deleted_at IS NULL" +
                         " WHERE " + item + ".deleted_at IS NULL" +
-                        " AND " + item + ".name = OnlineObligation.name" +
-                        " AND " + item + ".amount = OnlineObligation.amount" +
+                        " AND " + item + ".name = " + outer + ".name" +
+                        " AND " + item + ".amount = " + outer + ".amount" +
                         " AND me.month_id = (" + latestMonth + ") ORDER BY " + item + ".id LIMIT 1"
 
-                fun scalar(item: String, column: String): String =
-                    "(SELECT " + column + " FROM (" + matchingItem(item) + "))"
+                fun scalar(item: String, column: String, outer: String): String =
+                    "(SELECT " + column + " FROM (" + matchingItem(item, outer) + "))"
 
                 val eligible = "envelope_id IS NULL AND deleted_at IS NULL " +
                     "AND end_date IS NULL AND is_active = 1"
@@ -337,17 +339,19 @@ abstract class AppDatabase : RoomDatabase() {
                     "INSERT INTO BillConversionLog (obligation_id, obligation_name, amount, " +
                         "envelope_id, envelope_name, month_id, folded_item_id, created_at) " +
                         "SELECT o.id, o.name, o.amount, " +
-                        scalar("i", "envelope_id") + ", " + scalar("j", "envelope_name") + ", " +
-                        "(" + latestMonth + "), " + scalar("k", "item_id") + ", ? " +
+                        scalar("i", "envelope_id", "o") + ", " + scalar("j", "envelope_name", "o") +
+                        ", (" + latestMonth + "), " + scalar("k", "item_id", "o") + ", ? " +
                         "FROM OnlineObligation o WHERE o." + eligible +
-                        " AND EXISTS (" + matchingItem("m") + ")",
+                        " AND EXISTS (" + matchingItem("m", "o") + ")",
                     arrayOf<Any>(today)
                 )
 
                 // ٢) التحويل نفسه.
                 db.execSQL(
-                    "UPDATE OnlineObligation SET envelope_id = " + scalar("i", "envelope_id") +
-                        " WHERE " + eligible + " AND EXISTS (" + matchingItem("m") + ")"
+                    "UPDATE OnlineObligation SET envelope_id = " +
+                        scalar("i", "envelope_id", "OnlineObligation") +
+                        " WHERE " + eligible + " AND EXISTS (" +
+                        matchingItem("m", "OnlineObligation") + ")"
                 )
 
                 // ٣) البند القديم اللي بيقول نفس الكلام: حالته بتنتقل للفاتورة، وبعدها بيتشال.
