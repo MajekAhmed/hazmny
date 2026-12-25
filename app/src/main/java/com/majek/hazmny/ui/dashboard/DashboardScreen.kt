@@ -1859,8 +1859,9 @@ val DashboardPreviewState = DashboardUiState(
     periodEnd = PreviewMonth.periodEnd,
     dayOfPeriod = PreviewMonth.dayOfPeriod,
     periodLengthDays = PreviewMonth.periodLengthDays,
+    // «فاضل كام يوم للقبض» = الأيام اللي لسه، مش طول الشهر: يوم ١ من ٣١ معناها فاضل ٣٠.
     daysToPayday = java.time.temporal.ChronoUnit.DAYS
-        .between(PreviewMonth.today, PreviewMonth.periodEnd).toInt() + 1,
+        .between(PreviewMonth.today, PreviewMonth.periodEnd).toInt().coerceAtLeast(0),
     lastUpdatedAt = java.time.LocalTime.of(14, 20),
     // إعداد الشهر من نفس أرقامه: كل خطوة بتتحقق من الصفوف اللي في PreviewMonth.
     // الشهر ده مكتمل، فالكارت مش بيظهر خالص.

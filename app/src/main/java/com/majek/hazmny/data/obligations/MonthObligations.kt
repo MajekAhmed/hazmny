@@ -29,6 +29,10 @@ object MonthObligations {
         val duePiastres: Long,
         val isPaid: Boolean,
         val source: Source,
+        /** مين دفع: وسيلة الدفع نفسها. الكارت بيتحدد بيها مش بالظرف. */
+        val paymentTool: String = "",
+        /** البند اللي بيتحمّل في الميزانية، لو الالتزام جوه ظرف. */
+        val envelopeName: String? = null,
         /** إجمالي الالتزام كله للقسط أو الجمعية، وnull للفاتورة الشهرية. */
         val totalPiastres: Long?,
         /** اللي اتدفع منه لحد دلوقتي: إجمالي القسط ناقص المتبقي، أو مبلغ الفاتورة لو اتدفعت. */
@@ -81,6 +85,8 @@ object MonthObligations {
                     duePiastres = obligation.amount,
                     isPaid = isPaid,
                     source = sourceOf(obligation, envelopeNames),
+                    paymentTool = obligation.paymentTool,
+                    envelopeName = obligation.envelopeId?.let { envelopeNames[it] },
                     totalPiastres = total,
                     paidPiastres = if (total != null) total - remaining else if (isPaid) obligation.amount else 0L,
                     remainingPiastres = if (isPaid && remainingCount == null) 0L else remaining,

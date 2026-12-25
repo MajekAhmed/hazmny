@@ -100,8 +100,9 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         val cardBills = repository.getCardBills(month.id)
         // التزامات الشهر من حساب واحد: نفس اللي صفحة «التزامات الشهر» وتفاصيل الكارت بيقراه.
         val monthObligations = repository.getMonthObligations(month.id)
+        // الكارت بيتحدد بوسيلة الدفع، مش بالظرف: التزام جوه ظرف وبيتدفع من الكارت بيفضل عليه.
         val cardObligationRows = monthObligations.rows.filter {
-            (it.source as? com.majek.hazmny.data.obligations.MonthObligations.Source.Card) != null
+            it.paymentTool == com.majek.hazmny.data.obligations.MonthObligations.CARD
         }
         // الأقساط الشغالة = اللي لسه على الكارت ومتبقيه أكبر من صفر، مش أي التزام له تاريخ نهاية.
         val runningInstallments = monthObligations.rows.filter {

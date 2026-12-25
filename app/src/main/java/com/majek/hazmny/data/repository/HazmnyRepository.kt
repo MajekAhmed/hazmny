@@ -248,7 +248,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      */
     suspend fun getCardBalancePiastres(monthId: Long, cardName: String = MonthObligations.CARD): Long =
         getMonthObligations(monthId).rows
-            .filter { (it.source as? MonthObligations.Source.Card)?.name == cardName }
+            // وسيلة الدفع هي اللي بتحدد الكارت، مش الظرف: الالتزام اللي بيتدفع من الكارت
+            // بيفضل على الكارت لحد ما يتسدد، سواء اتوزّع على ظرف في الميزانية أو لأ.
+            .filter { it.paymentTool == cardName }
             .sumOf { if (it.remainingCount != null) it.remainingPiastres else if (it.isPaid) 0L else it.duePiastres }
 
     suspend fun getMonthSummary(monthId: Long): MonthSummary {
