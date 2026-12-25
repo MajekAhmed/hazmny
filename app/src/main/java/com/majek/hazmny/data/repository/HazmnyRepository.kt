@@ -1875,7 +1875,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                     monthId = monthId,
                     description = seed.description,
                     amountPiastres = seed.amount,
-                    date = openMonthStart.plusDays(3)
+                    // تاريخ النهارده نفسه: مصروف بتاريخ في المستقبل بيخلي «مصروف الشهر»
+                    // و«متوسط اليوم» يقولوا رقم مش حقيقي.
+                    date = openMonthStart
                 )
             }
 
