@@ -249,7 +249,9 @@ class NewFlowsScreenshotsTest {
 
         val state = viewModel.state.value
         assertEquals(1, state.setup.doneCount)
-        assertEquals(5, state.setup.total)
+        // شهر لسه مبدوء ومفيش فيه أقساط شغالة: خطوة الأقساط ملهاش حاجة تتعمل،
+        // فبتخرج من العد بدل ما تفضل عالقة كخطوة مستحيلة.
+        assertEquals(4, state.setup.total)
         assertEquals(0L, state.cashSpentPiastres)
     }
 

@@ -1834,6 +1834,10 @@ val DashboardPreviewState = DashboardUiState(
     payday = PreviewMonth.payday,
     onlineDuePiastres = PreviewMonth.onlinePaidPiastres,
     onlinePaidPiastres = PreviewMonth.onlinePaidPiastres,
+    // المعاينة فيها أقساط شغالة: الشكل المعتمد أربع كروت، والكارت اللي ملهوش رقم
+    // بيتشال. فالرقم هنا مش صفر عشان المعاينة تفضل على الشكل المعتمد.
+    installmentsOutstandingPiastres = 170_000L,
+    installmentsCount = 2,
     cashAllocatedPiastres = PreviewMonth.cashAllocatedPiastres,
     cashSpentPiastres = PreviewMonth.envelopeSpentPiastres,
     extraSpentPiastres = PreviewMonth.extrasPiastres,
