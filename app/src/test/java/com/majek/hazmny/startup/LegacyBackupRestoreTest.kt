@@ -74,17 +74,19 @@ class LegacyBackupRestoreTest {
 
         database = freshDatabase()
         val db = database.openHelper.writableDatabase
-        database.clearAllTables()
+        // Room refuses to touch the database on the test's own thread.
+        runBlocking(Dispatchers.IO) { database.clearAllTables() }
         assertEquals("the wipe must really empty it", 0L, countRows(db, "Month"))
 
-        val report = DatabaseBackup.restore(db, json)
+        val report = runBlocking(Dispatchers.IO) { DatabaseBackup.restore(db, json) }
 
         assertEquals("the file's own version", writtenBySchema, report.fromVersion)
         assertEquals("it comes up to this build's schema", HAZMNY_SCHEMA_VERSION, report.toVersion)
         assertTrue("nothing the app still has may be dropped", report.skippedTables.isEmpty())
 
         carried.forEach { (table, rows) ->
-            assertEquals("$table: every row in the file must come back", rows.toLong(), countRows(db, table))
+            val actual = runBlocking(Dispatchers.IO) { countRows(db, table) }
+            assertEquals("$table: every row in the file must come back", rows.toLong(), actual)
         }
 
         // And the rows are readable the way the app reads them, not just present in SQLite.
