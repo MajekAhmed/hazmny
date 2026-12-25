@@ -106,7 +106,9 @@ fun EnvelopeDetailScreen(
     onReconcile: () -> Unit = {},
     onDismissReconcile: () -> Unit = {},
     onReconcileAmountChange: (String) -> Unit = {},
-    onSaveReconcile: () -> Unit = {}
+    onSaveReconcile: () -> Unit = {},
+    /** «كمّل الفرق من المتاح»: الظرف الناقص بيتغطّى من المتاح بقرار منه. */
+    onCoverShortfall: () -> Unit = {}
 ) {
     Box(
         modifier = modifier
@@ -153,6 +155,15 @@ fun EnvelopeDetailScreen(
                     }
                     item {
                         BalanceCard(state = state, onReconcile = onReconcile)
+                    }
+                    if (state.shortfallPiastres > 0L && !state.isMonthClosed) {
+                        item {
+                            ShortfallRow(
+                                shortfallPiastres = state.shortfallPiastres,
+                                availablePiastres = state.availablePiastres,
+                                onCover = onCoverShortfall
+                            )
+                        }
                     }
                     // ببنود envelopes show their بنود; a variable one has none by design.
                     if (state.showsItems) {
@@ -614,6 +625,56 @@ private fun RecurringItemCard(
         }
         Spacer(modifier = Modifier.width(10.dp))
         PaidSwitch(isPaid = isPaid, enabled = enabled, onToggle = onTogglePaid)
+    }
+}
+
+/**
+ * الظرف ناقص: بنوده أكتر من مخصصاته.
+ *
+ * مفيش فلوس بتتنقل لوحدها — السطر بيقول الرقم، والزرار هو اللي بيغطّي الفرق من المتاح.
+ * ولو المتاح نفسه مش كفاية، الزرار بيتقفل والشاشة بتقول يعمل إيه.
+ */
+@Composable
+private fun ShortfallRow(
+    shortfallPiastres: Long,
+    availablePiastres: Long,
+    onCover: () -> Unit
+) {
+    val canCover = availablePiastres >= shortfallPiastres
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(HazmnyColors.RemainingLight)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("envelope-shortfall")
+    ) {
+        Text(
+            text = stringResource(
+                R.string.envelope_shortfall,
+                formatPiastres(shortfallPiastres)
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = HazmnyColors.Amber
+        )
+        Text(
+            text = if (canCover) {
+                stringResource(R.string.envelope_shortfall_cover_hint)
+            } else {
+                stringResource(R.string.envelope_shortfall_no_available)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+        if (canCover) {
+            TextButton(
+                onClick = onCover,
+                modifier = Modifier.testTag("cover-shortfall")
+            ) {
+                Text(stringResource(R.string.envelope_cover_shortfall))
+            }
+        }
     }
 }
 

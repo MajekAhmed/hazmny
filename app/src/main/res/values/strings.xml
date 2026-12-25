@@ -84,6 +84,10 @@
     <string name="item_name">Item name</string>
     <string name="item_amount">Value</string>
     <string name="item_recurring">Every month</string>
+    <string name="envelope_shortfall">%1$s short of this envelope</string>
+    <string name="envelope_shortfall_cover_hint">The items cost more than the envelope holds. Covering it raises the allocation and lowers what is available by the same amount.</string>
+    <string name="envelope_shortfall_no_available">Not enough available to cover it - lower another envelope first.</string>
+    <string name="envelope_cover_shortfall">Cover it from available</string>
     <string name="merge_decision_title">Needs a decision</string>
     <string name="merge_decision_body">These bills share a name with an item inside an envelope but the amount differs. Nothing was changed - check the amount.</string>
     <string name="merge_decision_online">Online: %1$s</string>

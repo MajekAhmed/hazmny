@@ -70,6 +70,8 @@ class EnvelopeDetailViewModel(
                                 isPaid = item.isPaid
                             )
                         },
+                        shortfallPiastres = detail.shortfallPiastres,
+                        availablePiastres = detail.availablePiastres,
                         recurringItems = detail.recurringItems.map {
                             RecurringRow(
                                 id = it.paymentId,
@@ -106,6 +108,18 @@ class EnvelopeDetailViewModel(
         val row = _state.value.recurringItems.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
             repository.markOnlinePaid(row.id, !row.isPaid)
+            load(showLoading = false)
+        }
+    }
+
+    /**
+     * «كمّل الفرق من المتاح»: بيزوّد تخصيص الظرف بالمبلغ الناقص وينقص المتاح بنفس الرقم.
+     * لو المتاح مش كفاية مفيش حاجة بتتغيّر — الشاشة بتقول السبب.
+     */
+    fun coverShortfall() {
+        if (_state.value.isMonthClosed) return
+        viewModelScope.launch {
+            repository.coverEnvelopeShortfall(monthEnvelopeId)
             load(showLoading = false)
         }
     }

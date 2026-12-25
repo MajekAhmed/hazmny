@@ -53,6 +53,9 @@ data class EnvelopeDetailUiState(
     val items: List<ItemRow> = emptyList(),
     /** بنود متكررة: فواتير متحوّلة على الظرف، بتتولد كل شهر غير مدفوعة. */
     val recurringItems: List<RecurringRow> = emptyList(),
+    /** بنود الظرف ناقصة كام عن مخصصاته، والمتاح اللي ممكن يغطّي الفرق. */
+    val shortfallPiastres: Long = 0L,
+    val availablePiastres: Long = 0L,
     val entries: List<ExpenseRow> = emptyList(),
     // The بند sheet: closed, creating, or editing one row.
     val isItemSheetOpen: Boolean = false,

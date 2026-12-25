@@ -325,6 +325,21 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         )
     }
 
+    /**
+     * «كمّل الفرق من المتاح»: التخصيص بيزيد بالمبلغ الناقص، والمتاح بيقل بنفس المبلغ —
+     * نفس رقمين، ومجموعهم ثابت. لو المتاح مش كفاية مفيش حاجة بتتغيّر، والشاشة بتقول ليه.
+     */
+    suspend fun coverEnvelopeShortfall(monthEnvelopeId: Long): Boolean {
+        val monthEnvelope = monthEnvelopeDao.getById(monthEnvelopeId) ?: return false
+        requireEditable(monthEnvelope.monthId)
+        val detail = getEnvelopeDetail(monthEnvelopeId) ?: return false
+        val shortfall = detail.shortfallPiastres
+        if (shortfall <= 0L) return false
+        if (detail.availablePiastres < shortfall) return false
+        setEnvelopeAllocation(monthEnvelopeId, monthEnvelope.allocatedAmount + shortfall)
+        return true
+    }
+
     /** What is left: the allocation, minus what he bought, minus what تسوية moved. */
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
         val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
@@ -554,6 +569,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             monthOnlinePaymentDao.getChargedToEnvelope(it.id, monthEnvelope.envelopeId)
         }.orEmpty()
         val itemTotal = items.sumOf { it.amount } + recurring.sumOf { it.amountPaid }
+        // ناقص: بنود الظرف أكتر من مخصصاته. مفيش فلوس بتتنقل لوحدها — الزرار هو اللي بيحرّك.
+        val allocated = monthEnvelope.allocatedAmount
+        val shortfall = if (allocated > 0L) (itemTotal - allocated).coerceAtLeast(0L) else 0L
+        val available = month?.let { getMonthSummary(it.id).remaining } ?: 0L
         return EnvelopeDetail(
             monthEnvelopeId = monthEnvelope.id,
             templateId = monthEnvelope.envelopeId,
@@ -570,6 +589,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             isMonthClosed = month?.isClosed == true,
             kind = envelope?.kind ?: Envelope.KIND_ITEMS,
             items = items,
+            shortfallPiastres = shortfall,
+            availablePiastres = available,
             recurringItems = recurring.map {
                 RecurringItem(
                     paymentId = it.id,
@@ -2034,6 +2055,10 @@ data class EnvelopeDetail(
     val items: List<EnvelopeItem> = emptyList(),
     /** بنود متكررة: فواتير الشهر المتحوّلة على الظرف ده. */
     val recurringItems: List<RecurringItem> = emptyList(),
+    /** بنود الظرف ناقصة كام عن مخصصاته. صفر يعني مغطّي. */
+    val shortfallPiastres: Long = 0L,
+    /** المتاح في الشهر دلوقتي: هو مصدر التغطية الوحيد، ومفيش تحويل من غير قرار. */
+    val availablePiastres: Long = 0L,
     val entries: List<EnvelopeEntry>
 )
 

@@ -83,6 +83,10 @@
     <string name="item_name">اسم البند</string>
     <string name="item_amount">القيمة</string>
     <string name="item_recurring">كل شهر</string>
+    <string name="envelope_shortfall">ناقص %1$s من تخصيص الظرف</string>
+    <string name="envelope_shortfall_cover_hint">بنود الظرف أكتر من مخصصاته. التغطية من المتاح بتزيد التخصيص وتقلّل المتاح بنفس المبلغ.</string>
+    <string name="envelope_shortfall_no_available">المتاح مش كفاية لتغطية الفرق — قلّل تخصيص ظرف تاني الأول.</string>
+    <string name="envelope_cover_shortfall">كمّل الفرق من المتاح</string>
     <string name="merge_decision_title">محتاج قرار</string>
     <string name="merge_decision_body">فواتير ليها نفس اسم بند جوه ظرف، والمبلغ مختلف. سبتها زي ما هي — راجع المبلغ فيهم.</string>
     <string name="merge_decision_online">في الالتزامات: %1$s</string>
