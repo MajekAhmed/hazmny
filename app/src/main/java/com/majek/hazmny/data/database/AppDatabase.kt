@@ -42,7 +42,6 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
 /** The schema version this build writes. Tests compare against it instead of a literal. */
-const val HAZMY_SCHEMA_VERSION = 16
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
