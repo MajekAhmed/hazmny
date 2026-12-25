@@ -529,6 +529,12 @@
     <string name="dashboard_pulse_average">متوسط اليوم</string>
     <string name="dashboard_pulse_days_left">أيام متبقية</string>
     <!-- سطر الفترة: الأيام اللي الشهر ده بيغطيها، من يوم القبض ليوم اللي قبله. -->
+    <string name="dashboard_pulse_updated">آخر تحديث النهارده</string>
+    <string name="dashboard_pulse_today">مصروف النهارده</string>
+    <string name="dashboard_pulse_today_count">%1$s حركات</string>
+    <string name="dashboard_pulse_average_from">من %1$s</string>
+    <string name="dashboard_pulse_top">أعلى حركة</string>
+    <string name="dashboard_pulse_top_empty">مفيش حركة النهارده</string>
     <string name="dashboard_period_line">من %1$s لـ %2$s</string>
     <!-- التلات أزرار السريعة تحت نبض الشهر. -->
     <string name="dashboard_quick_add">إضافة مصروف</string>

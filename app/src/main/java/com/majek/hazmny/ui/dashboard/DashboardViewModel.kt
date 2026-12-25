@@ -81,7 +81,12 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             current = summary.cashSpent + summary.extraSpent + summary.onlinePaid,
             previous = previousSpentTotal
         )
+        // اليوم مرة واحدة: نبض الشهر والحسابات اللي تحت كلهم بيقروا منه.
+        val today = LocalDate.now()
         val recent = repository.getRecentActivity(month.id)
+        // حركات النهارده كلها: القايمة اللي تحت بتاخد آخر ٦، والكارت محتاج اليوم كله.
+        val todayRows = repository.getRecentActivity(month.id, limit = 200)
+            .filter { it.date == today }
         val installments = repository.getInstallmentsOutstanding()
         // نفس الصفوف اللي الخطوة الرابعة بتقراها، عشان كارت «أقرب قسط» مايخالفش الشاشة.
         val installmentRows = repository.getInstallments()
@@ -110,7 +115,6 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
 
         // The next month begins the day the payday comes round again. Until that day the banner
         // stays away; after it, and while that month does not exist yet, it offers to start it.
-        val today = LocalDate.now()
         // أقرب قسط = اللي تاريخ نهايته أقرب. القسط مالوش يوم استحقاق في الموديل،
         // فماينفعش نقول «مستحق يوم كام»؛ بنقول آخر قسط إمتى.
         val nearestInstallment = installmentRows
@@ -137,7 +141,12 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             periodLengthDays = java.time.temporal.ChronoUnit.DAYS.between(periodStart, nextStart).toInt(),
             daysToPayday = if (today < periodStart) -1
             else java.time.temporal.ChronoUnit.DAYS.between(today, nextStart).toInt().coerceAtLeast(0),
-            lastTodayPiastres = recent.firstOrNull { it.date == today }?.amountPiastres ?: 0L,
+            // نبض الشهر من حركات النهارده نفسها: نفس الصفوف اللي «آخر الحركات» بترسمها،
+            // فالكارت مايقولش رقم غير اللي تحتيه في الصفحة.
+            todaySpentPiastres = todayRows.sumOf { it.amountPiastres },
+            todayCount = todayRows.size,
+            topTodayPiastres = todayRows.maxOfOrNull { it.amountPiastres } ?: 0L,
+            topTodayName = todayRows.maxByOrNull { it.amountPiastres }?.description.orEmpty(),
             averagePerDayPiastres = if (today < periodStart) 0L else {
                 val elapsed =
                     java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1

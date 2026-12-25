@@ -519,6 +519,8 @@ private fun AvailableHero(
 @Composable
 private fun MonthPulse(state: DashboardUiState) {
     val shape = RoundedCornerShape(HazmnyRadii.card)
+    // اللي خرج الشهر كله: السطر الصغير تحت «متوسط اليوم» بيقول المتوسط محسوب من كام.
+    val monthSpent = state.cashSpentPiastres + state.extraSpentPiastres + state.onlinePaidPiastres
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -527,38 +529,79 @@ private fun MonthPulse(state: DashboardUiState) {
             .padding(horizontal = HazmnySpacing.md, vertical = HazmnySpacing.sm)
             .testTag("month-pulse")
     ) {
-        Text(
-            text = stringResource(R.string.dashboard_pulse_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = HazmnyColors.TextPrimary
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.dashboard_pulse_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.dashboard_pulse_updated),
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
         Spacer(Modifier.height(HazmnySpacing.xs))
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             PulseStat(
-                label = stringResource(R.string.dashboard_pulse_last_today),
-                value = formatPiastres(state.lastTodayPiastres),
-                tag = "pulse-last-today",
+                label = stringResource(R.string.dashboard_pulse_today),
+                value = formatPiastres(state.todaySpentPiastres),
+                caption = stringResource(
+                    R.string.dashboard_pulse_today_count,
+                    formatNumber(state.todayCount)
+                ),
+                tag = "pulse-today",
                 modifier = Modifier.weight(1f)
             )
+            PulseDivider()
             PulseStat(
                 label = stringResource(R.string.dashboard_pulse_average),
                 value = formatPiastres(state.averagePerDayPiastres),
+                caption = stringResource(
+                    R.string.dashboard_pulse_average_from,
+                    formatPiastres(monthSpent)
+                ),
                 tag = "pulse-average",
                 modifier = Modifier.weight(1f)
             )
+            PulseDivider()
             PulseStat(
-                label = stringResource(R.string.dashboard_pulse_days_left),
-                value = if (state.daysToPayday >= 0) formatNumber(state.daysToPayday) else "—",
-                tag = "pulse-days-left",
+                label = stringResource(R.string.dashboard_pulse_top),
+                value = if (state.todayCount == 0) "—" else formatPiastres(state.topTodayPiastres),
+                caption = state.topTodayName.ifBlank {
+                    stringResource(R.string.dashboard_pulse_top_empty)
+                },
+                tag = "pulse-top",
                 modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
+/** الفاصل الرأسي بين أرقام الكارت: خط رفيع، مش مسافة. */
 @Composable
-private fun PulseStat(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
+private fun PulseDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(36.dp)
+            .background(HazmnyColors.AppBackground)
+    )
+}
+
+@Composable
+private fun PulseStat(
+    label: String,
+    value: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null
+) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
@@ -572,6 +615,17 @@ private fun PulseStat(label: String, value: String, tag: String, modifier: Modif
             color = HazmnyColors.TextPrimary,
             modifier = Modifier.testTag(tag)
         )
+        if (!caption.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
