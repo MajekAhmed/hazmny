@@ -734,9 +734,9 @@ private fun SummaryCard(state: OnlineUiState) {
         Text(
             text = pluralStringResource(
                 R.plurals.online_paid_count,
-                state.rows.size,
+                state.outsideRows.size,
                 state.paidCount,
-                state.rows.size
+                state.outsideRows.size
             ),
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.85f)
