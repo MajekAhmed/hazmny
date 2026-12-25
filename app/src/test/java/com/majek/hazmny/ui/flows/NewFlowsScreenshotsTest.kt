@@ -419,12 +419,24 @@ class NewFlowsScreenshotsTest {
 
     @Test
     fun noBannerBeforeThePaydayArrives() {
-        // Payday 25 December, and today is before the 25th.
-        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        // الشهر اللي جاي بيبدأ بكرة، فالنطاق لسه مابدأش والبانر مايظهرش.
+        // التاريخ بيتحسب من الساعة بدل ما يكون مثبت على ٢٥ ديسمبر: الاختبار ده كان بيفشل
+        // يوم ٢٥ ديسمبر بالظبط، لأن الشرط اللي بيثبت «لسه قبل يوم القبض» بيبقى غلط.
+        val tomorrow = LocalDate.now().plusDays(1)
+        seedMonth(
+            salary = 1_000_000L,
+            payday = tomorrow.dayOfMonth,
+            month = tomorrow.monthValue,
+            year = tomorrow.year
+        )
         val viewModel = dashboardViewModel()
         composeRule.setContent { DashboardHost(viewModel) }
         waitForState { viewModel.state.value.hasMonth }
-        assertTrue(LocalDate.now().dayOfMonth < 25 || LocalDate.now().monthValue != 12)
+        val start = viewModel.state.value.periodStart
+        assertTrue(
+            "الاختبار لازم يبدأ قبل يوم القبض",
+            start != null && LocalDate.now().isBefore(start)
+        )
         assertFalse(viewModel.state.value.paydayBannerVisible)
         capture("no-payday-banner")
         composeRule.onNodeWithTag("payday-banner").assertDoesNotExist()
