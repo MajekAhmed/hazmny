@@ -999,6 +999,25 @@ class LiveWalkthroughTest {
             awaitText("250")
         }
 
+        // 4c. من الرئيسية بالزرار +: «من ظرف» لازم يفتح قايمة أظرفه، والحركة تنزل في
+        // الظرف اللي اختاره — ده الباج اللي ماجيك شافه: الزرار بيتعلم أزرق ومفيش قايمة.
+        step("add-from-dashboard-picks-an-envelope") {
+            tab("الرئيسية")
+            tapDescription("إضافة مصروف")
+            awaitText("من ظرف")
+            tapText("من ظرف")
+            // القايمة تحت الزرار: اسم الظرف من غير كلمة «ظرف» زي ما الشيت بيرسمه.
+            awaitText("المواصلات")
+            tapText("المواصلات")
+            shot("add-sheet-envelope-picked")
+            typeInto(0, "75")
+            runCatching { typeInto(1, "من الرئيسية") }
+            tapAction("حفظ")
+            tab("الأظرف")
+            tapText("ظرف المواصلات")
+            awaitText("75")
+        }
+
         // 5. A بند: added, deleted from its own sheet, then brought back with تراجع.
         // (An envelope expense has no delete affordance anywhere in the app, which is
         // reported as a gap instead of being papered over here.)
