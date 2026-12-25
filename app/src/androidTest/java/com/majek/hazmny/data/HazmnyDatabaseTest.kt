@@ -148,8 +148,11 @@ class HazmnyDatabaseTest {
         val monthEnvelope = repository.getMonthEnvelopes(monthId).first()
         repository.setEnvelopeAllocation(monthEnvelope.id, 300_000L)
 
-        repository.addEnvelopeEntry(monthEnvelope.id, "بقالة", 120_000L)
-        repository.addExtraExpense(monthId, "حلاق", 30_000L)
+        // تاريخ جوه الشهر نفسه: الحركة اللي بعد آخر الشهر مش من مصروفه.
+        repository.addEnvelopeEntry(
+            monthEnvelope.id, "بقالة", 120_000L, java.time.LocalDate.of(2026, 11, 10)
+        )
+        repository.addExtraExpense(monthId, "حلاق", 30_000L, java.time.LocalDate.of(2026, 11, 10))
 
         val summary = repository.getMonthSummary(monthId)
         assertEquals(1_000_000L, summary.salary)
@@ -196,8 +199,12 @@ class HazmnyDatabaseTest {
         repository.seedDemoDataIfEmpty()
         repository.seedDemoDataIfEmpty()
 
-        assertEquals(8, database.envelopeDao().getAll().size)
-        assertEquals(10, database.onlineObligationDao().getAll().size)
+        // من الداتا نفسها مش رقم مكتوب بإيد: الأرقام القديمة بقت قديمة على المجموعة الجديدة.
+        assertEquals(DemoData.envelopes.size, database.envelopeDao().getAll().size)
+        assertEquals(
+            DemoData.obligations.size + DemoData.envelopeBills.size + DemoData.installments.size,
+            database.onlineObligationDao().getAll().size
+        )
         assertEquals(1, repository.getAllMonths().size)
 
         val month = repository.getLatestMonth()
@@ -239,7 +246,7 @@ class HazmnyDatabaseTest {
         val monthId = repository.createMonth(2026, 11, 1_000_000L, 25)
         val row = repository.getMonthEnvelopes(monthId).first()
         repository.setEnvelopeAllocation(row.id, 800_00L)
-        repository.addEnvelopeEntry(row.id, "تاكسي", 200_00L)
+        repository.addEnvelopeEntry(row.id, "تاكسي", 200_00L, java.time.LocalDate.of(2026, 11, 10))
         assertEquals(600_00L, repository.getEnvelopeRemaining(row.id, 800_00L))
 
         // عدّ 450 في إيده، والتطبيق فاكر 600: الفرق 150 بيتسجل كحركة تسوية.
