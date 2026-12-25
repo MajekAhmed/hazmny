@@ -1297,6 +1297,7 @@ private fun SummaryCounters(
                 amount = formatPiastres(state.envelopesRemainingPiastres),
                 caption = stringResource(
                     R.string.dashboard_kpi_envelopes_caption,
+                    formatPiastres(state.envelopesRemainingPiastres),
                     formatPiastres(allocated)
                 ),
                 tint = HazmnyHues.Navy.tint,
@@ -1313,7 +1314,8 @@ private fun SummaryCounters(
                 amount = formatPiastres(due),
                 caption = stringResource(
                     R.string.dashboard_kpi_cards_caption,
-                    formatPiastres(state.onlinePaidPiastres)
+                    formatPiastres((due - state.onlinePaidPiastres).coerceAtLeast(0L)),
+                    formatPiastres(due)
                 ),
                 tint = HazmnyHues.Blue.tint,
                 accent = HazmnyHues.Blue.base,

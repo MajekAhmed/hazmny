@@ -194,6 +194,10 @@ interface MonthOnlinePaymentDao {
             "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
             "WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NULL"
     )
+    /** قسط خلص قبل الشهر ده: صف الشهر بيتشال، لأنه مش استحقاق. */
+    @Query("DELETE FROM MonthOnlinePayment WHERE month_id = :monthId AND obligation_id = :obligationId")
+    suspend fun deleteForMonth(monthId: Long, obligationId: Long)
+
     suspend fun countPaidOutsideEnvelopes(monthId: Long): Int
 
     @Query(
@@ -264,11 +268,13 @@ interface MonthOnlinePaymentDao {
     @Query(
         """
         SELECT p.id AS id, o.name AS description, p.amount_paid AS amountPiastres,
-               COALESCE(p.paid_date, p.created_at) AS date, CAST(NULL AS TEXT) AS envelopeName,
-               1 AS isExtra, 1 AS isOnline, p.payment_method AS paymentMethod
+               COALESCE(p.paid_date, p.created_at) AS date, e.name AS envelopeName,
+               CASE WHEN o.envelope_id IS NULL THEN 1 ELSE 0 END AS isExtra,
+               1 AS isOnline, p.payment_method AS paymentMethod
         FROM MonthOnlinePayment p
         INNER JOIN OnlineObligation o ON o.id = p.obligation_id
-        WHERE p.month_id = :monthId AND p.is_paid = 1
+        LEFT JOIN Envelope e ON e.id = o.envelope_id
+        WHERE p.month_id = :monthId AND p.is_paid = 1 AND p.amount_paid > 0
         ORDER BY date DESC, p.id DESC
         """
     )
@@ -278,14 +284,15 @@ interface MonthOnlinePaymentDao {
     @Query(
         """
         SELECT p.id AS id, o.name AS description, p.amount_paid AS amountPiastres,
-               COALESCE(p.paid_date, p.created_at) AS date, CAST(NULL AS TEXT) AS envelopeName,
-               1 AS isExtra, 1 AS isOnline,
+               COALESCE(p.paid_date, p.created_at) AS date, e.name AS envelopeName,
+               CASE WHEN o.envelope_id IS NULL THEN 1 ELSE 0 END AS isExtra, 1 AS isOnline,
                m.id AS monthId, COALESCE(m.label_month, m.month) AS labelMonth,
                COALESCE(m.label_year, m.year) AS labelYear
         FROM MonthOnlinePayment p
         INNER JOIN OnlineObligation o ON o.id = p.obligation_id
         INNER JOIN Month m ON m.id = p.month_id
-        WHERE p.is_paid = 1
+        LEFT JOIN Envelope e ON e.id = o.envelope_id
+        WHERE p.is_paid = 1 AND p.amount_paid > 0
         ORDER BY date DESC, p.id DESC
         LIMIT :limit
         """

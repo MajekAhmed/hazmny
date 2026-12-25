@@ -440,9 +440,9 @@
     <string name="dashboard_legend_extra">إضافي</string>
     <string name="dashboard_legend_available">متاح</string>
     <string name="dashboard_kpi_envelopes">الأظرف</string>
-    <string name="dashboard_kpi_envelopes_caption">من %1$s مخصص</string>
+    <string name="dashboard_kpi_envelopes_caption">متبقي %1$s من %2$s</string>
     <string name="dashboard_kpi_cards">على الكروت</string>
-    <string name="dashboard_kpi_cards_caption">%1$s مدفوع من إجمالي</string>
+    <string name="dashboard_kpi_cards_caption">متبقي %1$s من %2$s</string>
     <string name="dashboard_kpi_installments">متبقي أقساط</string>
     <string name="dashboard_kpi_installments_caption">%1$s أقساط شغالة</string>
     <string name="dashboard_kpi_spend">مصروف الشهر</string>

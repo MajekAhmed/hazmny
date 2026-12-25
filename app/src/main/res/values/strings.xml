@@ -429,9 +429,9 @@
     <string name="dashboard_legend_extra">Extra</string>
     <string name="dashboard_legend_available">Available</string>
     <string name="dashboard_kpi_envelopes">Envelopes</string>
-    <string name="dashboard_kpi_envelopes_caption">of %1$s assigned</string>
+    <string name="dashboard_kpi_envelopes_caption">%1$s left of %2$s</string>
     <string name="dashboard_kpi_cards">On cards</string>
-    <string name="dashboard_kpi_cards_caption">%1$s paid of total</string>
+    <string name="dashboard_kpi_cards_caption">%1$s left of %2$s</string>
     <string name="dashboard_kpi_installments">Installments left</string>
     <string name="dashboard_kpi_installments_caption">%1$s running</string>
     <string name="dashboard_kpi_spend">Spent this month</string>

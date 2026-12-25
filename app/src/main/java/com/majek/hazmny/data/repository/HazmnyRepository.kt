@@ -1555,10 +1555,24 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             )
         }
 
-    suspend fun getInstallments(): List<OnlineObligation> =
-        // القسط هو التزام بتاريخ انتهاء، سواء بيتخصم من ظرف أو لأ. تاريخ النهاية اختياري
-        // زي ما ماجيك قال: فاضي = كل شهر للأبد، مليان = بيخلص في الشهر ده.
-        onlineObligationDao.getActive().filter { it.endDate != null }
+    suspend fun getInstallments(today: LocalDate = LocalDate.now()): List<OnlineObligation> {
+        // القسط الشغال بس هو اللي عليه فلوس جاية: اللي تاريخ انتهائه عدّى بقى تاريخ على
+        // كارت المشتريات، مش التزام شهري مستحق.
+        val monthStart = today.withDayOfMonth(1)
+        return onlineObligationDao.getActive().filter { obligation ->
+            val end = obligation.endDate
+            end != null && !end.isBefore(monthStart)
+        }
+    }
+
+    /** الأقساط اللي خلصت: تاريخ، مش استحقاق. */
+    suspend fun getFinishedInstallments(today: LocalDate = LocalDate.now()): List<OnlineObligation> {
+        val monthStart = today.withDayOfMonth(1)
+        return onlineObligationDao.getActive().filter { obligation ->
+            val end = obligation.endDate
+            end != null && end.isBefore(monthStart)
+        }
+    }
 
     /**
      * Adds an installment that runs from this month for [months] months. It also lands in
@@ -1580,6 +1594,14 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         onlineObligationDao.update(
             obligation.copy(startDate = start, endDate = end, updatedAt = LocalDate.now())
         )
+        // قسط خلص من شهور: مفيش صف في الشهر المفتوح، لأنه مش استحقاق — تاريخ على الكارت.
+        val month = monthDao.getLatestMonth()
+        if (month != null) {
+            val monthStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
+            if (end.isBefore(monthStart)) {
+                monthOnlinePaymentDao.deleteForMonth(month.id, id)
+            }
+        }
         return id
     }
 
@@ -1843,6 +1865,17 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                     paymentTool = seed.paymentTool,
                     category = seed.category,
                     start = start
+                )
+            }
+
+            // مصاريف بره الأظرف: اللابتوب اتدفع مرة واحدة، مش قسط.
+            val openMonthStart = PaydayCalendar.startOf(DemoData.YEAR, DemoData.MONTH, DemoData.PAYDAY)
+            DemoData.extraExpenses.forEach { seed ->
+                addExtraExpense(
+                    monthId = monthId,
+                    description = seed.description,
+                    amountPiastres = seed.amount,
+                    date = openMonthStart.plusDays(3)
                 )
             }
 

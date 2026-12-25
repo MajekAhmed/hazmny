@@ -63,7 +63,6 @@ object DemoData {
     val obligations = listOf(
         ObligationSeed("اشتراك الإنترنت", 20_000L, "اتصالات", "حساب بنكي", true, "ظرف تكنولوجيا"),
         ObligationSeed("باقة الموبايل", 15_000L, "اتصالات", "حساب بنكي", true, "ظرف تكنولوجيا"),
-        ObligationSeed("قسط الأجهزة", 40_000L, "مشتريات منزلية", "كارت المشتريات", false, null),
         ObligationSeed("تأمين طبي", 25_000L, "تأمين", "حساب بنكي", true, "ظرف الصحة"),
         ObligationSeed("اشتراك تطبيقات", 6_000L, "اشتراكات", "كارت المشتريات", false, "ظرف تكنولوجيا"),
         ObligationSeed("صدقة شهرية", 10_000L, "صدقة", "حساب بنكي", true, "ظرف صدقة جارية"),
@@ -190,8 +189,22 @@ object DemoData {
         val startedMonthsAgo: Int
     )
 
+    /**
+     * الأقساط اللي خلصت خلاص: تاريخ على كارت المشتريات، مش استحقاق شهري. الأرقام من
+     * ماجيك: أجهزة ٣,٠٠٠ (٥٠٠ × ٦)، ثلاجة ٤,٠٠٠ (٥٠٠ × ٨). مفيش قسط شغال.
+     */
     val installments = listOf(
-        InstallmentSeed("قسط الثلاجة", 40_000L, 5, "كارت المشتريات", "مشتريات منزلية", 2),
-        InstallmentSeed("قسط اللابتوب", 25_000L, 3, "كارت المشتريات", "مشتريات منزلية", 1)
+        InstallmentSeed("قسط الأجهزة", 50_000L, 6, "كارت المشتريات", "مشتريات منزلية", 6),
+        InstallmentSeed("قسط الثلاجة", 50_000L, 8, "كارت المشتريات", "مشتريات منزلية", 8)
+    )
+
+    /** مصروف واحد اتدفع مرة: اللابتوب ٢٥٠، مش قسط. */
+    val extraExpenses = listOf(
+        ExtraExpenseSeed("لابتوب", 25_000L)
+    )
+
+    data class ExtraExpenseSeed(
+        val description: String,
+        val amount: Long
     )
 }
