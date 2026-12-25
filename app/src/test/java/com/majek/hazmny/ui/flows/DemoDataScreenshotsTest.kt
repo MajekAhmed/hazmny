@@ -95,8 +95,8 @@ class DemoDataScreenshotsTest {
     fun theDemoDashboard() {
         val viewModel = DashboardViewModel(repository)
         composeRule.waitUntil(15_000) { !viewModel.state.value.isLoading }
-        val state by viewModel.state.collectAsState()
         composeRule.setContent {
+            val state by viewModel.state.collectAsState()
             HazmnyTheme(darkTheme = false) {
                 Box(modifier = Modifier.fillMaxSize().testTag("shot-root")) {
                     HazmnyScaffold(
@@ -134,8 +134,8 @@ class DemoDataScreenshotsTest {
         }
         val viewModel = EnvelopeDetailViewModel(repository, utilities.id)
         composeRule.waitUntil(15_000) { !viewModel.state.value.isLoading }
-        val state by viewModel.state.collectAsState()
         composeRule.setContent {
+            val state by viewModel.state.collectAsState()
             HazmnyTheme(darkTheme = false) {
                 Box(modifier = Modifier.fillMaxSize().testTag("shot-root")) {
                     HazmnyScaffold(
@@ -163,8 +163,8 @@ class DemoDataScreenshotsTest {
     fun theObligationsScreenWithEachBillAndItsEnvelope() {
         val viewModel = OnlineViewModel(repository, context)
         composeRule.waitUntil(15_000) { !viewModel.state.value.isLoading }
-        val state by viewModel.state.collectAsState()
         composeRule.setContent {
+            val state by viewModel.state.collectAsState()
             HazmnyTheme(darkTheme = false) {
                 Box(modifier = Modifier.fillMaxSize().testTag("shot-root")) {
                     HazmnyScaffold(
