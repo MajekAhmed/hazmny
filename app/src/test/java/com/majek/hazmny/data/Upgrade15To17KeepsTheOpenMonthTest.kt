@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.database.AppDatabase
-import com.majek.hazmny.data.database.HAZMY_SCHEMA_VERSION
+import com.majek.hazmny.data.database.HAZMNY_SCHEMA_VERSION
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.runBlocking
@@ -91,7 +91,7 @@ class Upgrade15To17KeepsTheOpenMonthTest {
         repository = HazmnyRepository(database)
         assertEquals(
             "الترقية وصلت آخر إصدار",
-            HAZMY_SCHEMA_VERSION,
+            HAZMNY_SCHEMA_VERSION,
             database.openHelper.writableDatabase.version
         )
 

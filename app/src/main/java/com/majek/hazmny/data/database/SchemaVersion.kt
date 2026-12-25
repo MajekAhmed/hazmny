@@ -3,7 +3,7 @@ package com.majek.hazmny.data.database
 /**
  * The schema version this build writes. Tests compare against it instead of a literal.
  *
- * في ملف لوحده بقصد: kapt بيسيب قيمة الـannotation فاضية (null) لما الثابت يكون في نفس
- * ملف الـ@Database، والبناء بيفشل عند أول بناء من غير كاش.
+ * في ملف لوحده بقصد: kapt بيسيب قيمة الـannotation فاضية (null) لو الثابت مش موجود،
+ * والبناء بيفشل من غير رسالة واضحة.
  */
-const val HAZMY_SCHEMA_VERSION = 17
+const val HAZMNY_SCHEMA_VERSION = 17
