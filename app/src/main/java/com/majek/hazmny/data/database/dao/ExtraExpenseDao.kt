@@ -58,13 +58,17 @@ interface ExtraExpenseDao {
     @Query("SELECT * FROM ExtraExpense WHERE id = :id")
     suspend fun getById(id: Long): ExtraExpense?
 
+    /**
+     * اللي اتصرف فعلًا: المصروف بتاريخ بعد النهارده لسه ما حصلش، فمش داخل في «منصرف الشهر»
+     * ولا في متوسط اليوم.
+     */
     @Query(
         """
         SELECT COALESCE(SUM(amount), 0) FROM ExtraExpense
-        WHERE month_id = :monthId AND deleted_at IS NULL
+        WHERE month_id = :monthId AND deleted_at IS NULL AND date <= :today
         """
     )
-    suspend fun getTotalSpent(monthId: Long): Long
+    suspend fun getTotalSpent(monthId: Long, today: java.time.LocalDate): Long
 
     /** What went from one payment method in the month's extra expenses. */
     @Query(
