@@ -6,4 +6,4 @@ package com.majek.hazmny.data.database
  * في ملف لوحده بقصد: kapt بيسيب قيمة الـannotation فاضية (null) لما الثابت يكون في نفس
  * ملف الـ@Database، والبناء بيفشل عند أول بناء من غير كاش.
  */
-const val HAZMNY_SCHEMA_VERSION = 17
+const val HAZMY_SCHEMA_VERSION = 17
