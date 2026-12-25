@@ -194,11 +194,11 @@ interface MonthOnlinePaymentDao {
             "INNER JOIN OnlineObligation o ON o.id = p.obligation_id " +
             "WHERE p.month_id = :monthId AND p.is_paid = 1 AND o.envelope_id IS NULL"
     )
+    suspend fun countPaidOutsideEnvelopes(monthId: Long): Int
+
     /** قسط خلص قبل الشهر ده: صف الشهر بيتشال، لأنه مش استحقاق. */
     @Query("DELETE FROM MonthOnlinePayment WHERE month_id = :monthId AND obligation_id = :obligationId")
     suspend fun deleteForMonth(monthId: Long, obligationId: Long)
-
-    suspend fun countPaidOutsideEnvelopes(monthId: Long): Int
 
     @Query(
         "SELECT COUNT(*) FROM MonthOnlinePayment p " +
