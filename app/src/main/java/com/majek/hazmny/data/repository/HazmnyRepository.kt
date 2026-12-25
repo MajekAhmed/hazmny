@@ -214,7 +214,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // الفواتير اللي من غير ظرف بس: اللي متحوّلة على ظرف بتتخصم جوه الظرف، ومخصصه
         // متخصوم من الدخل أصلًا، فحسابها هنا كمان بيخرج نفس الفلوس مرتين.
         val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(monthId)
-        val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId)
+        val onlinePaid = monthOnlinePaymentDao.getTotalPaidOutsideEnvelopes(monthId, LocalDate.now())
         // The cash figures come from the same rows the screens draw, so a month detail can
         // never say 9,760 while its own envelope rows add up to something else.
         val balances = getEnvelopeBalances(monthId)
@@ -222,7 +222,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         // A deleted envelope's rows leave the month, but the money it spent does not: it
         // stays in المنصرف under «بدون ظرف» so the totals still match the ledger.
         val cashSpent = balances.sumOf { it.spentPiastres } + getOrphanEnvelopeSpend(monthId)
-        val extraSpent = extraExpenseDao.getTotalSpent(monthId)
+        val extraSpent = extraExpenseDao.getTotalSpent(monthId, LocalDate.now())
         // What came in: the month's own income rows, the same rows the income page sums.
         // A month with none keeps its stored salary figure, so an older month shows what it
         // was given instead of a zero.
@@ -306,7 +306,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             "envelope row not found"
         }
         requireEditable(monthEnvelope.monthId)
-        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, LocalDate.now())
         val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
         val delta = ReconcileMath.delta(
             currentRemainingPiastres = monthEnvelope.allocatedAmount - spent - adjustments,
@@ -342,7 +342,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     /** What is left: the allocation, minus what he bought, minus what تسوية moved. */
     suspend fun getEnvelopeRemaining(monthEnvelopeId: Long, allocatedAmount: Long): Long {
-        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId)
+        val spent = envelopeEntryDao.getTotalSpent(monthEnvelopeId, LocalDate.now())
         val adjustments = envelopeEntryDao.getTotalAdjustments(monthEnvelopeId)
         return allocatedAmount - spent - adjustments
     }
@@ -366,11 +366,11 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             .associate { it.monthEnvelopeId to it.total }
         // What he marked مسدد is money that left: it counts as spent, so المنصرف and
         // المتبقي on every screen follow the same number.
-        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId)
+        val paidItemTotals = envelopeItemDao.getPaidTotalsByMonth(monthId, LocalDate.now())
             .associate { it.monthEnvelopeId to it.total }
         // فاتورة الأون لاين اللي متحوّلة على ظرف: مصروفه هو، مش مصروف الشهر.
         // المحذوف ظرفها بيروح لـ«بدون ظرف» مع باقي مصروف الظرف المحذوف.
-        val chargedByEnvelope = monthOnlinePaymentDao.getPaidByEnvelope(monthId)
+        val chargedByEnvelope = monthOnlinePaymentDao.getPaidByEnvelope(monthId, LocalDate.now())
             .filter { it.envelopeDeleted == 0 }
             .associate { it.envelopeId to it.total }
         // والبنود المتكررة كلها، مدفوعة أو لأ: دي بنود الظرف زي أي بند تاني.
@@ -388,7 +388,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
                 allocatedPiastres = if (row.allocatedAmount > 0L) row.allocatedAmount else itemTotal,
                 manualAllocatedPiastres = row.allocatedAmount,
                 itemTotalPiastres = itemTotal,
-                spentPiastres = envelopeEntryDao.getTotalSpent(row.id) +
+                spentPiastres = envelopeEntryDao.getTotalSpent(row.id, LocalDate.now()) +
                     (paidItemTotals[row.id] ?: 0L) +
                     (chargedByEnvelope[row.envelopeId] ?: 0L),
                 adjustmentPiastres = envelopeEntryDao.getTotalAdjustments(row.id),
@@ -409,7 +409,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         monthEnvelopeDao.orphanEnvelopeSpend(monthId) +
             envelopeItemDao.orphanPaidItems(monthId) +
             // فاتورة ظرفها اتحذف: الفلوس خرجت برضه، فبتتحسب تحت «بدون ظرف».
-            monthOnlinePaymentDao.getPaidByEnvelope(monthId)
+            monthOnlinePaymentDao.getPaidByEnvelope(monthId, LocalDate.now())
                 .filter { it.envelopeDeleted != 0 }
                 .sumOf { it.total }
 
@@ -1665,7 +1665,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun getExtraExpenses(monthId: Long): List<ExtraExpense> = extraExpenseDao.getByMonth(monthId)
 
-    suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId)
+    suspend fun getTotalExtraExpenses(monthId: Long): Long = extraExpenseDao.getTotalSpent(monthId, LocalDate.now())
 
     suspend fun softDeleteExtraExpense(id: Long) {
         val now = LocalDate.now()
@@ -1685,7 +1685,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getTotalCashSpent(monthId: Long): Long {
         var total = 0L
         monthEnvelopeDao.getByMonth(monthId).forEach { monthEnvelope ->
-            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id)
+            total += envelopeEntryDao.getTotalSpent(monthEnvelope.id, LocalDate.now())
         }
         return total
     }
@@ -1695,7 +1695,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     suspend fun getRemainingBalance(month: Month): Long {
         val onlineDue = monthOnlinePaymentDao.getTotalDueOutsideEnvelopes(month.id)
         val cashAllocated = monthEnvelopeDao.getTotalAllocated(month.id)
-        val extra = extraExpenseDao.getTotalSpent(month.id)
+        val extra = extraExpenseDao.getTotalSpent(month.id, LocalDate.now())
         return month.salaryAmount - onlineDue - cashAllocated - extra
     }
 
