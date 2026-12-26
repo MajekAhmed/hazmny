@@ -457,7 +457,6 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onAddExpense = { showAddSheet = true },
                     onOpenSearch = { navController.navigateToTab(Routes.History) },
                     onOpenBackup = { navController.navigate(Routes.settingsBackup()) },
-                    onStartNewMonth = {},
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenCard = { navController.navigate(Routes.CardDetail) },
@@ -675,7 +674,6 @@ private fun DashboardRoute(
     onAddExpense: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
-    onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
@@ -762,9 +760,12 @@ private fun DashboardRoute(
                 showMonthSheet = false
                 onOpenClosedMonth(monthId)
             },
+            // نفس اللي بوب اب آخر الشهر بيعمله بالظبط: دالة واحدة، مفيش نسخة تانية.
+            // قبل كده كان بينادي بارامتر جاي من الـ NavGraph بلامبدا فاضية، فالزرار
+            // كان بيقفل الشيت وبس.
             onStartNewMonth = {
                 showMonthSheet = false
-                onStartNewMonth()
+                viewModel.startNextMonth()
             },
             onDismiss = { showMonthSheet = false }
         )
