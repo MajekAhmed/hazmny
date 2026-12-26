@@ -233,9 +233,13 @@ class HazmnyDatabaseTest {
             repository.getEnvelopeBalances(month.id).sumOf { it.spentPiastres },
             summary.cashSpent
         )
+        // المصاريف برّه الأظرف (اللابتوب) بتتخصم من المتبقي زي الالتزامات: الفلوس خرجت
+        // فعلًا، فالمتبقي لازم يقلّها. التوقع القديم مكانش بيعمل كده، فكان بيقول 484,000
+        // والتطبيق 459,000 — والتطبيق هو الصح.
         assertEquals(
             DemoData.SALARY_PIASTRES - outside.sumOf { it.amount } -
-                DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
+                DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation } -
+                DemoData.extraExpenses.sumOf { it.amount },
             summary.remaining
         )
     }
