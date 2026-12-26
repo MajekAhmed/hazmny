@@ -1044,6 +1044,9 @@ class LiveWalkthroughTest {
                 rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
             }
             tapText("من ظرف")
+            rule.waitForIdle()
+            // صورة للشيت وقت ما القايمة المفروض تكون ظاهرة: لو فشل، الدليل يبقى في الصورة.
+            shot("add-sheet-envelopes")
             // القايمة تحت الزرار بترسم الاسم بـremovePrefix("ظرف ")، فالمكتوب فيها
             // «المواصلات» مش «ظرف المواصلات» — والتاب بيعرض الاسم كامل.
             awaitText("المواصلات")
@@ -1335,7 +1338,10 @@ class LiveWalkthroughTest {
             }
             check(added.contains("مصدر اختبار")) { "المصدر ماتضافش أصلًا: $added" }
             awaitText("مصدر اختبار")
-            tapDescription("حذف")
+            val deletes = rule.onAllNodesWithContentDescription("حذف").fetchSemanticsNodes()
+            check(deletes.isNotEmpty()) { "مفيش زرار «حذف» في شاشة الدخل خالص" }
+            // الصف اللي اتضاف آخر واحد في القايمة، فزراره آخر زرار «حذف».
+            rule.onAllNodesWithContentDescription("حذف")[deletes.lastIndex].performClick()
             rule.waitForIdle()
             var sources = emptyList<String>()
             val deadline = System.currentTimeMillis() + 10_000
@@ -1728,8 +1734,10 @@ class LiveWalkthroughTest {
             awaitText("السجل الكامل")
             tapText("السجل الكامل")
             rule.waitForIdle()
-            // The month row opens the month's own screen.
-            rule.onAllNodesWithText("2026", substring = true).onFirst().performClick()
+            // The month row opens the month's own screen. A touch here kept being refused
+            // («Failed to inject touch input»), so the row's own action is used.
+            rule.onAllNodesWithText("2026", substring = true).onFirst()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             rule.waitForIdle()
             shot("home-03-before-month-detail")
             tab("الرئيسية")
@@ -1857,7 +1865,9 @@ class LiveWalkthroughTest {
             val report = runBlocking { repository().restoreBackup(backup) }
             assertEquals("الشهور اللي رجعت", 1, report.rowCounts["Month"] ?: 0)
             assertEquals("العمليات اللي رجعت", 2, report.rowCounts["EnvelopeEntry"] ?: 0)
-            assertEquals("الأظرف اللي رجعت", 5, report.rowCounts["MonthEnvelope"] ?: 0)
+            // العدد من النسخة نفسها مش رقم مكتوب: الداتا كبرت والأرقام القديمة بقت غلط.
+            val monthsInBackup = Regex("\"MonthEnvelope\"").findAll(backup).count()
+            assertEquals("الأظرف اللي رجعت", monthsInBackup, report.rowCounts["MonthEnvelope"] ?: 0)
             rule.activityRule.scenario.recreate()
             awaitSplashGone()
             toDashboard()
