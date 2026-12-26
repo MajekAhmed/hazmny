@@ -847,6 +847,8 @@ class LiveWalkthroughTest {
     private fun tab(label: String) {
         tapDescription(label)
         rule.waitForIdle()
+        // الرئيسية آخر الشهر: البوب اب بياخد الشاشة، فأي ضغطة بعد كده هتقع عليه.
+        if (label == "الرئيسية") startNextMonthIfPrompted()
     }
 
     /**
@@ -1648,6 +1650,18 @@ class LiveWalkthroughTest {
      * The dashboard's own marker is «يوم القبض»: the tab label «الرئيسية» is drawn on every
      * screen, so it cannot tell us where we are.
      */
+    /**
+     * آخر الشهر: البوب اب «ابدأ شهر جديد» هو الطريق الوحيد لفتح الشهر الجديد. بيرجع true
+     * لو كان ظاهر واتضغط — ساعتها الشهر بيتعمل بأظرف الشهر اللي فات ونفس التوزيعة.
+     */
+    private fun startNextMonthIfPrompted(): Boolean {
+        val prompt = rule.onAllNodes(hasTestTag("start-new-month")).fetchSemanticsNodes()
+        if (prompt.isEmpty()) return false
+        rule.onNodeWithTag("start-new-month").performClick()
+        rule.waitForIdle()
+        return true
+    }
+
     private fun toDashboard() {
         tab("الرئيسية")
         // The dashboard keeps its scroll position, so coming back from a screen further down
@@ -1713,17 +1727,13 @@ class LiveWalkthroughTest {
         }
 
         step("home-01-from-month-setup") {
-            rule.waitUntil(8_000) {
-                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
-            rule.waitForIdle()
-            tapText("ابدأ شهر جديد")
-            awaitText("ابدأ الشهر")
-            shot("home-01-before-month-setup")
-            tab("الرئيسية")
+            // آخر الشهر بوب اب «ابدأ شهر جديد» بياخد الشاشة، وهو المسار المعتمد. لو مش
+            // ظاهر (يعني الشهر الجديد اتعمل خلاص) الخطوة بترجع للرئيسية وبس.
+            shot("home-01-before-new-month")
+            startNextMonthIfPrompted()
+            toDashboard()
             awaitText("المتاح للصرف")
-            shot("home-01-after-month-setup")
+            shot("home-01-after-new-month")
         }
 
         step("home-02-from-months-list") {
@@ -2165,20 +2175,14 @@ class LiveWalkthroughTest {
 
         // ---------- الشهر الجديد ----------
         step("journey-22-start-new-month") {
-            rule.waitUntil(8_000) {
-                rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
-            rule.waitForIdle()
-            tapText("ابدأ شهر جديد")
-            // شاشة الإعداد نفسها: زرها «ابدأ الشهر»، والداشبورد مافيهوش الزر ده.
-            awaitText("ابدأ الشهر")
-            // نفس الاسم اللي الداشبورد هيعرضه بعد ما الشهر يبدأ: الشهر اللي الفلوس بتتصرف فيه.
-            awaitText("يناير 2027")
-            assertTrue(
-                "شاشة الإعداد لسه بتسمي الشهر «ديسمبر 2026» بينما الداشبورد بيسميه «يناير 2027»",
-                rule.onAllNodesWithText("ديسمبر 2026", substring = true).fetchSemanticsNodes().isEmpty()
-            )
+            // الشهر مابيتعملش غير بالبوب اب: بندوس عليه، وبعدها الشهر الجديد بيفتح بأظرف
+            // الشهر اللي فات. مفيش شاشة إعداد شهر في المسار ده.
+            check(startNextMonthIfPrompted()) { "بوب اب «ابدأ شهر جديد» ماظهرش بعد آخر الشهر" }
+            toDashboard()
+            awaitText("المتاح للصرف")
+            // الشهر الجديد هو اللي مكتوب في شيب الشهر، والقديم اختفى من الهيدر.
+            val label = openMonthLabel()
+            awaitText(label)
         }
         step("journey-23-new-month-carries-the-split") {
             awaitText("نسخ من الشهر السابق")
