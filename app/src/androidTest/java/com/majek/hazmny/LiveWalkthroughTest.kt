@@ -2051,6 +2051,9 @@ class LiveWalkthroughTest {
 
         // ---------- إغلاق الشهر ----------
         step("journey-19-close-month") {
+            // الخطوة اللي قبلها بتسيب الشاشة على صفحة الالتزامات، وجير الإعدادات موجود في
+            // هيدر الرئيسية بس — من غير الرجوع للرئيسية مفيش «الإعدادات» تتلمس.
+            toDashboard()
             tapDescription("الإعدادات")
             awaitSettings()
             scrollSettingsTo("إغلاق الشهر")
