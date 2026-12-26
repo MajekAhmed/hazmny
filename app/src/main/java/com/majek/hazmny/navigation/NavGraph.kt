@@ -457,7 +457,7 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onAddExpense = { showAddSheet = true },
                     onOpenSearch = { navController.navigateToTab(Routes.History) },
                     onOpenBackup = { navController.navigate(Routes.settingsBackup()) },
-                    onStartNewMonth = { navController.navigateToTab(Routes.MonthSetup) },
+                    onStartNewMonth = {},
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
                     onOpenCard = { navController.navigate(Routes.CardDetail) },
@@ -741,6 +741,9 @@ private fun DashboardRoute(
             setupDismissed = true
         },
         onOpenMonthSheet = { showMonthSheet = true },
+        // «ابدأ شهر جديد» في بوب اب آخر الشهر: بيعمل الشهر على طول بأظرف الشهر اللي فات
+        // ونفس التوزيعة، من غير ما يمشي لإعداد الشهر — الشكل المعتمد زرار واحد بس.
+        onStartNewMonth = viewModel::startNextMonth,
         onRetry = viewModel::refresh
     )
 

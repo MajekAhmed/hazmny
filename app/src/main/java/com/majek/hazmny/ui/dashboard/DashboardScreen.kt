@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -105,6 +106,7 @@ import com.majek.hazmny.ui.motion.pressable
 import java.util.Locale
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -149,7 +151,9 @@ fun DashboardScreen(
     /** كارت المصروف: بيفتح المعاملات على الشهر الحالي. */
     onOpenTransactions: () -> Unit = {},
     /** تذكير أول الشهر: بيفتح صفحة «التزامات الشهر». */
-    onOpenMonthObligations: () -> Unit = {}
+    onOpenMonthObligations: () -> Unit = {},
+    /** الشهر خلص: بيفتح شهر جديد بأظرف الشهر اللي فات ونفس التوزيعة. */
+    onStartNewMonth: () -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -179,7 +183,110 @@ fun DashboardScreen(
                 onOpenTransactions = onOpenTransactions
             )
         }
+        // الشهر مابيتعملش تلقائي: لما يخلص، ده بوب اب بيتقفل بالزرار بس — مفيش إلغاء.
+        if (state.paydayBannerVisible) {
+            StartNewMonthDialog(
+                monthName = formatMonthYear(state.month, state.year, locale),
+                nextMonthName = formatMonthYear(
+                    if (state.month == 12) 1 else state.month + 1,
+                    if (state.month == 12) state.year + 1 else state.year,
+                    locale
+                ),
+                onStartNewMonth = onStartNewMonth
+            )
+        }
+    }
+}
 
+/**
+ * «خلص شهر … / تحب نبدأ …؟» — الشكل المعتمد: شيت من تحت على شاشة مظللة، أيقونة تقويم،
+ * عنوان، سطر سؤال، سطر مساعد باهت، وزرار واحد بعرض الشيت. مفيش قفل غير الزرار.
+ */
+@Composable
+private fun StartNewMonthDialog(
+    monthName: String,
+    nextMonthName: String,
+    onStartNewMonth: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = { /* مفيش إلغاء: الطريقة الوحيدة للخروج هي الزرار */ },
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        // شيت من تحت على الشاشة المظللة، زي الديزين المعتمد.
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(SurfaceWhite)
+                .padding(horizontal = HazmnySpacing.lg, vertical = HazmnySpacing.lg)
+                .testTag("new-month-sheet"),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(HazmnyColors.OnlineLight),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    tint = HazmnyColors.NavyPrimary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "خلص شهر $monthName",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.NavyPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "تحب نبدأ $nextMonthName؟",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.NavyPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "هيتعمل بنفس أظرف الشهر اللي فات ونفس التوزيعة، ومعاملات صفر.",
+                style = MaterialTheme.typography.bodySmall,
+                color = HazmnyColors.TextSecondary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = onStartNewMonth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("start-new-month"),
+                shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = HazmnyColors.NavyPrimary
+                )
+            ) {
+                Text(
+                    text = "ابدأ شهر جديد",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = SurfaceWhite
+                )
+            }
+        }
+        }
     }
 }
 

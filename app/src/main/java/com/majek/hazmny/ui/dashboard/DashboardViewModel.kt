@@ -40,6 +40,25 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
     fun refresh() = load(showLoading = true)
 
     /**
+     * بيفتح الشهر اللي بعد المفتوح: نفس الأظرف ونفس التوزيعة بالظبط، ومعاملاته صفر —
+     * مفيش حركات ولا مدفوعات بتتنقل. الشهر مابيتعملش غير لما هو يدوس.
+     */
+    fun startNextMonth() {
+        viewModelScope.launch {
+            val month = repository.getLatestMonth() ?: return@launch
+            val next = java.time.YearMonth.of(month.year, month.month).plusMonths(1)
+            repository.createMonth(
+                year = next.year,
+                month = next.monthValue,
+                salaryPiastres = month.salaryAmount,
+                payday = month.salaryDay,
+                copyFromPrevious = true
+            )
+            load(showLoading = false)
+        }
+    }
+
+    /**
      * Re-reads everything without putting the screen back into its loading state.
      *
      * The dashboard is a tab: coming back to it reuses the same ViewModel, so a month that
