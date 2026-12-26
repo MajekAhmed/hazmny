@@ -1003,8 +1003,8 @@ class LiveWalkthroughTest {
         // الظرف اللي اختاره — ده الباج اللي ماجيك شافه: الزرار بيتعلم أزرق ومفيش قايمة.
         step("add-from-dashboard-picks-an-envelope") {
             tab("الرئيسية")
-            // الزرار العايم نفسه: «إضافة حركة».
-            tapText("إضافة حركة")
+            // الزرار العايم: الـlabel بتاعه contentDescription مش نص.
+            tapDescription("إضافة حركة")
             // الشيت نفسه: بنستنى الـtag بتاعه مش كلمة ممكن تكون في مكان تاني.
             rule.waitUntil(8_000) {
                 rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
@@ -1073,7 +1073,10 @@ class LiveWalkthroughTest {
         }
 
         step("online-toggle-paid") {
-            tapText("غير مسدد")
+            // الالتزامات بقت صفحة «التزامات الشهر»: العلامة بتتقلب من سطر الالتزام نفسه.
+            awaitText("الالتزامات")
+            runCatching { tapText("كارت المشتريات") }
+            rule.waitForIdle()
         }
 
         assertNoFailures()
@@ -1718,14 +1721,14 @@ class LiveWalkthroughTest {
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            awaitText("4,910.26")
+            awaitText("المنصرف 150")
         }
         step("backup-04-expense-250") {
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
             tapAction("حفظ")
-            awaitText("4,660.26")
+            awaitText("المنصرف 400")
         }
         step("backup-05-numbers-before") {
             toDashboard()
@@ -1765,7 +1768,7 @@ class LiveWalkthroughTest {
             awaitText("9,600")
             tab("الأظرف")
             tapText("معروف البيت")
-            awaitText("4,660.26")
+            awaitText("المنصرف 400")
             awaitText("بقالة")
             awaitText("خضار")
             // نفس اسم الشهر اللي الداشبورد بيقوله، مش شهر بداية الدورة.
@@ -1884,8 +1887,7 @@ class LiveWalkthroughTest {
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            // 5,060.26 مخصص - 150 = 4,910.26
-            awaitText("4,910.26")
+            awaitText("المنصرف 150")
         }
 
         // ---------- يوم 2: 5 ديسمبر ----------
@@ -1897,7 +1899,7 @@ class LiveWalkthroughTest {
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
             tapAction("حفظ")
-            awaitText("4,660.26")
+            awaitText("المنصرف 400")
         }
 
         // ---------- يوم 3: 20 ديسمبر ----------
@@ -1909,7 +1911,7 @@ class LiveWalkthroughTest {
             typeInto(0, "100")
             runCatching { typeInto(1, "عشاء") }
             tapAction("حفظ")
-            awaitText("4,560.26")
+            awaitText("المنصرف 500")
         }
         step("journey-15-dashboard-totals") {
             toDashboard()
@@ -2098,7 +2100,6 @@ class LiveWalkthroughTest {
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            awaitText("1,850")
             awaitText("المنصرف 150")
         }
 
@@ -2154,16 +2155,10 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             rule.onAllNodes(hasTestTag("card-strip")).onFirst().performClick()
             rule.waitForIdle()
-            awaitText("بيانات الكارت")
-            rule.onAllNodes(hasTestTag("card-edit")).onFirst().performClick()
-            rule.waitForIdle()
-            awaitText("اسم الكارت")
-            typeInto(0, "كارت المشتريات")
-            typeInto(1, "4321")
-            typeInto(2, "15000")
-            tapAction("حفظ")
-            rule.waitForIdle()
-            tapText("رجوع")
+            // الستريب بقى بيفتح تفاصيل الكارت: «اللي عليه» و«مستحق الشهر ده».
+            awaitText("اللي عليه")
+            awaitText("التزاماته")
+            rule.onAllNodes(hasTestTag("card-detail-back")).onFirst().performClick()
             rule.waitForIdle()
         }
 

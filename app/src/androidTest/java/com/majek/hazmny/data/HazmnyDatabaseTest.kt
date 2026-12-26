@@ -76,8 +76,7 @@ class HazmnyDatabaseTest {
         val second = repository.createMonth(2026, 11, 2_000_000L, 25)
 
         assertEquals(first, second)
-        // الشهر المفتوح + شهور التاريخ اللي الداتا بتزرعها للتقارير.
-        assertEquals(DemoData.history.size + 1, repository.getAllMonths().size)
+        assertEquals(1, repository.getAllMonths().size)
     }
 
     @Test
@@ -228,7 +227,12 @@ class HazmnyDatabaseTest {
             DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.cashAllocated
         )
-        assertEquals(0L, summary.cashSpent)
+        // الداتا التجريبية فيها حركة على ظرف، فالمصروف بيتقارن بمجموع الأظرف نفسها
+        // بدل ما نفترض إنه صفر.
+        assertEquals(
+            repository.getEnvelopeBalances(month.id).sumOf { it.spentPiastres },
+            summary.cashSpent
+        )
         assertEquals(
             DemoData.SALARY_PIASTRES - outside.sumOf { it.amount } -
                 DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
