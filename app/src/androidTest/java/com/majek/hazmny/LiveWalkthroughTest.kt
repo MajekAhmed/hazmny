@@ -752,6 +752,21 @@ class LiveWalkthroughTest {
         }
     }
 
+    /**
+     * اسم الشهر المفتوح زي ما الشاشات بتكتبه. التوقعات القديمة كانت مكتوبة «ديسمبر 2026»،
+     * ولما الساعة عدّت يوم القبض بقى الشهر المفتوح «يناير 2027» والاختبار فضل يدوّر على
+     * شهر مش موجود — الفشل كان في التوقع مش في الشاشة.
+     */
+    private fun openMonthLabel(): String {
+        val month = kotlinx.coroutines.runBlocking { repository().getLatestMonth() }
+            ?: error("مفيش شهر مفتوح")
+        return com.majek.hazmny.ui.format.formatMonthYear(
+            month.displayMonth,
+            month.displayYear,
+            java.util.Locale("ar", "EG")
+        )
+    }
+
     private fun awaitText(text: String, timeoutMs: Long = 15_000) {
         try {
             rule.waitUntil(timeoutMs) {
@@ -1800,7 +1815,7 @@ class LiveWalkthroughTest {
             scrollDashboardTo("من 10,000 مخصص")
             awaitText("9,600")
             // الدورة 25 نوفمبر → 24 ديسمبر، فاسمها «ديسمبر» لأنها الشهر اللي الفلوس بتتصرف فيه.
-            awaitText("ديسمبر 2026")
+            awaitText(openMonthLabel())
         }
 
         var backup = ""
@@ -1835,7 +1850,7 @@ class LiveWalkthroughTest {
             awaitText("بقالة")
             awaitText("خضار")
             // نفس اسم الشهر اللي الداشبورد بيقوله، مش شهر بداية الدورة.
-            awaitText("ديسمبر 2026")
+            awaitText(openMonthLabel())
             assertTrue(
                 "شاشة الظرف لسه بتسمّي الشهر «نوفمبر 2026» بينما الداشبورد بيقول «ديسمبر 2026»",
                 rule.onAllNodesWithText("نوفمبر 2026", substring = true).fetchSemanticsNodes().isEmpty()
@@ -1851,7 +1866,7 @@ class LiveWalkthroughTest {
             tapText("استرجاع من نسخة احتياطية")
             awaitText("خد نسخة من الوضع الحالي الأول")
             // كارت الشهر في الإعدادات بيكتب نفس الاسم كمان.
-            awaitText("ديسمبر 2026")
+            awaitText(openMonthLabel())
             // الصورة هنا والحوار مفتوح: الدليل هو الحوار نفسه مش شاشة الإعدادات اللي وراه.
             shot("backup-10-safety-copy-dialog")
             rule.onAllNodes(hasTestTag("restore-cancel")).onFirst().performClick()
@@ -2189,7 +2204,7 @@ class LiveWalkthroughTest {
             // العنوان بيقول «نتائج البحث» مش اسم الشهر اللي إحنا فيه: النتيجة من شهر تاني.
             awaitText("نتائج البحث")
             // النتيجة تحت اسم الشهر اللي اتسجلت فيه (ديسمبر)، ومعاها عددها وإجماليها.
-            awaitText("ديسمبر 2026")
+            awaitText(openMonthLabel())
             awaitText("1 · 150")
         }
 
