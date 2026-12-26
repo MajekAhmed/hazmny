@@ -2309,9 +2309,12 @@ class LiveWalkthroughTest {
             // الشهر اللي فات. مفيش شاشة إعداد شهر في المسار ده.
             // البوب اب بيظهر مرة واحدة: لو خطوة قبلها داسته، الشهر الجديد موجود خلاص
             // والخطوة بتتأكد إننا في شهر جديد بدل ما تفشل.
+            val monthsBefore = kotlinx.coroutines.runBlocking { repository().getAllMonths().size }
             if (!startNextMonthIfPrompted()) {
                 // الشهر اللي فات مقفول، فبوب اب «الشهر خلص» مابيظهرش (شرطه شهر مفتوح).
                 // الباب التاني هو شيت الشهر: «ابدأ شهر جديد» — نفس اللي بيدوس عليه.
+                // بنضغط بالـtag بتاع الزرار نفسه: نص الزرار جوه Box، والضغط على النص
+                // كان بيعدّي من غير ما الزرار يتنفّذ.
                 toDashboard()
                 rule.waitUntil(8_000) {
                     rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
@@ -2319,8 +2322,28 @@ class LiveWalkthroughTest {
                 rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
                 rule.waitForIdle()
                 awaitText("ابدأ شهر جديد")
-                tapAction("ابدأ شهر جديد")
+                rule.waitUntil(8_000) {
+                    rule.onAllNodes(hasTestTag("month-sheet-start-new")).fetchSemanticsNodes().isNotEmpty()
+                }
+                val startButton = rule.onAllNodes(hasTestTag("month-sheet-start-new")).onFirst()
+                runCatching { startButton.performClick() }.onFailure {
+                    startButton.performSemanticsAction(
+                        androidx.compose.ui.semantics.SemanticsActions.OnClick
+                    )
+                }
                 rule.waitForIdle()
+            }
+            // الشهر الجديد لازم يكون موجود فعلًا: من غير الفحص ده، خطوة مابتضغطش بتبان
+            // كأنها نجحت، والفشل بيطلع بعدها بخطوتين في إشعار يوم القبض.
+            val monthDeadline = System.currentTimeMillis() + 15_000
+            var monthsNow = monthsBefore
+            while (System.currentTimeMillis() < monthDeadline) {
+                monthsNow = kotlinx.coroutines.runBlocking { repository().getAllMonths().size }
+                if (monthsNow > monthsBefore) break
+                Thread.sleep(200)
+            }
+            check(monthsNow > monthsBefore) {
+                "الشهر الجديد ماتعملش (الشهور قبل=$monthsBefore بعد=$monthsNow)"
             }
             toDashboard()
             awaitText("المتاح للصرف")
