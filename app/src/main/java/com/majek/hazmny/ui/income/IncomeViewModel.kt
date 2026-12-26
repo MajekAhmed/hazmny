@@ -36,9 +36,14 @@ class IncomeViewModel(private val repository: HazmnyRepository) : ViewModel() {
                 }
                 monthId = month.id
                 repository.salarySource()
-                val rows = repository.getMonthIncome(month.id).map {
-                    IncomeRowUi(it.incomeSourceId, it.name, it.amount, it.isSalary)
-                }
+                // المصدر اللي اتحذف بيختفي من الشاشة: صف الشهر بيفضل في الداتا للتاريخ،
+                // بس الشاشة دي للشهر المفتوح — واللي اتحذف مالوش مكان في قايمته.
+                val activeIds = repository.getIncomeSources().map { it.id }.toHashSet()
+                val rows = repository.getMonthIncome(month.id)
+                    .filter { it.incomeSourceId in activeIds }
+                    .map {
+                        IncomeRowUi(it.incomeSourceId, it.name, it.amount, it.isSalary)
+                    }
                 _state.value = _state.value.copy(
                     isLoading = false,
                     hasMonth = true,
