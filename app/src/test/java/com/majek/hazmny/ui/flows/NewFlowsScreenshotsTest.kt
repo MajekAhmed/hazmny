@@ -16,7 +16,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTextReplacement
@@ -247,7 +249,9 @@ class NewFlowsScreenshotsTest {
 
         val state = viewModel.state.value
         assertEquals(1, state.setup.doneCount)
-        assertEquals(5, state.setup.total)
+        // شهر لسه مبدوء ومفيش فيه أقساط شغالة: خطوة الأقساط ملهاش حاجة تتعمل،
+        // فبتخرج من العد بدل ما تفضل عالقة كخطوة مستحيلة.
+        assertEquals(4, state.setup.total)
         assertEquals(0L, state.cashSpentPiastres)
     }
 
@@ -344,9 +348,14 @@ class NewFlowsScreenshotsTest {
         waitForState { viewModel.state.value.hasMonth }
         capture("checklist-partial")
 
+        // كارت الإعداد بقى تحت الأزرار السريعة، فبيطلع برة نافذة الاختبار: بنوصّله الأول.
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("setup-row-obligations"))
         composeRule.onNodeWithTag("setup-row-obligations").performClick()
         assertEquals(3, openedStep)
 
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasTestTag("setup-dismiss"))
         composeRule.onNodeWithTag("setup-dismiss").performClick()
         composeRule.waitForIdle()
         capture("checklist-dismissed")
@@ -354,15 +363,16 @@ class NewFlowsScreenshotsTest {
     }
 
     @Test
-    fun theChecklistCollapsesToASingleGreenLineWhenComplete() {
+    fun theChecklistDisappearsWhenTheMonthIsComplete() {
         seedCompleteLedger()
         val viewModel = dashboardViewModel()
         composeRule.setContent { DashboardHost(viewModel) }
         waitForState { viewModel.state.value.hasMonth }
         assertEquals(5, viewModel.state.value.setup.doneCount)
         capture("checklist-done")
-        composeRule.onNodeWithTag("setup-done").assertExists()
+        // الشهر اللي إعداده خلص مالوش كارت خالص: لا خمس سطور ولا سطر أخضر.
         composeRule.onNodeWithTag("setup-checklist").assertDoesNotExist()
+        composeRule.onNodeWithTag("setup-done").assertDoesNotExist()
     }
 
     // ------------------------------------------------------------------------------------
@@ -412,12 +422,24 @@ class NewFlowsScreenshotsTest {
 
     @Test
     fun noBannerBeforeThePaydayArrives() {
-        // Payday 25 December, and today is before the 25th.
-        seedMonth(salary = 1_000_000L, payday = 25, month = 12, year = 2026)
+        // الشهر اللي جاي بيبدأ بكرة، فالنطاق لسه مابدأش والبانر مايظهرش.
+        // التاريخ بيتحسب من الساعة بدل ما يكون مثبت على ٢٥ ديسمبر: الاختبار ده كان بيفشل
+        // يوم ٢٥ ديسمبر بالظبط، لأن الشرط اللي بيثبت «لسه قبل يوم القبض» بيبقى غلط.
+        val tomorrow = LocalDate.now().plusDays(1)
+        seedMonth(
+            salary = 1_000_000L,
+            payday = tomorrow.dayOfMonth,
+            month = tomorrow.monthValue,
+            year = tomorrow.year
+        )
         val viewModel = dashboardViewModel()
         composeRule.setContent { DashboardHost(viewModel) }
         waitForState { viewModel.state.value.hasMonth }
-        assertTrue(LocalDate.now().dayOfMonth < 25 || LocalDate.now().monthValue != 12)
+        val start = viewModel.state.value.periodStart
+        assertTrue(
+            "الاختبار لازم يبدأ قبل يوم القبض",
+            start != null && LocalDate.now().isBefore(start)
+        )
         assertFalse(viewModel.state.value.paydayBannerVisible)
         capture("no-payday-banner")
         composeRule.onNodeWithTag("payday-banner").assertDoesNotExist()

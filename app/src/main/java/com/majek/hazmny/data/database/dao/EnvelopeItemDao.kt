@@ -74,9 +74,10 @@ interface EnvelopeItemDao {
         "SELECT i.month_envelope_id AS monthEnvelopeId, COALESCE(SUM(i.amount), 0) AS total " +
             "FROM EnvelopeItem i JOIN MonthEnvelope me ON me.id = i.month_envelope_id " +
             "WHERE me.month_id = :monthId AND i.deleted_at IS NULL AND i.is_paid = 1 " +
+            "AND (i.paid_date IS NULL OR i.paid_date <= :today) " +
             "GROUP BY i.month_envelope_id"
     )
-    suspend fun getPaidTotalsByMonth(monthId: Long): List<EnvelopeItemTotal>
+    suspend fun getPaidTotalsByMonth(monthId: Long, today: java.time.LocalDate): List<EnvelopeItemTotal>
 
     /** The same paid totals keyed by the envelope template, for الترحيل والمقارنة. */
     @Query(

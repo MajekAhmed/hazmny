@@ -30,6 +30,19 @@ data class OnlineObligation(
     val startDate: LocalDate? = null,
     @ColumnInfo(name = "end_date")
     val endDate: LocalDate? = null,
+    /**
+     * The envelope this bill is charged to, or null when it is charged to the month itself.
+     *
+     * One bill, one place. A bill with an envelope is money that leaves that envelope's
+     * allocation, so it is deducted once - inside the envelope, which is already out of the
+     * salary. A bill without one is deducted straight from the salary as an online bill.
+     * The two can never both count it, which is what «كل بند ثابت بيتحسب مرة واحدة» means.
+     *
+     * No SQL foreign key on purpose: the envelope is soft-deleted, and a constraint would
+     * fight that. The repository reads the envelope's own deleted_at when it totals a month.
+     */
+    @ColumnInfo(name = "envelope_id")
+    val envelopeId: Long? = null,
     val priority: Int = 0,
     /**
      * The moment he asked to be reminded about this obligation, as epoch milliseconds, or

@@ -54,7 +54,7 @@ class DashboardScreenshotTest {
      * bottom, which is what he needs to see the screen as a screen rather than as pieces.
      */
     @Test
-    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h2400dp-xxhdpi")
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h3400dp-xxhdpi")
     fun dashboardFullArabic() {
         composeRule.setContent {
             HazmnyTheme(darkTheme = false) {

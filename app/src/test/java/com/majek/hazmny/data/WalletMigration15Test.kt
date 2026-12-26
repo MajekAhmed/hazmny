@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.HAZMNY_SCHEMA_VERSION
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.runBlocking
@@ -94,7 +95,11 @@ class WalletMigration15Test {
 
         database = open()
         repository = HazmnyRepository(database)
-        assertEquals("الترقية وصلت ١٥", 15, database.openHelper.writableDatabase.version)
+        assertEquals(
+            "الترقية وصلت آخر إصدار",
+            HAZMNY_SCHEMA_VERSION,
+            database.openHelper.writableDatabase.version
+        )
 
         assertEquals(beforeEntries, repository.getEnvelopeEntries(row.id).size)
         assertEquals(beforeRemaining, repository.getEnvelopeRemaining(row.id, 500_000L))

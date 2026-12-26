@@ -44,8 +44,11 @@ class AddTransactionViewModel(
                 return@launch
             }
             _state.value = try {
-                val choices = repository.getEnvelopeBalances(month.id)
-                    .filterNot { it.isStopped }
+                // كل أظرف الشهر. اللي اتحذف قالبه بيتشال من القايمة، لكن لو ده ساب القايمة
+                // فاضية والفلوس لسه في الشهر، بنعرضها زي ما هي: شاشة فاضية معناها إنه مش
+                // قادر يحدد ظرف خالص، وده اللي حصل على تليفونه.
+                val allEnvelopes = repository.getEnvelopeBalances(month.id)
+                val choices = allEnvelopes.filterNot { it.isStopped }.ifEmpty { allEnvelopes }
                     .map {
                         EnvelopeChoiceUi(
                             monthEnvelopeId = it.monthEnvelopeId,

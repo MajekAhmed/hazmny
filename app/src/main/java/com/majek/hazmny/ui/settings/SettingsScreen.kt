@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +75,7 @@ import java.util.Locale
  * الإعدادات: the language, the envelopes themselves, the online bills (managed on their
  * own screen) and closing the month.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     language: String,
@@ -121,8 +125,21 @@ fun SettingsScreen(
     onChangeName: () -> Unit = {},
     onPickPhoto: () -> Unit = {},
     onRemovePhoto: () -> Unit = {},
+    /**
+     * زرار «نسخة احتياطية» في الرئيسية بيفتح الشاشة دي على قسم النسخة، مش على أولها:
+     * القسم تحت سبع أقسام تانية، فالوصول ليه بالسحب كان بيضيّع الضغطة.
+     */
+    focusBackup: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val backupRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(focusBackup) {
+        if (focusBackup) {
+            // بعد أول إطار، عشان القائمة تكون اتكوّنت قبل ما نطلب الوصول للعنصر.
+            kotlinx.coroutines.delay(80)
+            backupRequester.bringIntoView()
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -454,7 +471,12 @@ fun SettingsScreen(
 
             // ==================== النسخة الاحتياطية ====================
             item {
-                SectionTitle(stringResource(R.string.settings_backup), Modifier.padding(top = 8.dp))
+                SectionTitle(
+                    stringResource(R.string.settings_backup),
+                    Modifier
+                        .padding(top = 8.dp)
+                        .bringIntoViewRequester(backupRequester)
+                )
             }
             item {
                 SectionCard {
@@ -1371,6 +1393,7 @@ private fun FontScaleRow(
 
 @Composable
 fun SettingsRouteContent(
+    focusBackup: Boolean = false,
     viewModel: SettingsViewModel,
     state: SettingsUiState,
     onOpenOnline: () -> Unit,
@@ -1443,6 +1466,7 @@ fun SettingsRouteContent(
     var fontScale by remember { mutableStateOf(FontScalePrefs.read(context)) }
 
     SettingsScreen(
+        focusBackup = focusBackup,
         language = language.value,
         onLanguageChange = { chosen ->
             if (chosen != language.value) {

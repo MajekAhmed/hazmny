@@ -148,8 +148,11 @@ class HazmnyDatabaseTest {
         val monthEnvelope = repository.getMonthEnvelopes(monthId).first()
         repository.setEnvelopeAllocation(monthEnvelope.id, 300_000L)
 
-        repository.addEnvelopeEntry(monthEnvelope.id, "بقالة", 120_000L)
-        repository.addExtraExpense(monthId, "حلاق", 30_000L)
+        // تاريخ جوه الشهر نفسه: الحركة اللي بعد آخر الشهر مش من مصروفه.
+        repository.addEnvelopeEntry(
+            monthEnvelope.id, "بقالة", 120_000L, java.time.LocalDate.of(2026, 11, 10)
+        )
+        repository.addExtraExpense(monthId, "حلاق", 30_000L, java.time.LocalDate.of(2026, 11, 10))
 
         val summary = repository.getMonthSummary(monthId)
         assertEquals(1_000_000L, summary.salary)
@@ -188,7 +191,7 @@ class HazmnyDatabaseTest {
 
         assertTrue(repository.getEnvelopeEntries(monthEnvelope.id).isEmpty())
         assertNotNull("the row must still exist", database.envelopeEntryDao().getById(entryId))
-        assertEquals(0L, database.envelopeEntryDao().getTotalSpent(monthEnvelope.id))
+        assertEquals(0L, database.envelopeEntryDao().getTotalSpent(monthEnvelope.id, java.time.LocalDate.now()))
     }
 
     @Test
@@ -196,9 +199,14 @@ class HazmnyDatabaseTest {
         repository.seedDemoDataIfEmpty()
         repository.seedDemoDataIfEmpty()
 
-        assertEquals(8, database.envelopeDao().getAll().size)
-        assertEquals(10, database.onlineObligationDao().getAll().size)
-        assertEquals(1, repository.getAllMonths().size)
+        // من الداتا نفسها مش رقم مكتوب بإيد: الأرقام القديمة بقت قديمة على المجموعة الجديدة.
+        assertEquals(DemoData.envelopes.size, database.envelopeDao().getAll().size)
+        assertEquals(
+            DemoData.obligations.size + DemoData.envelopeBills.size + DemoData.installments.size,
+            database.onlineObligationDao().getAll().size
+        )
+        // الشهر المفتوح + شهور التاريخ اللي الداتا بتزرعها للتقارير.
+        assertEquals(DemoData.history.size + 1, repository.getAllMonths().size)
 
         val month = repository.getLatestMonth()
         assertNotNull(month)
@@ -208,26 +216,25 @@ class HazmnyDatabaseTest {
         // against an older sample set and quietly stopped matching it.
         // onlineDue is everything due online this month, paid or not - the same figure
         // the dashboard's "أون لاين" card and the online tab's total show.
-        assertEquals(
-            DemoData.obligations.sumOf { it.amount },
-            summary.onlineDue
-        )
-        assertEquals(
-            DemoData.obligations.filter { it.paidThisMonth }.sumOf { it.amount },
-            summary.onlinePaid
-        )
-        assertEquals(
-            DemoData.obligations.count { it.paidThisMonth },
-            summary.onlinePaidCount
-        )
-        assertEquals(DemoData.obligations.size, summary.onlineTotalCount)
+        // بعد التوزيع: الأون لاين هو اللي لسه بره الأظرف بس (الأقساط اللي من غير ظرف)،
+        // وكل التزام ليه ظرف بقى بيتحسب جوه ظرفه.
+        val outside = DemoData.obligations.filter { it.envelope == null }
+        assertEquals(outside.sumOf { it.amount }, summary.onlineDue)
+        assertEquals(outside.filter { it.paidThisMonth }.sumOf { it.amount }, summary.onlinePaid)
+        assertEquals(outside.count { it.paidThisMonth }, summary.onlinePaidCount)
+        assertEquals(outside.size, summary.onlineTotalCount)
         assertEquals(
             DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.cashAllocated
         )
-        assertEquals(0L, summary.cashSpent)
+        // الداتا التجريبية فيها حركة على ظرف، فالمصروف بيتقارن بمجموع الأظرف نفسها
+        // بدل ما نفترض إنه صفر.
         assertEquals(
-            DemoData.SALARY_PIASTRES - DemoData.obligations.sumOf { it.amount } -
+            repository.getEnvelopeBalances(month.id).sumOf { it.spentPiastres },
+            summary.cashSpent
+        )
+        assertEquals(
+            DemoData.SALARY_PIASTRES - outside.sumOf { it.amount } -
                 DemoData.envelopes.filter { it.isActive }.sumOf { it.allocation },
             summary.remaining
         )
@@ -245,7 +252,7 @@ class HazmnyDatabaseTest {
         val monthId = repository.createMonth(2026, 11, 1_000_000L, 25)
         val row = repository.getMonthEnvelopes(monthId).first()
         repository.setEnvelopeAllocation(row.id, 800_00L)
-        repository.addEnvelopeEntry(row.id, "تاكسي", 200_00L)
+        repository.addEnvelopeEntry(row.id, "تاكسي", 200_00L, java.time.LocalDate.of(2026, 11, 10))
         assertEquals(600_00L, repository.getEnvelopeRemaining(row.id, 800_00L))
 
         // عدّ 450 في إيده، والتطبيق فاكر 600: الفرق 150 بيتسجل كحركة تسوية.

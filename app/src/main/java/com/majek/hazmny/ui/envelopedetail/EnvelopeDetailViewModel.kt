@@ -70,6 +70,16 @@ class EnvelopeDetailViewModel(
                                 isPaid = item.isPaid
                             )
                         },
+                        shortfallPiastres = detail.shortfallPiastres,
+                        availablePiastres = detail.availablePiastres,
+                        recurringItems = detail.recurringItems.map {
+                            RecurringRow(
+                                id = it.paymentId,
+                                name = it.name,
+                                amountPiastres = it.amountPiastres,
+                                isPaid = it.isPaid
+                            )
+                        },
                         entries = detail.entries.map { entry ->
                             ExpenseRow(
                                 id = entry.id,
@@ -88,6 +98,31 @@ class EnvelopeDetailViewModel(
     }
 
     // ==================== بنود ====================
+
+    /**
+     * «مسدد» على بند متكرر: بيتكتب على صف الشهر (نفس علامة فاتورة الأون لاين)، مش على
+     * التعريف — عشان الشهر اللي بعده يبدأ غير مدفوع زي ما ماجيك بيوصف.
+     */
+    fun toggleRecurringPaid(id: Long) {
+        if (_state.value.isMonthClosed) return
+        val row = _state.value.recurringItems.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            repository.markOnlinePaid(row.id, !row.isPaid)
+            load(showLoading = false)
+        }
+    }
+
+    /**
+     * «كمّل الفرق من المتاح»: بيزوّد تخصيص الظرف بالمبلغ الناقص وينقص المتاح بنفس الرقم.
+     * لو المتاح مش كفاية مفيش حاجة بتتغيّر — الشاشة بتقول السبب.
+     */
+    fun coverShortfall() {
+        if (_state.value.isMonthClosed) return
+        viewModelScope.launch {
+            repository.coverEnvelopeShortfall(monthEnvelopeId)
+            load(showLoading = false)
+        }
+    }
 
     fun openNewItem() {
         if (_state.value.isMonthClosed) return

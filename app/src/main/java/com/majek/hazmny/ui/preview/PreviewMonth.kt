@@ -117,11 +117,62 @@ object PreviewMonth {
     val extrasPiastres: Long
         get() = entries.filter { it.kind == Kind.Extra }.sumOf { it.amountPiastres }
 
+    // ---- نبض الشهر: نفس اليوم اللي الشهر واقف عليه ----
+    //
+    // المعاينة كانت بتسيب أرقام النهارده والمتوسط صفر، فالكارت كان يقول «متوسط اليوم 0»
+    // وتحته «من 5,580». كل رقم هنا مشتق من الصفوف، زي أي رقم تاني في الملف.
+
+    /** اليوم اللي المعاينة واقفة عليه: أحدث حركة في الشهر. */
+    val today: LocalDate get() = entries.first().date
+
+    /** حركات اليوم ده. */
+    val todayEntries: List<Entry> get() = entries.filter { it.date == today }
+
+    val todaySpentPiastres: Long get() = todayEntries.sumOf { it.amountPiastres }
+
+    val topTodayEntry: Entry? get() = todayEntries.maxByOrNull { it.amountPiastres }
+
+    /**
+     * نافذة الشهر: من يوم القبض ليوم القبض اللي بعده.
+     *
+     * الشهر هنا معروض بالاسم اللي بيتصرف فيه (نوفمبر)، والمخزّن اللي بيبدأ الدورة هو اللي
+     * قبله (أكتوبر): نفس قاعدة PaydayCalendar اللي الشاشة الحقيقية بتستخدمها، عشان
+     * المعاينة ماتحطش حركات نوفمبر قبل بداية النافذة.
+     */
+    private val storedMonth: YearMonth get() = YearMonth.of(year, month).minusMonths(1)
+
+    val periodStart: LocalDate
+        get() = com.majek.hazmny.data.PaydayCalendar
+            .startOf(storedMonth.year, storedMonth.monthValue, payday)
+
+    val periodEnd: LocalDate
+        get() = com.majek.hazmny.data.PaydayCalendar
+            .startOfNext(storedMonth.year, storedMonth.monthValue, payday)
+            .minusDays(1)
+
+    val dayOfPeriod: Int
+        get() = java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1
+
+    val periodLengthDays: Int
+        get() = java.time.temporal.ChronoUnit.DAYS.between(periodStart, periodEnd).toInt() + 1
+
+    /** المتوسط على الأيام اللي عدّت من الشهر، مش على حركات النهارده. */
+    val averagePerDayPiastres: Long
+        get() = if (dayOfPeriod <= 0) 0L else spentPiastres / dayOfPeriod
+
     /** What is left across every envelope. */
     val envelopesRemainingPiastres: Long
         get() = envelopes.sumOf { it.allocatedPiastres } - envelopeSpentPiastres
 
-    val remainingPiastres: Long get() = incomePiastres - spentPiastres
+    /**
+     * المتاح للصرف بعد اللي اتخصص: الدخل ناقص المخصص للأظرف ناقص فواتير الشهر ناقص الإضافي.
+     *
+     * نفس معادلة MonthSummary.remaining في الريبو بالحرف، عشان أسطورة الكارت تجمع للدخل
+     * بالظبط. كانت هنا income − كل المصروف، وده رقم تاني (اللي فاضل بعد الصرف) فكان
+     * الأسطورة بتجمع 10,860 على شهر دخله 8,500.
+     */
+    val remainingPiastres: Long
+        get() = incomePiastres - onlinePaidPiastres - cashAllocatedPiastres - extrasPiastres
 
     // ---- The months before November, so التقارير can chart a window ----
     //

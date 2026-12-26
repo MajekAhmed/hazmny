@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.backup.DatabaseBackup
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.data.database.HAZMNY_SCHEMA_VERSION
 import com.majek.hazmny.data.database.entities.Envelope
 import com.majek.hazmny.data.repository.HazmnyRepository
 import kotlinx.coroutines.runBlocking
@@ -110,7 +111,7 @@ class WalletBackupTest {
     }
 
     @Test
-    fun aVersion14BackupRestoresOnto15WithNothingLost() = runBlocking {
+    fun aVersion14BackupRestoresOntoTheCurrentSchema() = runBlocking {
         seed()
         rewindTo(14)
         val json = DatabaseBackup.export(database.openHelper.writableDatabase, "1.7.0", "2027-02-05T10:00:00")
@@ -118,7 +119,7 @@ class WalletBackupTest {
 
         val report = restoreIntoFresh(json)
         assertEquals(14, report.fromVersion)
-        assertEquals(15, report.toVersion)
+        assertEquals(HAZMNY_SCHEMA_VERSION, report.toVersion)
         assertTrue(report.skippedTables.isEmpty())
         assertTrue("كل جدول رجع بصفوفه", report.rowCounts.getValue("EnvelopeEntry") == 1)
         assertEquals(1, report.rowCounts.getValue("ExtraExpense"))
@@ -126,7 +127,7 @@ class WalletBackupTest {
     }
 
     @Test
-    fun aVersion13BackupRestoresOnto15WithNothingLost() = runBlocking {
+    fun aVersion13BackupRestoresOntoTheCurrentSchema() = runBlocking {
         seed()
         rewindTo(13)
         val json = DatabaseBackup.export(database.openHelper.writableDatabase, "1.6.0", "2027-02-05T10:00:00")
@@ -134,7 +135,7 @@ class WalletBackupTest {
 
         val report = restoreIntoFresh(json)
         assertEquals(13, report.fromVersion)
-        assertEquals(15, report.toVersion)
+        assertEquals(HAZMNY_SCHEMA_VERSION, report.toVersion)
         assertTrue(report.skippedTables.isEmpty())
         assertEquals(1, report.rowCounts.getValue("EnvelopeEntry"))
     }
@@ -146,7 +147,7 @@ class WalletBackupTest {
         database.close()
 
         // ملف من إصدار أحدث من التطبيق: نفس الحارس اللي ١.٦.٠ بيستخدمه مع ملف ١٥.
-        val newer = JSONObject(json).put("schemaVersion", 16).toString()
+        val newer = JSONObject(json).put("schemaVersion", HAZMNY_SCHEMA_VERSION + 1).toString()
         try {
             restoreIntoFresh(newer)
             fail("الاسترجاع كان لازم يترفض")

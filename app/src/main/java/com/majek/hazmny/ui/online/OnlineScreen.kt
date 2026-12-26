@@ -98,6 +98,7 @@ fun OnlineScreen(
     onToolChange: (String) -> Unit = {},
     onSaveObligation: () -> Unit = {},
     onReminderToggle: () -> Unit = {},
+    onEnvelopeChange: (Long?) -> Unit = {},
     onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
     onReminderTime: (Int, Int) -> Unit = { _, _ -> },
     onDeleteObligation: (Long) -> Unit = {},
@@ -158,7 +159,13 @@ fun OnlineScreen(
                         )
                     }
                 }
-                item { SummaryCard(state) }
+                // كارت الملخص بيتكلم عن اللي لسه بره الأظرف بس: الباقي بيتدفع من جوه ظرفه.
+                if (state.outsideRows.isNotEmpty()) {
+                    item { SummaryCard(state) }
+                }
+                if (state.decisions.isNotEmpty()) {
+                    item { MergeDecisionCard(state.decisions) }
+                }
                 item {
                     InstallmentsEntryCard(
                         count = state.installmentCount,
@@ -203,6 +210,7 @@ fun OnlineScreen(
                 onToolChange = onToolChange,
                 onSave = onSaveObligation,
                 onReminderToggle = onReminderToggle,
+                onEnvelopeChange = onEnvelopeChange,
                 onReminderDate = onReminderDate,
                 onReminderTime = onReminderTime,
                 onDelete = onDeleteObligation
@@ -219,6 +227,64 @@ fun OnlineScreen(
                     bottom = FabInsets.ListBottomPadding
                 )
         )
+    }
+}
+
+/**
+ * «محتاج قرار»: فاتورة أون لاين اسمها زي بند جوه ظرف، والمبلغ مختلف.
+ *
+ * التطبيق سابها زي ما هي ومغيّرش رقم من نفسه — السطر بيقول الرقمين والقرار لماجيك.
+ * بتظهر بس لما يكون فيه اختلاف، فالشهر اللي كل حاجة فيه متطابقة بيفضل زي الديزاين.
+ */
+@Composable
+private fun MergeDecisionCard(decisions: List<MergeDecisionRow>) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = shape, clip = false)
+            .clip(shape)
+            .background(HazmnyColors.RemainingLight)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("merge-decisions")
+    ) {
+        Text(
+            text = stringResource(R.string.merge_decision_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = HazmnyColors.Amber
+        )
+        Text(
+            text = stringResource(R.string.merge_decision_body),
+            style = MaterialTheme.typography.labelSmall,
+            color = HazmnyColors.TextSecondary
+        )
+        decisions.forEach { decision ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = decision.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary
+            )
+            Text(
+                text = stringResource(
+                    R.string.merge_decision_online,
+                    formatPiastres(decision.onlineAmountPiastres)
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary
+            )
+            Text(
+                text = stringResource(
+                    R.string.merge_decision_envelope,
+                    decision.envelopeName,
+                    formatPiastres(decision.envelopeAmountPiastres)
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = HazmnyColors.TextSecondary
+            )
+        }
     }
 }
 
@@ -269,6 +335,7 @@ private fun ObligationSheet(
     onSave: () -> Unit,
     onDelete: (Long) -> Unit,
     onReminderToggle: () -> Unit = {},
+    onEnvelopeChange: (Long?) -> Unit = {},
     onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
     onReminderTime: (Int, Int) -> Unit = { _, _ -> }
 ) {
@@ -290,6 +357,7 @@ private fun ObligationSheet(
             onSave = onSave,
             onDelete = onDelete,
             onReminderToggle = onReminderToggle,
+            onEnvelopeChange = onEnvelopeChange,
             onReminderDate = onReminderDate,
             onReminderTime = onReminderTime
         )
@@ -309,9 +377,11 @@ internal fun ObligationSheetSurface(
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onReminderToggle: () -> Unit = {},
+    onEnvelopeChange: (Long?) -> Unit = {},
     onReminderDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
     onReminderTime: (Int, Int) -> Unit = { _, _ -> }
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -381,12 +451,19 @@ internal fun ObligationSheetSurface(
             testTag = "obligation-tool"
         )
         Spacer(Modifier.height(10.dp))
-        ReminderSection(
-            state = state,
-            onToggle = onReminderToggle,
-            onDate = onReminderDate,
-            onTime = onReminderTime
+        // الظرف اختياري: قائمة أظرفه، و«من غير ظرف» لو مش عايز يحمّله على ظرف.
+        PickerField(
+            value = state.envelopeOptions.firstOrNull { it.first == state.envelopeId }?.second ?: "",
+            onSelect = { name ->
+                onEnvelopeChange(state.envelopeOptions.firstOrNull { it.second == name }?.first)
+            },
+            label = "الظرف",
+            emptyLabel = "من غير ظرف",
+            options = state.envelopeOptions.map { it.second },
+            testTag = "obligation-envelope"
         )
+        Spacer(Modifier.height(10.dp))
+        MonthStartReminderSwitch(checked = state.reminderOn, onToggle = onReminderToggle)
         if (state.sheetError) {
             Text(
                 text = stringResource(R.string.obligation_required),
@@ -417,7 +494,7 @@ internal fun ObligationSheetSurface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .clickable { state.editingObligationId?.let(onDelete) }
+                    .clickable { confirmDelete = true }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -428,6 +505,72 @@ internal fun ObligationSheetSurface(
                 )
             }
         }
+    }
+
+    if (confirmDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = "تمسح الالتزام؟") },
+            text = {
+                Text(
+                    text = "هيتشال من الشهور الجاية. اللي اتدفع منه في الشهور اللي فاتت " +
+                        "هيفضل في الحركات كتاريخ."
+                )
+            },
+            confirmButton = {
+                Text(
+                    text = "امسح الالتزام",
+                    color = HazmnyColors.RedAlert,
+                    modifier = Modifier
+                        .clickable {
+                            confirmDelete = false
+                            state.editingObligationId?.let(onDelete)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("obligation-delete-confirm")
+                )
+            },
+            dismissButton = {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    modifier = Modifier
+                        .clickable { confirmDelete = false }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        )
+    }
+}
+
+/** «يفكرني أول الشهر»: سويتش واحد، مفعّل افتراضيًا، بدل تاريخ وساعة. */
+@Composable
+private fun MonthStartReminderSwitch(checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(HazmnyStyle.CardRadius))
+            .background(HazmnyColors.SurfaceWhite)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("obligation-month-reminder"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "يفكرني أول الشهر",
+                style = MaterialTheme.typography.bodyLarge,
+                color = HazmnyColors.TextPrimary
+            )
+            Text(
+                text = "يظهر في تذكير أول الشهر",
+                style = MaterialTheme.typography.labelSmall,
+                color = HazmnyColors.TextSecondary
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() }
+        )
     }
 }
 
@@ -670,9 +813,9 @@ private fun SummaryCard(state: OnlineUiState) {
         Text(
             text = pluralStringResource(
                 R.plurals.online_paid_count,
-                state.rows.size,
+                state.outsideRows.size,
                 state.paidCount,
-                state.rows.size
+                state.outsideRows.size
             ),
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.85f)
@@ -724,14 +867,31 @@ private fun OnlineCard(
                 fontWeight = FontWeight.Bold,
                 color = HazmnyColors.TextPrimary
             )
-            MoneyText(
-                text = formatPiastres(row.amountPiastres),
-                style = MaterialTheme.typography.bodyMedium,
-                color = HazmnyColors.TextSecondary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MoneyText(
+                    text = formatPiastres(row.amountPiastres),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = HazmnyColors.TextSecondary
+                )
+                row.envelopeName?.let { envelope ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = envelope,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazmnyColors.BlueAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(HazmnyColors.OnlineLight)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        PaidSwitch(isPaid = row.isPaid, enabled = enabled, onToggle = onTogglePaid)
+        // «مسدد» بتتعلّم من جوه الظرف لما الالتزام يبقى جواه: مصدر واحد للفلوس.
+        if (row.envelopeName == null) {
+            Spacer(Modifier.width(10.dp))
+            PaidSwitch(isPaid = row.isPaid, enabled = enabled, onToggle = onTogglePaid)
+        }
     }
 }
 

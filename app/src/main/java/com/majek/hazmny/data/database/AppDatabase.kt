@@ -8,6 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.TypeConverters
+import com.majek.hazmny.data.database.dao.BillConversionLogDao
 import com.majek.hazmny.data.database.dao.CardDao
 import com.majek.hazmny.data.database.dao.WalletDao
 import com.majek.hazmny.data.database.dao.EnvelopeDao
@@ -22,6 +23,7 @@ import com.majek.hazmny.data.database.dao.MonthDao
 import com.majek.hazmny.data.database.dao.MonthEnvelopeDao
 import com.majek.hazmny.data.database.dao.MonthOnlinePaymentDao
 import com.majek.hazmny.data.database.dao.OnlineObligationDao
+import com.majek.hazmny.data.database.entities.BillConversionLog
 import com.majek.hazmny.data.database.entities.Card
 import com.majek.hazmny.data.database.entities.WalletOpening
 import com.majek.hazmny.data.database.entities.WalletTransfer
@@ -40,7 +42,6 @@ import com.majek.hazmny.data.database.entities.OnlineObligation
 import com.majek.hazmny.data.database.entities.Profile
 
 /** The schema version this build writes. Tests compare against it instead of a literal. */
-const val HAZMNY_SCHEMA_VERSION = 15
 
 /**
  * The single Room database of the app: seven tables, 100% offline.
@@ -63,7 +64,8 @@ const val HAZMNY_SCHEMA_VERSION = 15
         Profile::class,
         Card::class,
         WalletOpening::class,
-        WalletTransfer::class
+        WalletTransfer::class,
+        BillConversionLog::class
     ],
     version = HAZMNY_SCHEMA_VERSION,
     exportSchema = true
@@ -76,6 +78,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun onlineObligationDao(): OnlineObligationDao
 
     abstract fun monthOnlinePaymentDao(): MonthOnlinePaymentDao
+
+    abstract fun billConversionLogDao(): BillConversionLogDao
 
     abstract fun envelopeDao(): EnvelopeDao
 
@@ -278,6 +282,127 @@ abstract class AppDatabase : RoomDatabase() {
          * v14 -> v15: المحافظ. جدولين جديدين بس، ومفيش صف قديم بيتغير: الأرصدة
          * الافتتاحية بتتكتب أول مرة من الشاشة، والتحويلات بتبدأ فاضية.
          */
+        /**
+         * v16 -> v17: الفاتورة اللي هي أصلاً بند جوه ظرف بترجع مكانها.
+         *
+         * القاعدة: الفاتورة اللي هي أصلًا بند جوه ظرف بترجع مكانها. فالفاتورة بتتحوّل على
+         * الظرف، وبندها بيتولد لوحده كل شهر غير مدفوع، وهو بيعلمه مسدد لما يدفع.
+         *
+         * الشروط صارمة بقصده: نفس الاسم بالحرف، والبند موجود في نفس الشهر، ومن غير تاريخ
+         * انتهاء، وبالفلوس نفسه. اللي مبلغه مختلف مبيتلمسش خالص، والشاشة بتعرضه في
+         * «محتاج قرار» بأرقامه.
+         *
+         * وفيه خطوة تانية مهمة: لو البند كان موجود في الشهر أصلاً، الفاتورة بتبقى هي البند —
+         * فالبند بيتشال (soft delete، رجوعه ممكن) وحالة الدفع بتنتقل للفاتورة، عشان الفلوس
+         * تتحسب مرة واحدة. وكل حاجة اتحوّلت بتتكتب في BillConversionLog.
+         */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `BillConversionLog` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`obligation_id` INTEGER NOT NULL, " +
+                        "`obligation_name` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`envelope_id` INTEGER NOT NULL, " +
+                        "`envelope_name` TEXT NOT NULL, " +
+                        "`month_id` INTEGER NOT NULL, " +
+                        "`folded_item_id` INTEGER, " +
+                        "`created_at` INTEGER NOT NULL)"
+                )
+
+                val today = HazmnyTypeConverters.fromLocalDate(java.time.LocalDate.now()) ?: 0L
+                val latestMonth = "SELECT id FROM Month ORDER BY year DESC, month DESC LIMIT 1"
+
+                // البند اللي بيثبت التحويل: في الشهر المفتوح، نفس الاسم، نفس المبلغ، وظرف موجود.
+                // اسم الجدول الخارجي لازم يتكتب بالطريقة اللي الاستعلام بيستخدمها: في UPDATE
+                // الجدول من غير alias، وفي INSERT الجدول متسمّى o.
+                fun matchingItem(item: String, outer: String): String =
+                    "SELECT me.envelope_id AS envelope_id, e.name AS envelope_name, " +
+                        item + ".id AS item_id FROM EnvelopeItem " + item +
+                        " INNER JOIN MonthEnvelope me ON me.id = " + item + ".month_envelope_id" +
+                        " INNER JOIN Envelope e ON e.id = me.envelope_id AND e.deleted_at IS NULL" +
+                        " WHERE " + item + ".deleted_at IS NULL" +
+                        " AND " + item + ".name = " + outer + ".name" +
+                        " AND " + item + ".amount = " + outer + ".amount" +
+                        " AND me.month_id = (" + latestMonth + ") ORDER BY " + item + ".id LIMIT 1"
+
+                fun scalar(item: String, column: String, outer: String): String =
+                    "(SELECT " + column + " FROM (" + matchingItem(item, outer) + "))"
+
+                val eligible = "envelope_id IS NULL AND deleted_at IS NULL " +
+                    "AND end_date IS NULL AND is_active = 1"
+
+                // ١) السجل الأول، قبل أي تعديل: صف بيتكتب بس لو التحويل فعلًا هيلاقي بنده.
+                db.execSQL(
+                    "INSERT INTO BillConversionLog (obligation_id, obligation_name, amount, " +
+                        "envelope_id, envelope_name, month_id, folded_item_id, created_at) " +
+                        "SELECT o.id, o.name, o.amount, " +
+                        scalar("i", "envelope_id", "o") + ", " + scalar("j", "envelope_name", "o") +
+                        ", (" + latestMonth + "), " + scalar("k", "item_id", "o") + ", ? " +
+                        "FROM OnlineObligation o WHERE o." + eligible +
+                        " AND EXISTS (" + matchingItem("m", "o") + ")",
+                    arrayOf<Any>(today)
+                )
+
+                // ٢) التحويل نفسه.
+                db.execSQL(
+                    "UPDATE OnlineObligation SET envelope_id = " +
+                        scalar("i", "envelope_id", "OnlineObligation") +
+                        " WHERE " + eligible + " AND EXISTS (" +
+                        matchingItem("m", "OnlineObligation") + ")"
+                )
+
+                // ٣) البند القديم اللي بيقول نفس الكلام: حالته بتنتقل للفاتورة، وبعدها بيتشال.
+                //    الشرط إن الشهر ده له صف فاتورة أصلاً — من غيره البند بيتشال والفلوس تضيع.
+                val sameItemInSameMonth =
+                    "FROM EnvelopeItem i" +
+                        " INNER JOIN MonthEnvelope me ON me.id = i.month_envelope_id" +
+                        " INNER JOIN OnlineObligation o ON o.id = MonthOnlinePayment.obligation_id" +
+                        " INNER JOIN BillConversionLog l ON l.obligation_id = o.id" +
+                        " WHERE i.deleted_at IS NULL" +
+                        " AND me.month_id = MonthOnlinePayment.month_id" +
+                        " AND me.envelope_id = o.envelope_id" +
+                        " AND i.name = o.name AND i.amount = o.amount"
+
+                db.execSQL(
+                    "UPDATE MonthOnlinePayment SET is_paid = 1, " +
+                        "paid_date = COALESCE(paid_date, " +
+                        "(SELECT i.paid_date " + sameItemInSameMonth +
+                        " AND i.is_paid = 1 LIMIT 1)), " +
+                        "payment_method = COALESCE(payment_method, " +
+                        "(SELECT i.payment_method " + sameItemInSameMonth + " LIMIT 1)) " +
+                        "WHERE is_paid = 0 AND EXISTS (SELECT 1 " + sameItemInSameMonth +
+                        " AND i.is_paid = 1)"
+                )
+
+                db.execSQL(
+                    "UPDATE EnvelopeItem SET deleted_at = ?, updated_at = ? " +
+                        "WHERE deleted_at IS NULL AND EXISTS (" +
+                        "SELECT 1 FROM OnlineObligation o " +
+                        "INNER JOIN BillConversionLog l ON l.obligation_id = o.id " +
+                        "INNER JOIN MonthEnvelope me ON me.id = EnvelopeItem.month_envelope_id " +
+                        "WHERE o.deleted_at IS NULL AND o.envelope_id = me.envelope_id " +
+                        "AND o.name = EnvelopeItem.name AND o.amount = EnvelopeItem.amount " +
+                        "AND EXISTS (SELECT 1 FROM MonthOnlinePayment p " +
+                        "WHERE p.month_id = me.month_id AND p.obligation_id = o.id))",
+                    arrayOf<Any>(today, today)
+                )
+            }
+        }
+
+        /**
+         * v15 -> v16: فاتورة الأون لاين تعرف تتخصم من ظرف.
+         *
+         * العمود nullable، وكل صف موجود بياخده NULL = التزام بره الأظرف زي ما هو بالحرف:
+         * مفيش رقم بيتغيّر لوحده، والتحويل بيحصل بقرار (صف صف) مش بترقية.
+         */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "OnlineObligation", "envelope_id", "INTEGER")
+            }
+        }
+
         val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -546,10 +671,18 @@ abstract class AppDatabase : RoomDatabase() {
          * path is the one under test rather than a copy of it.
          */
         internal fun buildWithMigrations(context: Context): AppDatabase =
+            buildWithMigrationsAt(context, DATABASE_NAME)
+
+        /**
+         * The release path, on a file of its own. A test that needs a database to itself
+         * takes a name here instead of borrowing the app's file: two tests sharing one
+         * database leave each other locks and half-written journals.
+         */
+        internal fun buildWithMigrationsAt(context: Context, name: String): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
-                DATABASE_NAME
+                name
             )
                 .addMigrations(*allMigrations)
                 .build()
@@ -564,7 +697,7 @@ abstract class AppDatabase : RoomDatabase() {
         val allMigrations: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
             MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
-            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
+            MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
         )
 
         /**

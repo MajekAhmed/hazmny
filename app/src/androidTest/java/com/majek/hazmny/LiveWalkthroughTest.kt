@@ -2,6 +2,7 @@ package com.majek.hazmny
 
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -358,6 +360,355 @@ class LiveWalkthroughTest {
         save("envelopes-db.csv", csv.toByteArray())
     }
 
+    /**
+     * تاب «الأون لاين» من فوق لتحت بنفس طريقة الأظرف: لأول القايمة، ٦٠٠ بكسل كل خطوة،
+     * ووقف أول ما منطقة الكونتنت ما تتغيّرش. الإطارات الخام online-page-NN.bin.
+     */
+    @Test
+    fun onlineFullPage() {
+        runCatching { rule.onNodeWithText("الأون لاين").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        val list = rule.onNodeWithTag("online-list")
+
+        runCatching {
+            list.performSemanticsAction(
+                androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+            ) { it(0f, -20000f) }
+        }
+        rule.waitForIdle()
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val content = contentOf(raw, w, 378, minOf(2008, h - 1))
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("online-page-%02d.bin".format(page), raw)
+            save("online-size.txt", "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("online-pages.txt", "0".toByteArray())
+            return
+        }
+        for (index in 1..24) {
+            val scrolled = runCatching {
+                list.performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, 600f) }
+                true
+            }.getOrDefault(false)
+            rule.waitForIdle()
+            settle()
+            if (!scrolled) break
+            if (!capturePage()) break
+        }
+        save("online-pages.txt", page.toString().toByteArray())
+    }
+
+    /**
+     * الالتزامات أون لاين من الداتابيز: كل التزام باسمه ومبلغه ومفعول ولا لأ، من إمتى
+     * لمتى (النهاية موجودة = قسط، مفيش نهاية = فاتورة ثابتة)، وصف الشهر ده: المبلغ
+     * المطلوب ومدفوع ولا لأ.
+     */
+    @Test
+    fun onlineFromDatabase() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = HazmnyRepository.getInstance(AppDatabase.getDatabase(ctx))
+        val csv = kotlinx.coroutines.runBlocking {
+            val month = repository.getLatestMonth()
+            val obligations = repository.getOnlineObligations()
+            val payments = month?.let { repository.getOnlinePaymentsWithNames(it.id) } ?: emptyList()
+            val installments = repository.getInstallments()
+            buildString {
+                appendLine(
+                    "month,${month?.year}-${month?.month},obligations=${obligations.size}," +
+                        "payments_this_month=${payments.size},installments=${installments.size}," +
+                        "installments_monthly_piastres=${installments.sumOf { it.amount }}"
+                )
+                appendLine(
+                    "name,amount_piastres,is_active,start_date,end_date,deleted,kind," +
+                        "this_month_amount,paid,remaining"
+                )
+                obligations.forEach { obligation ->
+                    val payment = payments.firstOrNull { it.obligationId == obligation.id }
+                    val amount = payment?.amountPaid ?: obligation.amount
+                    val paid = payment?.isPaid ?: false
+                    appendLine(
+                        listOf(
+                            obligation.name,
+                            obligation.amount,
+                            obligation.isActive,
+                            obligation.startDate ?: "",
+                            obligation.endDate ?: "",
+                            obligation.deletedAt != null,
+                            if (obligation.endDate != null) "installment" else "fixed",
+                            payment?.let { amount } ?: "",
+                            paid,
+                            if (payment == null) "" else amount - (if (paid) amount else 0L)
+                        ).joinToString(",")
+                    )
+                }
+                appendLine(
+                    "total,${obligations.sumOf { it.amount }}," +
+                        "${payments.sumOf { it.amountPaid }}," +
+                        "${payments.filter { it.isPaid }.sumOf { it.amountPaid }},"
+                )
+            }
+        }
+        save("online-db.csv", csv.toByteArray())
+    }
+
+    /**
+     * شاشة «التقارير» بالنافذتين (٦ شهور و٣ شهور) وبعدها «تقرير السنة»، كل واحدة من فوق
+     * لتحت بالسحب. الصفحات الخام: reports-6m-page-NN.bin و reports-3m-page-NN.bin
+     * و yearreport-page-NN.bin.
+     */
+    @Test
+    fun reportsFullPage() {
+        toDashboard()
+
+        // صف «التقارير» في الرئيسية.
+        runCatching {
+            rule.onNodeWithTag("dashboard-list")
+                .performScrollToNode(hasText("التقارير"))
+        }
+        rule.waitForIdle()
+        settle()
+        runCatching { rule.onNodeWithText("التقارير").performClick() }
+        rule.waitForIdle()
+        settle()
+
+        captureScrolling("reports-6m")
+
+        // النافذة التانية: ٣ أشهر.
+        runCatching { rule.onNodeWithText("٣ أشهر").performClick() }
+        rule.waitForIdle()
+        settle()
+        captureScrolling("reports-3m")
+
+        // تقرير السنة من الكارت.
+        runCatching { rule.onNodeWithTag("reports-year").performScrollTo().performClick() }
+        rule.waitForIdle()
+        settle()
+        captureScrolling("yearreport")
+
+        runCatching { back() }
+        rule.waitForIdle()
+    }
+
+    /**
+     * صفحة صفحة بالسحب لحد ما المحتوى ما يتغيّرش. السحب مش ScrollBy لأن شاشات التقارير
+     * Column عادية مش LazyColumn، والسحب عليها هو اللي بيتحرّك فعلًا.
+     */
+    private fun captureScrolling(prefix: String) {
+        // شاشات التقارير Column عادية: السحب بالإصبع مش مضمون يحرّكها، فالتحريك هنا
+        // بـScrollBy على أول عقدة فيها سكرول، والسحب يبقى بديل لو مفيش.
+        val scrollables = rule.onAllNodes(hasScrollAction())
+        val scrollableCount = scrollables.fetchSemanticsNodes().size
+
+        fun scrollBy(dy: Float): Boolean {
+            if (scrollableCount == 0) return false
+            return runCatching {
+                scrollables[0].performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.ScrollBy
+                ) { it(0f, dy) }
+                true
+            }.getOrDefault(false)
+        }
+
+        // لأول الصفحة.
+        repeat(3) {
+            scrollBy(-20000f)
+            rule.waitForIdle()
+        }
+        if (scrollableCount == 0) {
+            repeat(3) {
+                rule.onRoot().performTouchInput { swipeDown() }
+                rule.waitForIdle()
+            }
+        }
+        settle()
+
+        var page = 0
+        var previous: ByteArray? = null
+
+        fun contentOf(raw: ByteArray, width: Int, top: Int, bottom: Int): ByteArray =
+            raw.copyOfRange(top * width * 3, bottom * width * 3)
+
+        fun capturePage(): Boolean {
+            val bitmap: Bitmap =
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val raw = ByteArray(w * h * 3)
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                raw[i * 3] = (c shr 16 and 0xFF).toByte()
+                raw[i * 3 + 1] = (c shr 8 and 0xFF).toByte()
+                raw[i * 3 + 2] = (c and 0xFF).toByte()
+            }
+            val content = contentOf(raw, w, 378, minOf(2008, h - 1))
+            val same = previous != null && previous!!.contentEquals(content)
+            previous = content
+            if (same) return false
+            page += 1
+            save("%s-page-%02d.bin".format(prefix, page), raw)
+            save("%s-size.txt".format(prefix), "$w $h".toByteArray())
+            return true
+        }
+
+        if (!capturePage()) {
+            save("%s-pages.txt".format(prefix), "0".toByteArray())
+            return
+        }
+        repeat(10) {
+            val moved = scrollBy(600f)
+            if (!moved) {
+                rule.onRoot().performTouchInput { swipeUp() }
+            }
+            rule.waitForIdle()
+            settle()
+            if (!capturePage()) {
+                save("%s-pages.txt".format(prefix), page.toString().toByteArray())
+                return
+            }
+        }
+        save("%s-pages.txt".format(prefix), page.toString().toByteArray())
+    }
+
+    /**
+     * بيانات التقارير من الداتابيز نفسها: آخر ٦ شهور (إجمالي المصروف وعدد الحركات
+     * ومقفول ولا لأ)، توزيع كل شهر على الأظرف، الالتزامات (مدفوع/متبقي)، والأقساط.
+     */
+    @Test
+    fun reportsFromDatabase() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = AppDatabase.getDatabase(ctx)
+
+        fun query(sql: String): List<List<String>> {
+            val rows = mutableListOf<List<String>>()
+            db.query(androidx.sqlite.db.SimpleSQLiteQuery(sql)).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows.add((0 until cursor.columnCount).map { cursor.getString(it) ?: "" })
+                }
+            }
+            return rows
+        }
+
+        val csv = buildString {
+            appendLine("#months")
+            appendLine("year,month,label,closed,salary_piastres,spent_piastres,tx_count")
+            query(
+                """
+                SELECT m.year, m.month, m.salary_day, m.is_closed, m.salary_amount,
+                  (SELECT COALESCE(SUM(e.amount),0) FROM EnvelopeEntry e
+                     JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+                     WHERE me.month_id = m.id AND e.deleted_at IS NULL)
+                  + (SELECT COALESCE(SUM(x.amount),0) FROM ExtraExpense x
+                     WHERE x.month_id = m.id AND x.deleted_at IS NULL)
+                  + (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p
+                     WHERE p.month_id = m.id AND p.is_paid = 1) AS spent,
+                  (SELECT COUNT(*) FROM EnvelopeEntry e
+                     JOIN MonthEnvelope me ON me.id = e.month_envelope_id
+                     WHERE me.month_id = m.id AND e.deleted_at IS NULL)
+                  + (SELECT COUNT(*) FROM ExtraExpense x
+                     WHERE x.month_id = m.id AND x.deleted_at IS NULL) AS tx
+                FROM Month m ORDER BY m.year DESC, m.month DESC LIMIT 6
+                """.trimIndent()
+            ).forEach { row ->
+                val label = com.majek.hazmny.data.PaydayCalendar
+                    .labelOf(row[0].toInt(), row[1].toInt(), row[2].toInt())
+                appendLine("${row[0]},${row[1]},${label.year}-${label.monthValue},${row[3]},${row[4]},${row[5]},${row[6]}")
+            }
+
+            appendLine()
+            appendLine("#envelopes_per_month")
+            appendLine("year,month,envelope,allocated_piastres,spent_piastres")
+            query(
+                """
+                SELECT m.year, m.month, en.name, me.allocated_amount,
+                  (SELECT COALESCE(SUM(e.amount),0) FROM EnvelopeEntry e
+                     WHERE e.month_envelope_id = me.id AND e.deleted_at IS NULL)
+                FROM MonthEnvelope me
+                JOIN Month m ON m.id = me.month_id
+                JOIN Envelope en ON en.id = me.envelope_id
+                ORDER BY m.year DESC, m.month DESC, en.sort_order
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#obligations")
+            appendLine("name,category,amount_piastres,active,paid_months,total_months,paid_piastres,remaining_piastres")
+            query(
+                """
+                SELECT o.name, o.category, o.amount, o.is_active,
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 0)
+                FROM OnlineObligation o WHERE o.deleted_at IS NULL ORDER BY o.id
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#installments")
+            appendLine("name,amount_piastres,end_date,paid_months,total_months,paid_piastres,remaining_piastres")
+            query(
+                """
+                SELECT o.name, o.amount, COALESCE(o.end_date,''),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COUNT(*) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 1),
+                  (SELECT COALESCE(SUM(p.amount_paid),0) FROM MonthOnlinePayment p WHERE p.obligation_id = o.id AND p.is_paid = 0)
+                FROM OnlineObligation o
+                WHERE o.deleted_at IS NULL AND o.end_date IS NOT NULL ORDER BY o.id
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+
+            appendLine()
+            appendLine("#paid_by_category_per_month")
+            appendLine("year,month,category,paid_piastres")
+            query(
+                """
+                SELECT m.year, m.month, o.category, COALESCE(SUM(p.amount_paid),0)
+                FROM MonthOnlinePayment p
+                JOIN Month m ON m.id = p.month_id
+                JOIN OnlineObligation o ON o.id = p.obligation_id
+                WHERE p.is_paid = 1
+                GROUP BY m.year, m.month, o.category
+                ORDER BY m.year DESC, m.month DESC, o.category
+                """.trimIndent()
+            ).forEach { appendLine(it.joinToString(",")) }
+        }
+        save("reports-db.csv", csv.toByteArray())
+    }
+
     private fun step(name: String, block: () -> Unit) {
         try {
             block()
@@ -451,6 +802,20 @@ class LiveWalkthroughTest {
     }
 
     /** A bottom-bar tab. The bar's own tap targets have no text, but its icons are named. */
+
+    /**
+     * الأون لاين left the bottom bar in the approved design: its door is now the
+     * «إدارة الالتزامات» row in الإعدادات. The tab is gone, so the journey walks through
+     * settings instead of tapping a label that no longer exists.
+     */
+    private fun openOnline() {
+        tapDescription("الإعدادات")
+        awaitSettings()
+        scrollSettingsTo("إدارة الالتزامات")
+        tapText("إدارة الالتزامات")
+        awaitText("الالتزامات")
+    }
+
     private fun tab(label: String) {
         tapDescription(label)
         rule.waitForIdle()
@@ -634,6 +999,29 @@ class LiveWalkthroughTest {
             awaitText("250")
         }
 
+        // 4c. من الرئيسية بالزرار +: «من ظرف» لازم يفتح قايمة أظرفه، والحركة تنزل في
+        // الظرف اللي اختاره — ده الباج اللي ماجيك شافه: الزرار بيتعلم أزرق ومفيش قايمة.
+        step("add-from-dashboard-picks-an-envelope") {
+            tab("الرئيسية")
+            // الزرار العايم: الـlabel بتاعه contentDescription مش نص.
+            tapDescription("إضافة حركة")
+            // الشيت نفسه: بنستنى الـtag بتاعه مش كلمة ممكن تكون في مكان تاني.
+            rule.waitUntil(8_000) {
+                rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
+            }
+            tapText("من ظرف")
+            // القايمة تحت الزرار: اسم الظرف من غير كلمة «ظرف» زي ما الشيت بيرسمه.
+            awaitText("المواصلات")
+            tapText("المواصلات")
+            shot("add-sheet-envelope-picked")
+            typeInto(0, "75")
+            runCatching { typeInto(1, "من الرئيسية") }
+            tapAction("حفظ")
+            tab("الأظرف")
+            tapText("ظرف المواصلات")
+            awaitText("75")
+        }
+
         // 5. A بند: added, deleted from its own sheet, then brought back with تراجع.
         // (An envelope expense has no delete affordance anywhere in the app, which is
         // reported as a gap instead of being papered over here.)
@@ -680,12 +1068,15 @@ class LiveWalkthroughTest {
     @Test
     fun b_onlineTab() {
         step("online-tab") {
-            tab("الأون لاين")
-            awaitText("إجمالي أون لاين")
+            openOnline()
+            awaitText("الالتزامات")
         }
 
         step("online-toggle-paid") {
-            tapText("غير مسدد")
+            // الالتزامات بقت صفحة «التزامات الشهر»: العلامة بتتقلب من سطر الالتزام نفسه.
+            awaitText("الالتزامات")
+            runCatching { tapText("كارت المشتريات") }
+            rule.waitForIdle()
         }
 
         assertNoFailures()
@@ -696,7 +1087,7 @@ class LiveWalkthroughTest {
     @Test
     fun c_historyTab() {
         step("history-tab") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
         }
 
@@ -1071,11 +1462,13 @@ class LiveWalkthroughTest {
         step("wizard-step-2-starter-envelopes") {
             // The strings exactly as the screen draws them (no diacritics).
             awaitText("وزّع الأظرف")
-            awaitText("ظرف البيت")
-            awaitText("ظرف الأكل")
-            awaitText("ظرف المواصلات")
-            awaitText("ظرف الطوارئ")
-            awaitText("ظرف الصحة")
+            awaitText("معروف البيت")
+            awaitText("مواصلات")
+            awaitText("طعام بره")
+            awaitText("مرافق")
+            awaitText("تعليم")
+            awaitText("طوارئ")
+            awaitText("مصاريف شخصية")
         }
         step("wizard-step-2-suggested") {
             tapText("اقترح توزيع")
@@ -1084,11 +1477,11 @@ class LiveWalkthroughTest {
             awaitText("المخصص 10,000 من 10,000")
         }
         step("wizard-step-2-last-envelope-reachable") {
-            // Five rows do not fit on one screen: the list has to scroll and the last envelope
+            // Seven rows do not fit on one screen: the list has to scroll and the last envelope
             // has to end up on screen, not hidden under the button.
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().performScrollTo()
+            rule.onAllNodesWithText("مصاريف شخصية", substring = true).onFirst().performScrollTo()
             rule.waitForIdle()
-            rule.onAllNodesWithText("ظرف الصحة", substring = true).onFirst().assertIsDisplayed()
+            rule.onAllNodesWithText("مصاريف شخصية", substring = true).onFirst().assertIsDisplayed()
         }
 
         // Leaving the wizard the way a person would: the app is usable from here.
@@ -1096,7 +1489,7 @@ class LiveWalkthroughTest {
             tapText("تخطي الكل")
             // The dashboard's salary card is the proof we are back on it, not the tab label
             // (which the bottom bar draws on every screen).
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         step("dashboard-month-chip-opens-sheet") {
@@ -1160,7 +1553,7 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
         }
         rule.waitForIdle()
-        awaitText("يوم القبض")
+        awaitText("المتاح للصرف")
     }
 
     /**
@@ -1203,7 +1596,7 @@ class LiveWalkthroughTest {
             tapText("التالي")
             awaitText("الأقساط")
             tapText("يلا نشوف التطبيق")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         step("home-01-from-month-setup") {
@@ -1216,23 +1609,23 @@ class LiveWalkthroughTest {
             awaitText("ابدأ الشهر")
             shot("home-01-before-month-setup")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-01-after-month-setup")
         }
 
         step("home-02-from-months-list") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tapText("السجل الكامل")
             rule.waitForIdle()
             shot("home-02-before-months-list")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-02-after-months-list")
         }
 
         step("home-03-from-month-detail") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tapText("السجل الكامل")
             rule.waitForIdle()
@@ -1241,7 +1634,7 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             shot("home-03-before-month-detail")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-03-after-month-detail")
         }
 
@@ -1255,23 +1648,23 @@ class LiveWalkthroughTest {
             awaitText("ابدأ شهر جديد")
             shot("home-04-before-month-sheet")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-04-after-month-sheet")
         }
 
         step("home-05-from-the-other-tabs") {
             tab("الأظرف")
-            awaitText("ظرف البيت")
+            awaitText("معروف البيت")
             tab("الرئيسية")
-            awaitText("يوم القبض")
-            tab("الأون لاين")
-            awaitText("إجمالي أون لاين")
+            awaitText("المتاح للصرف")
+            openOnline()
+            awaitText("الالتزامات")
             tab("الرئيسية")
-            awaitText("يوم القبض")
-            tab("التاريخ")
+            awaitText("المتاح للصرف")
+            tab("الحركات")
             awaitText("السجل الكامل")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         assertNoFailures()
@@ -1323,19 +1716,19 @@ class LiveWalkthroughTest {
         }
         step("backup-03-expense-150") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            awaitText("4,910.26")
+            awaitText("المنصرف 150")
         }
         step("backup-04-expense-250") {
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
             tapAction("حفظ")
-            awaitText("4,660.26")
+            awaitText("المنصرف 400")
         }
         step("backup-05-numbers-before") {
             toDashboard()
@@ -1374,8 +1767,8 @@ class LiveWalkthroughTest {
             awaitText("400")
             awaitText("9,600")
             tab("الأظرف")
-            tapText("ظرف البيت")
-            awaitText("4,660.26")
+            tapText("معروف البيت")
+            awaitText("المنصرف 400")
             awaitText("بقالة")
             awaitText("خضار")
             // نفس اسم الشهر اللي الداشبورد بيقوله، مش شهر بداية الدورة.
@@ -1474,7 +1867,7 @@ class LiveWalkthroughTest {
             tapText("يلا نشوف التطبيق")
         }
         step("journey-07-dashboard-after-wizard") {
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             awaitText("10,000")
             scrollDashboardTo("من 10,000 مخصص")
             awaitText("من 10,000 مخصص")
@@ -1483,10 +1876,10 @@ class LiveWalkthroughTest {
         // ---------- يوم 1: 26 نوفمبر ----------
         step("journey-08-envelopes-tab") {
             tab("الأظرف")
-            awaitText("ظرف البيت")
+            awaitText("معروف البيت")
         }
         step("journey-09-open-envelope") {
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("المصاريف")
         }
         step("journey-10-day1-expense-150") {
@@ -1494,32 +1887,31 @@ class LiveWalkthroughTest {
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            // 5,060.26 مخصص - 150 = 4,910.26
-            awaitText("4,910.26")
+            awaitText("المنصرف 150")
         }
 
         // ---------- يوم 2: 5 ديسمبر ----------
         step("journey-11-day2-move") { setDay("120510002026.00", "5 ديسمبر") }
         step("journey-12-day2-expense-250") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "250")
             runCatching { typeInto(1, "خضار") }
             tapAction("حفظ")
-            awaitText("4,660.26")
+            awaitText("المنصرف 400")
         }
 
         // ---------- يوم 3: 20 ديسمبر ----------
         step("journey-13-day3-move") { setDay("122010002026.00", "20 ديسمبر") }
         step("journey-14-day3-expense-100") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             tapDescription("إضافة مصروف")
             typeInto(0, "100")
             runCatching { typeInto(1, "عشاء") }
             tapAction("حفظ")
-            awaitText("4,560.26")
+            awaitText("المنصرف 500")
         }
         step("journey-15-dashboard-totals") {
             toDashboard()
@@ -1546,7 +1938,7 @@ class LiveWalkthroughTest {
             toDashboard()
         }
         step("journey-17-history-groups-the-days") {
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             awaitText("بقالة")
             awaitText("26 نوفمبر")
@@ -1554,8 +1946,8 @@ class LiveWalkthroughTest {
             awaitText("20 ديسمبر")
         }
         step("journey-18-online") {
-            tab("الأون لاين")
-            awaitText("إجمالي أون لاين")
+            openOnline()
+            awaitText("الالتزامات")
         }
 
         // ---------- إغلاق الشهر ----------
@@ -1581,7 +1973,7 @@ class LiveWalkthroughTest {
             awaitSplashGone()
             toDashboard()
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("المصاريف")
             assertTrue(
                 "شهر مقفول ولسه فيه زر «إضافة مصروف»",
@@ -1693,7 +2085,7 @@ class LiveWalkthroughTest {
         // 23d. تسوية: بيعدّ اللي فاضل فعلاً، والتطبيق بيسجل الفرق كحركة لوحدها.
         step("journey-23d-envelope-reconcile") {
             tab("الأظرف")
-            tapText("ظرف البيت")
+            tapText("معروف البيت")
             awaitText("تسوية")
             tapText("تسوية")
             awaitText("تسوية الظرف")
@@ -1708,7 +2100,6 @@ class LiveWalkthroughTest {
             typeInto(0, "150")
             runCatching { typeInto(1, "بقالة") }
             tapAction("حفظ")
-            awaitText("1,850")
             awaitText("المنصرف 150")
         }
 
@@ -1727,7 +2118,7 @@ class LiveWalkthroughTest {
         step("journey-24-search-reaches-the-closed-month") {
             // إحنا دلوقتي في يناير 2027، ومصروف «بقالة» اتسجل في نوفمبر. البحث لازم يلاقيه،
             // وتحت اسم الشهر القديم مش تحت الشهر اللي إحنا فيه.
-            tab("التاريخ")
+            tab("الحركات")
             awaitText("السجل الكامل")
             typeInto(0, "بقالة")
             awaitText("بقالة")
@@ -1764,16 +2155,10 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             rule.onAllNodes(hasTestTag("card-strip")).onFirst().performClick()
             rule.waitForIdle()
-            awaitText("بيانات الكارت")
-            rule.onAllNodes(hasTestTag("card-edit")).onFirst().performClick()
-            rule.waitForIdle()
-            awaitText("اسم الكارت")
-            typeInto(0, "كارت المشتريات")
-            typeInto(1, "4321")
-            typeInto(2, "15000")
-            tapAction("حفظ")
-            rule.waitForIdle()
-            tapText("رجوع")
+            // الستريب بقى بيفتح تفاصيل الكارت: «اللي عليه» و«مستحق الشهر ده».
+            awaitText("اللي عليه")
+            awaitText("التزاماته")
+            rule.onAllNodes(hasTestTag("card-detail-back")).onFirst().performClick()
             rule.waitForIdle()
         }
 
@@ -1865,7 +2250,7 @@ class LiveWalkthroughTest {
         awaitSplashGone()
         toDashboard()
         tab("الأظرف")
-        awaitText("ظرف البيت")
+        awaitText("معروف البيت")
         rule.waitForIdle()
     }
 

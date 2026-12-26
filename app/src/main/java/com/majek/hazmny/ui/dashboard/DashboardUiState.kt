@@ -38,6 +38,21 @@ data class DashboardUiState(
      */
     val orphanSpentPiastres: Long = 0L,
 
+    /** رصيد الكارت اللي عليه — نفس رقم شاشة تفاصيل الكارت، مش رقم تاني. */
+    val cardBalancePiastres: Long = 0L,
+
+    /** مستحق الشهر ده من التزامات الكارت، اللي بيتكتب تحت الرصيد. */
+    val cardDueThisMonthPiastres: Long = 0L,
+
+    /** التزامات الشهر: مستحق، مدفوع، وعددهم — نفس حساب صفحة «التزامات الشهر». */
+    val obligationsDueThisMonthPiastres: Long = 0L,
+    val obligationsPaidThisMonthPiastres: Long = 0L,
+    val obligationsCount: Int = 0,
+    val obligationsPaidCount: Int = 0,
+
+    /** كارت تذكير أول الشهر: بيظهر أول ٧ أيام، وبيفضل طول ما فيه التزام متعلمش. */
+    val obligationsReminderVisible: Boolean = false,
+
     /** What is still owed on installments, and how many of them are running. */
     val installmentsOutstandingPiastres: Long = 0L,
     /** إجمالي اللي معاه في المحافظ: كاش + بنك − اللي على الكارت. */
@@ -45,6 +60,14 @@ data class DashboardUiState(
     /** مفيش محافظ متسجلة لسه، فالكارت مايظهرش برقم صفر مضلل. */
     val hasWallets: Boolean = false,
     val installmentsCount: Int = 0,
+    /**
+     * أقرب قسط: the installment that finishes soonest. An installment carries an end date and
+     * no due day, so «أقرب» means the nearest end - the next one that will stop.
+     * Null when nothing is running, which is the card's empty state.
+     */
+    val nearestInstallmentName: String? = null,
+    val nearestInstallmentAmountPiastres: Long = 0L,
+    val nearestInstallmentLastDate: java.time.LocalDate? = null,
 
     /** What went on the cards this month, and the bills due on them. */
     val cardSpentPiastres: Long = 0L,
@@ -88,6 +111,25 @@ data class DashboardUiState(
     /** The days the month on screen covers: payday to the day before the next one. */
     val periodStart: java.time.LocalDate? = null,
     val periodEnd: java.time.LocalDate? = null,
+    /**
+     * Where today sits inside that window: day 3 of 31, say. Zero when today is outside it,
+     * which is also when the two chips under the amount stay away.
+     */
+    val dayOfPeriod: Int = 0,
+    val periodLengthDays: Int = 0,
+    /** Days left until the next payday; -1 when the month has no window on screen. */
+    val daysToPayday: Int = -1,
+    /**
+     * نبض الشهر، بالأرقام اللي الديزاين المعتمد بيرسمها: اللي خرج النهارده وعدد حركاته،
+     * ومتوسط اليوم، وأكبر حركة في اليوم واسمها.
+     */
+    val todaySpentPiastres: Long = 0L,
+    val todayCount: Int = 0,
+    val averagePerDayPiastres: Long = 0L,
+    val topTodayPiastres: Long = 0L,
+    val topTodayName: String = "",
+    /** وقت آخر قراءة للداتا: «آخر تحديث 2:20 ص» في راس الكارت. */
+    val lastUpdatedAt: java.time.LocalTime? = null,
     val nextMonth: Int = 1,
     val nextYear: Int = 2026,
 
@@ -104,14 +146,24 @@ data class SetupChecklistUi(
     val envelopesDone: Boolean = false,
     val obligationsDone: Boolean = false,
     val installmentsDone: Boolean = false,
+    /**
+     * الأقساط خطوة بس لما فيه قسط شغال. مفيش أقساط شغالة = مفيش حاجة تتضاف، فالخطوة
+     * مش موجودة أصلًا بدل ما تفضل ناقصة للأبد والكارت يقف على «٤ من ٥».
+     */
+    val installmentsApplicable: Boolean = true,
     val firstExpenseDone: Boolean = false,
     val dismissed: Boolean = false
 ) {
     val doneCount: Int
-        get() = listOf(salaryDone, envelopesDone, obligationsDone, installmentsDone, firstExpenseDone)
-            .count { it }
+        get() = listOfNotNull(
+            salaryDone,
+            envelopesDone,
+            obligationsDone,
+            if (installmentsApplicable) installmentsDone else null,
+            firstExpenseDone
+        ).count { it }
 
-    val total: Int get() = 5
+    val total: Int get() = if (installmentsApplicable) 5 else 4
 
     val allDone: Boolean get() = doneCount == total
 

@@ -42,12 +42,9 @@ fun SetupChecklistCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!setup.visible) return
-
-    if (setup.allDone) {
-        DoneLine(onDismiss = onDismiss, modifier = modifier)
-        return
-    }
+    // الشهر اللي إعداده خلص مالوش كارت خالص: كان بيفضل سطر أخضر بياخد مساحة من غير فايدة،
+    // وبعد ما الأرقام كلها اتظبطت الكارت بقى بيقول «0 من 5» وهو متظبط بالكامل.
+    if (!setup.visible || setup.allDone) return
 
     Column(
         modifier = modifier
@@ -130,12 +127,14 @@ fun SetupChecklistCard(
             onClick = { onOpenStep(3) },
             tag = "setup-row-obligations"
         )
-        CheckRow(
-            label = "الأقساط",
-            done = setup.installmentsDone,
-            onClick = { onOpenStep(4) },
-            tag = "setup-row-installments"
-        )
+        if (setup.installmentsApplicable) {
+            CheckRow(
+                label = "الأقساط",
+                done = setup.installmentsDone,
+                onClick = { onOpenStep(4) },
+                tag = "setup-row-installments"
+            )
+        }
         CheckRow(
             label = "سجّل أول مصروف",
             done = setup.firstExpenseDone,
@@ -191,54 +190,3 @@ private fun CheckRow(label: String, done: Boolean, onClick: () -> Unit, tag: Str
     }
 }
 
-/** The finished state: one green line instead of five rows. */
-@Composable
-private fun DoneLine(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(HazmnyColors.EnvelopeLight)
-            .padding(16.dp)
-            .testTag("setup-done"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "إخفاء",
-            style = MaterialTheme.typography.labelLarge,
-            color = HazmnyColors.TextSecondary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClickLabel = "إخفاء") { onDismiss() }
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-        )
-        Spacer(Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(2f)) {
-            Text(
-                text = "إعداد الشهر كامل",
-                style = MaterialTheme.typography.titleMedium,
-                color = HazmnyColors.IncomeGreen
-            )
-            Text(
-                text = "الراتب والأظرف والالتزامات كلها متظبطة.",
-                style = MaterialTheme.typography.bodySmall,
-                color = HazmnyColors.TextSecondary
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(HazmnyColors.IncomeGreen),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Filled.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-    }
-}

@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -145,12 +147,24 @@ object Routes {
     const val Envelopes = "envelopes"
     const val Online = "online"
     const val Installments = "installments"
+
+    /** صفحة «التزامات الشهر»: من كارت التذكير على الرئيسية. */
+    const val MonthObligations = "month_obligations"
+
+    /** تفاصيل الكارت: اللي عليه والتزاماته. */
+    const val CardDetail = "card_detail"
     const val Extra = "extra"
     const val History = "history"
 
     /** The months list, reached from المعاملات's "السجل الكامل". */
     const val MonthsHistory = "months_history"
     const val Settings = "settings"
+
+    /**
+     * نفس شاشة الإعدادات، بس بتفتح على قسم النسخة الاحتياطية. زرار «نسخة احتياطية»
+     * في الرئيسية بيدخل من هنا، فالزرار بيوصل للقسم اللي اسمه عليه مش لأول الشاشة.
+     */
+    fun settingsBackup(): String = "settings?focus=backup"
 
     /** التقارير: the last months as a line and by envelope, reached from الرئيسية. */
     const val Reports = "reports"
@@ -218,12 +232,14 @@ private fun titleFor(route: String?): Int = when (route) {
 
 private fun activeTabFor(route: String?): String? = when (route) {
     Routes.Installments -> Routes.Online
+    Routes.MonthObligations -> Routes.Dashboard
+    Routes.CardDetail -> Routes.Dashboard
     Routes.EnvelopeDetailRoute -> Routes.Envelopes
     Routes.MonthSetup -> Routes.Envelopes
     Routes.Extra -> Routes.Dashboard
     // الإعدادات opens from the gear in الرئيسية's header, so الرئيسية stays lit.
     Routes.Settings -> Routes.Dashboard
-    Routes.Reports -> Routes.Dashboard
+    Routes.Reports -> Routes.Reports
     Routes.Income -> Routes.Dashboard
     Routes.About -> Routes.Dashboard
     Routes.Privacy -> Routes.Dashboard
@@ -236,11 +252,16 @@ private fun activeTabFor(route: String?): String? = when (route) {
     else -> route
 }
 
+/**
+ * The bar the approved design asks for: الرئيسية · الأظرف · **+** · التقارير · الحركات.
+ * الأون لاين left the bar: it is a monthly errand, not a place he lives in, and its entry is
+ * the «الالتزامات أون لاين» row in الإعدادات.
+ */
 private val bottomDestinations = listOf(
     BottomDestination(Routes.Dashboard, R.string.dashboard, Icons.Filled.Home),
     BottomDestination(Routes.Envelopes, R.string.envelopes, Icons.AutoMirrored.Filled.List),
-    BottomDestination(Routes.Online, R.string.online, Icons.Filled.ShoppingCart),
-    BottomDestination(Routes.History, R.string.history, Icons.Filled.DateRange)
+    BottomDestination(Routes.Reports, R.string.reports_title, Icons.Filled.BarChart),
+    BottomDestination(Routes.History, R.string.history, Icons.Filled.History)
 )
 
 /**
@@ -330,9 +351,9 @@ fun HazmnyScaffold(
                 // The dashboard's add action lives in the bar's middle slot. Until the
                 // add-transaction sheet exists it opens مصروف إضافي, the one standalone
                 // entry the app has today.
-                onAdd = if (currentRoute == Routes.Dashboard) {
-                    onAdd ?: { onNavigate(Routes.Extra) }
-                } else null
+                // One add, everywhere: the sheet is the app's single way to record a spend,
+                // so the middle of the bar carries it on every tab.
+                onAdd = onAdd ?: { onNavigate(Routes.Extra) }
             )
         },
         content = { inner ->
@@ -431,16 +452,21 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                     onAddMonth = { navController.navigate(Routes.onboarding(1)) },
                     onOpenSetupStep = { step -> navController.navigate(Routes.onboarding(step)) },
                     onRecordFirstExpense = { showAddSheet = true },
+                    // الشريط السريع: نفس اللي الزرار العايم بيعمله، والبحث في الحركات،
+                    // والنسخة الاحتياطية بتفتح الإعدادات على قسمها.
+                    onAddExpense = { showAddSheet = true },
+                    onOpenSearch = { navController.navigateToTab(Routes.History) },
+                    onOpenBackup = { navController.navigate(Routes.settingsBackup()) },
                     onStartNewMonth = { navController.navigateToTab(Routes.MonthSetup) },
                     onOpenClosedMonth = { monthId -> navController.navigate(Routes.monthDetail(monthId)) },
                     onOpenExtra = { navController.navigate(Routes.Extra) },
-                    onOpenReports = { navController.navigate(Routes.Reports) },
-                    onOpenCard = { navController.navigate(Routes.Cards) },
+                    onOpenCard = { navController.navigate(Routes.CardDetail) },
                     onOpenWallets = { navController.navigate(Routes.Wallets) },
                     // مصروف الشهر بيفتح تبويب التاريخ، وهو نفسه شاشة المعاملات: بيفتح على
                     // الشهر الحالي من غير فلتر، مش قايمة مفلترة أو فاضية.
                     onOpenTransactions = { navController.navigateToTab(Routes.History) },
                     onOpenInstallments = { navController.navigateToTab(Routes.Installments) },
+                    onOpenMonthObligations = { navController.navigate(Routes.MonthObligations) },
                     refreshKey = savedCount,
                     openMonthSheetSignal = openMonthSheetSignal
                 )
@@ -510,6 +536,17 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             }
             // التقارير had the same hole as مصادر الدخل: a route, a pill on الرئيسية that
             // navigates to it, and no destination. ReportsRoute was written and never wired.
+            composable(Routes.MonthObligations) {
+                com.majek.hazmny.ui.obligations.MonthObligationsRoute(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.CardDetail) {
+                com.majek.hazmny.ui.cards.CardDetailRoute(
+                    onBack = { navController.popBackStack() },
+                    onAddObligation = { navController.navigateToTab(Routes.Online) }
+                )
+            }
             composable(Routes.Cards) {
                 CardsRoute(onBack = { navController.popBackStack() })
             }
@@ -575,7 +612,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                 )
             }
             composable(
-                route = Routes.Settings,
+                route = Routes.Settings + "?focus={focus}",
+                arguments = listOf(
+                    navArgument("focus") { type = NavType.StringType; defaultValue = "" }
+                ),
                 enterTransition = {
                     slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Start,
@@ -588,8 +628,9 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
                         animationSpec = tween(HazmnyMotion.ScreenDuration)
                     )
                 }
-            ) {
+            ) { entry ->
                 SettingsRoute(
+                    focusBackup = entry.arguments?.getString("focus") == "backup",
                     onOpenOnline = { navController.navigateToTab(Routes.Online) },
                     onOpenAbout = { navController.navigate(Routes.About) },
                     onOpenPrivacy = { navController.navigate(Routes.Privacy) },
@@ -629,15 +670,18 @@ private fun DashboardRoute(
     onSeeAllEnvelopes: () -> Unit,
     onAddMonth: () -> Unit,
     onOpenExtra: () -> Unit = {},
-    onOpenReports: () -> Unit = {},
     onOpenSetupStep: (Int) -> Unit = {},
     onRecordFirstExpense: () -> Unit = {},
+    onAddExpense: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     onStartNewMonth: () -> Unit = {},
     onOpenClosedMonth: (Long) -> Unit = {},
     onOpenCard: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
     onOpenTransactions: () -> Unit = {},
     onOpenInstallments: () -> Unit = {},
+    onOpenMonthObligations: () -> Unit = {},
     refreshKey: Int = 0,
     openMonthSheetSignal: Int = 0
 ) {
@@ -683,13 +727,15 @@ private fun DashboardRoute(
         onAddMonth = onAddMonth,
         onOpenExtra = onOpenExtra,
         onPeriodChange = viewModel::setPeriod,
-        onOpenReports = onOpenReports,
         onOpenCard = onOpenCard,
         onOpenWallets = onOpenWallets,
         onOpenTransactions = onOpenTransactions,
         onOpenInstallments = onOpenInstallments,
         onOpenSetupStep = onOpenSetupStep,
         onRecordFirstExpense = { onRecordFirstExpense() },
+        onAddExpense = { onAddExpense() },
+        onOpenSearch = { onOpenSearch() },
+        onOpenBackup = { onOpenBackup() },
         onDismissSetup = {
             SetupPrefs.setDismissed(context, true)
             setupDismissed = true
@@ -722,6 +768,7 @@ private fun DashboardRoute(
 /** Wires the settings ViewModel to the settings screen. */
 @Composable
 private fun SettingsRoute(
+    focusBackup: Boolean = false,
     onOpenOnline: () -> Unit,
     onOpenIncome: () -> Unit = {},
     onOpenWallets: () -> Unit = {},
@@ -740,6 +787,7 @@ private fun SettingsRoute(
     val state by viewModel.state.collectAsState()
 
     SettingsRouteContent(
+        focusBackup = focusBackup,
         onOpenIncome = onOpenIncome,
         onOpenWallets = onOpenWallets,
         onOpenAbout = onOpenAbout,
@@ -1023,6 +1071,7 @@ private fun OnlineRoute(onOpenInstallments: () -> Unit = {}) {
         onToolChange = viewModel::onToolChange,
         onSaveObligation = viewModel::saveObligation,
         onReminderToggle = viewModel::toggleReminder,
+        onEnvelopeChange = viewModel::onEnvelopeChange,
         onReminderDate = viewModel::setReminderDate,
         onReminderTime = viewModel::setReminderTime,
         onUndoDelete = viewModel::undoDelete,
@@ -1115,6 +1164,8 @@ private fun EnvelopeDetailRoute(
         onAddItem = viewModel::openNewItem,
         onItemClick = viewModel::openItem,
         onToggleItemPaid = viewModel::toggleItemPaid,
+        onToggleRecurringPaid = viewModel::toggleRecurringPaid,
+        onCoverShortfall = viewModel::coverShortfall,
         onDismissItemSheet = viewModel::dismissItemSheet,
         onItemNameChange = viewModel::onItemNameChange,
         onItemAmountChange = viewModel::onItemAmountChange,

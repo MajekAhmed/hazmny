@@ -81,8 +81,15 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             current = summary.cashSpent + summary.extraSpent + summary.onlinePaid,
             previous = previousSpentTotal
         )
+        // اليوم مرة واحدة: نبض الشهر والحسابات اللي تحت كلهم بيقروا منه.
+        val today = LocalDate.now()
         val recent = repository.getRecentActivity(month.id)
+        // حركات النهارده كلها: القايمة اللي تحت بتاخد آخر ٦، والكارت محتاج اليوم كله.
+        val todayRows = repository.getRecentActivity(month.id, limit = 200)
+            .filter { it.date == today }
         val installments = repository.getInstallmentsOutstanding()
+        // نفس الصفوف اللي الخطوة الرابعة بتقراها، عشان كارت «أقرب قسط» مايخالفش الشاشة.
+        val installmentRows = repository.getInstallments()
         // نفس الحساب اللي شاشة المحافظ بتقراه: مصدر واحد، فالكارت والرقم مايختلفوش.
         val wallets = repository.walletBalances()
         val walletsTotal = WalletMath.total(wallets)
@@ -91,6 +98,16 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         val card = cardSummary.card
         val cardSpent = cardSummary.usedThisMonthPiastres
         val cardBills = repository.getCardBills(month.id)
+        // التزامات الشهر من حساب واحد: نفس اللي صفحة «التزامات الشهر» وتفاصيل الكارت بيقراه.
+        val monthObligations = repository.getMonthObligations(month.id)
+        // الكارت بيتحدد بوسيلة الدفع، مش بالظرف: التزام جوه ظرف وبيتدفع من الكارت بيفضل عليه.
+        val cardObligationRows = monthObligations.rows.filter {
+            it.paymentTool == com.majek.hazmny.data.obligations.MonthObligations.CARD
+        }
+        // الأقساط الشغالة = اللي لسه على الكارت ومتبقيه أكبر من صفر، مش أي التزام له تاريخ نهاية.
+        val runningInstallments = monthObligations.rows.filter {
+            it.remainingCount != null && it.remainingPiastres > 0L
+        }
         // Only the ring needs the longer window, and only when it is longer than the month.
         val periodSpending = if (periodMonths.value == 1) emptyList() else
             repository.getEnvelopeSpendOverMonths(month.id, periodMonths.value)
@@ -102,13 +119,20 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             // من نفس الصفوف اللي الشاشة بترسمها: ظرف محذوف مايخليش الخطوة «خلصت».
             envelopesDone = balances.any { it.allocatedPiastres > 0L },
             obligationsDone = repository.getOnlineObligations().any { it.isActive },
-            installmentsDone = repository.getInstallments().isNotEmpty(),
+            installmentsDone = installmentRows.isNotEmpty(),
+            installmentsApplicable = installmentRows.isNotEmpty(),
             firstExpenseDone = recent.isNotEmpty()
         )
 
         // The next month begins the day the payday comes round again. Until that day the banner
         // stays away; after it, and while that month does not exist yet, it offers to start it.
-        val today = LocalDate.now()
+        // أقرب قسط = اللي تاريخ نهايته أقرب. القسط مالوش يوم استحقاق في الموديل،
+        // فماينفعش نقول «مستحق يوم كام»؛ بنقول آخر قسط إمتى.
+        // أقرب قسط من نفس الأقساط الشغالة اللي فوق: اللي نهايته أقرب، ومش منتهي.
+        val nearestInstallment = runningInstallments
+            .mapNotNull { row -> row.endsOn?.let { row to it } }
+            .filter { (_, end) -> !end.isBefore(today.withDayOfMonth(1)) }
+            .minByOrNull { (_, end) -> end }
         val periodStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
         val nextStart = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
         val periodEnd = nextStart.minusDays(1)
@@ -124,6 +148,26 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             year = month.displayYear,
             periodStart = periodStart,
             periodEnd = periodEnd,
+            dayOfPeriod = if (today < periodStart || today >= nextStart) 0
+            else java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1,
+            periodLengthDays = java.time.temporal.ChronoUnit.DAYS.between(periodStart, nextStart).toInt(),
+            // «فاضل كام يوم للقبض» = الأيام اللي لسه في الشهر، مش المسافة ليوم القبض:
+            // يوم ١ من ٣١ معناها فاضل ٣٠.
+            daysToPayday = if (today < periodStart) -1
+            else java.time.temporal.ChronoUnit.DAYS.between(today, periodEnd).toInt().coerceAtLeast(0),
+            // نبض الشهر من حركات النهارده نفسها: نفس الصفوف اللي «آخر الحركات» بترسمها،
+            // فالكارت مايقولش رقم غير اللي تحتيه في الصفحة.
+            todaySpentPiastres = todayRows.sumOf { it.amountPiastres },
+            todayCount = todayRows.size,
+            topTodayPiastres = todayRows.maxOfOrNull { it.amountPiastres } ?: 0L,
+            topTodayName = todayRows.maxByOrNull { it.amountPiastres }?.description.orEmpty(),
+            lastUpdatedAt = java.time.LocalTime.now(),
+            averagePerDayPiastres = if (today < periodStart) 0L else {
+                val elapsed =
+                    java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() + 1
+                val spent = summary.cashSpent + summary.extraSpent + summary.onlinePaid
+                if (elapsed <= 0) 0L else spent / elapsed
+            },
             incomePiastres = summary.income,
             payday = month.salaryDay,
             onlineDuePiastres = summary.onlineDue,
@@ -136,10 +180,25 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             envelopesRemainingPiastres = balances.sumOf {
                 it.allocatedPiastres - it.spentPiastres - it.adjustmentPiastres
             },
-            installmentsOutstandingPiastres = installments.totalPiastres,
+            installmentsOutstandingPiastres = runningInstallments.sumOf { it.remainingPiastres },
             walletsTotalPiastres = walletsTotal,
             hasWallets = repository.walletCutOff() != null || wallets.any { it.piastres != 0L },
-            installmentsCount = installments.count,
+            installmentsCount = runningInstallments.size,
+            nearestInstallmentName = nearestInstallment?.first?.name,
+            nearestInstallmentAmountPiastres = nearestInstallment?.first?.duePiastres ?: 0L,
+            nearestInstallmentLastDate = nearestInstallment?.second,
+            cardBalancePiastres = cardObligationRows.sumOf {
+                if (it.remainingCount != null) it.remainingPiastres else if (it.isPaid) 0L else it.duePiastres
+            },
+            cardDueThisMonthPiastres = cardObligationRows.filter { !it.isPaid }.sumOf { it.duePiastres },
+            obligationsDueThisMonthPiastres = monthObligations.duePiastres,
+            obligationsPaidThisMonthPiastres = monthObligations.paidPiastres,
+            obligationsCount = monthObligations.count,
+            obligationsPaidCount = monthObligations.paidCount,
+            // تذكير أول الشهر: أول ٧ أيام من الشهر، وطول ما فيه التزام لسه ما اتعلمش.
+            obligationsReminderVisible = monthObligations.count > 0 &&
+                monthObligations.paidCount < monthObligations.count &&
+                java.time.temporal.ChronoUnit.DAYS.between(periodStart, today).toInt() in 0..6,
             cardSpentPiastres = cardSpent,
             cardBillsPiastres = cardBills,
             cardInstallmentsMonthlyPiastres = cardSummary.installmentsMonthlyPiastres,

@@ -295,6 +295,15 @@ fun AddTransactionSheetContent(
                         onClick = { onEnvelopeSelect(envelope.monthEnvelopeId) }
                     )
                 }
+                // مفيش أظرف في الشهر ده: بنقولها بالكلام بدل ما نسيب مكان فاضي تحت الزرار.
+                if (state.envelopes.isEmpty()) {
+                    Text(
+                        text = "مفيش أظرف في الشهر ده — وزّع الأظرف الأول، أو اختار «بدون ظرف».",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HazmnyColors.TextSecondary,
+                        modifier = Modifier.testTag("add-no-envelopes")
+                    )
+                }
             }
         }
         // How it was paid. Optional on purpose: a spend he does not label is recorded the

@@ -2,8 +2,8 @@
     <string name="app_name">حزمني</string>
     <string name="dashboard">الرئيسية</string>
     <string name="envelopes">الأظرف</string>
-    <string name="online">الأون لاين</string>
-    <string name="history">التاريخ</string>
+    <string name="online">الالتزامات</string>
+    <string name="history">الحركات</string>
     <string name="settings">الإعدادات</string>
     <string name="add_expense">إضافة مصروف</string>
     <string name="add_month">إضافة شهر</string>
@@ -82,6 +82,15 @@
     <string name="item_add">إضافة بند</string>
     <string name="item_name">اسم البند</string>
     <string name="item_amount">القيمة</string>
+    <string name="item_recurring">كل شهر</string>
+    <string name="envelope_shortfall">ناقص %1$s من تخصيص الظرف</string>
+    <string name="envelope_shortfall_cover_hint">بنود الظرف أكتر من مخصصاته. التغطية من المتاح بتزيد التخصيص وتقلّل المتاح بنفس المبلغ.</string>
+    <string name="envelope_shortfall_no_available">المتاح مش كفاية لتغطية الفرق — قلّل تخصيص ظرف تاني الأول.</string>
+    <string name="envelope_cover_shortfall">كمّل الفرق من المتاح</string>
+    <string name="merge_decision_title">محتاج قرار</string>
+    <string name="merge_decision_body">فواتير ليها نفس اسم بند جوه ظرف، والمبلغ مختلف. سبتها زي ما هي — راجع المبلغ فيهم.</string>
+    <string name="merge_decision_online">في الالتزامات: %1$s</string>
+    <string name="merge_decision_envelope">جوه %1$s: %2$s</string>
     <string name="item_paid">تم الدفع</string>
     <string name="item_unpaid">غير مدفوع</string>
     <string name="item_paid_switch">مسدد</string>
@@ -123,10 +132,10 @@
     <string name="language_english">English</string>
     <string name="back">رجوع</string>
 
-    <string name="online_due">إجمالي أون لاين</string>
+    <string name="online_due">إجمالي الالتزامات</string>
     <string name="online_paid">مدفوع</string>
-    <string name="online_remaining">متبقي أون لاين</string>
-    <string name="online_empty">مفيش أون لاين في الشهر ده</string>
+    <string name="online_remaining">متبقي التزامات</string>
+    <string name="online_empty">مفيش التزامات الشهر ده</string>
     <plurals name="online_paid_count">
         <item quantity="zero">مدفوع 0 من %2$s</item>
         <item quantity="one">مدفوع واحد من %2$s</item>
@@ -302,7 +311,7 @@
     <string name="dashboard_spent_pill">%1$s%% مصروف</string>
     <string name="dashboard_extras_link">عرض المصاريف الإضافية</string>
     <string name="dashboard_spent_label">المصروف</string>
-    <string name="dashboard_outside_envelopes">بدون ظرف</string>
+    <string name="dashboard_outside_envelopes">برّه الأظرف — مش داخل الإجمالي</string>
     <string name="dashboard_add_action">إضافة حركة</string>
     <string name="dashboard_add_envelope">إضافة ظرف</string>
     <string name="settings_profile">الملف الشخصي</string>
@@ -431,9 +440,9 @@
     <string name="dashboard_legend_extra">إضافي</string>
     <string name="dashboard_legend_available">متاح</string>
     <string name="dashboard_kpi_envelopes">الأظرف</string>
-    <string name="dashboard_kpi_envelopes_caption">من %1$s مخصص</string>
+    <string name="dashboard_kpi_envelopes_caption">%1$s من %2$s مخصص</string>
     <string name="dashboard_kpi_cards">على الكروت</string>
-    <string name="dashboard_kpi_cards_caption">%1$s مدفوع من إجمالي</string>
+    <string name="dashboard_kpi_cards_caption">متبقي %1$s من %2$s</string>
     <string name="dashboard_kpi_installments">متبقي أقساط</string>
     <string name="dashboard_kpi_installments_caption">%1$s أقساط شغالة</string>
     <string name="dashboard_kpi_spend">مصروف الشهر</string>
@@ -520,4 +529,38 @@
     <string name="legal_terms_updates_body">بنصلّح ونطوّر، وممكن الشكل يتغيّر. أي تغيير في البيانات بيتعمل بترقية بتحافظ على اللي عندك، ومفيش حاجة بتتمسح من غير علمك.</string>
     <string name="legal_terms_disclaimer_title">إخلاء المسؤولية</string>
     <string name="legal_terms_disclaimer_body">التطبيق بيتقدّم «زي ما هو» من غير أي ضمان. MIT بتحدد حدود المسؤولية.</string>
+    <!-- Where the month stands: the day of the payday cycle and the days left to the next one. -->
+    <string name="dashboard_day_of_period">يوم %1$s من %2$s</string>
+    <string name="dashboard_days_to_payday">فاضل %1$s يوم للقبض</string>
+    <string name="dashboard_payday_today">يوم القبض النهارده</string>
+    <string name="dashboard_pulse_title">نبض الشهر</string>
+    <string name="dashboard_pulse_last_today">آخر حركة اليوم</string>
+    <string name="dashboard_pulse_average">متوسط اليوم</string>
+    <string name="dashboard_pulse_days_left">أيام متبقية</string>
+    <!-- سطر الفترة: الأيام اللي الشهر ده بيغطيها، من يوم القبض ليوم اللي قبله. -->
+    <string name="dashboard_pulse_updated_at">آخر تحديث %1$s</string>
+    <string name="dashboard_pulse_updated">آخر تحديث النهارده</string>
+    <string name="dashboard_pulse_today">مصروف النهارده</string>
+    <plurals name="dashboard_pulse_today_count">
+        <item quantity="zero">مفيش حركة</item>
+        <item quantity="one">حركة واحدة</item>
+        <item quantity="two">حركتين</item>
+        <item quantity="few">%1$s حركات</item>
+        <item quantity="many">%1$s حركة</item>
+        <item quantity="other">%1$s حركة</item>
+    </plurals>
+    <string name="dashboard_pulse_average_from">من %1$s</string>
+    <string name="dashboard_pulse_top">أعلى حركة</string>
+    <string name="dashboard_pulse_top_empty">مفيش حركة النهارده</string>
+    <string name="dashboard_period_line">من %1$s لـ %2$s</string>
+    <!-- التلات أزرار السريعة تحت نبض الشهر. -->
+    <string name="dashboard_quick_add">إضافة مصروف</string>
+    <string name="dashboard_quick_search">بحث</string>
+    <string name="dashboard_quick_backup">نسخة احتياطية</string>
+    <!-- أقرب قسط: اللي بيخلص قبل الكل، ومالوش يوم استحقاق فبنقول آخر قسط إمتي. -->
+    <string name="dashboard_nearest_installment">أقرب قسط</string>
+    <string name="dashboard_nearest_installment_empty">مفيش أقساط شغالة · مفيش استحقاق جاي</string>
+    <string name="dashboard_nearest_installment_line">%1$s · %2$s %3$s · آخر قسط %4$s</string>
+    <string name="dashboard_extras_link_amount">عرض المصاريف الإضافية %1$s %2$s</string>
+    <string name="dashboard_add_installment">أضف قسط</string>
 </resources>

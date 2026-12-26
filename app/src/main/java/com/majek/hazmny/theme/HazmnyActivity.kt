@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.majek.hazmny.R
 import com.majek.hazmny.data.crash.CrashLog
 import com.majek.hazmny.data.lock.AppLock
@@ -137,6 +138,19 @@ class HazmnyActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
+        // توزيع ماجيك: كل التزام بند جوه ظرفه. بيشتغل لما الشاشة تفتح فعلًا، مش في
+        // Application.onCreate: ده بيتعمل في اختبارات الوحدة كمان، فالبيانات بتتغيّر جوه
+        // عالم الاختبار من غير ما حد طلبها (وده اللي كان بيكسر NewFlowsScreenshotsTest
+        // عند الخطوة ١→٢ في الـwizard). آمن على كل تشغيل: بياخد اللي لسه بره الأظرف بس.
+        lifecycleScope.launch {
+            runCatching {
+                com.majek.hazmny.data.repository.HazmnyRepository
+                    .getInstance(
+                        com.majek.hazmny.data.database.AppDatabase.getDatabase(applicationContext)
+                    )
+                    .applyEnvelopeDistribution()
+            }
+        }
         locked.value = AppLock.isEnabled(this) && !LockSession.unlocked
         setContent {
             HazmnyTheme {

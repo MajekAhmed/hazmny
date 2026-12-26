@@ -115,9 +115,11 @@ class PreviewMonthTest {
         assertTrue(PreviewMonth.incomeSources.any { !it.isSalary })
         assertEquals(PreviewMonth.incomePiastres, IncomePreviewState.totalPiastres)
         assertEquals(IncomePreviewState.totalPiastres, DashboardPreviewState.incomePiastres)
+        // أسطورة الكارت بتقسّم الدخل: مخصص + فواتير + إضافي + متاح = الدخل.
         assertEquals(
-            PreviewMonth.incomePiastres - PreviewMonth.spentPiastres,
-            PreviewMonth.remainingPiastres
+            PreviewMonth.incomePiastres,
+            PreviewMonth.cashAllocatedPiastres + PreviewMonth.onlinePaidPiastres +
+                PreviewMonth.extrasPiastres + PreviewMonth.remainingPiastres
         )
     }
 
@@ -135,9 +137,17 @@ class PreviewMonthTest {
             PreviewMonth.cashAllocatedPiastres - PreviewMonth.envelopeSpentPiastres,
             PreviewMonth.envelopesRemainingPiastres
         )
+        // «متاح» في الكارت = الدخل ناقص المخصص ناقص الفواتير ناقص الإضافي (نفس MonthSummary.remaining).
+        // مش الدخل ناقص كل المصروف: ده رقم تاني، وكان بيخلي الأسطورة تجمع أكتر من الدخل.
         assertEquals(
-            PreviewMonth.incomePiastres - PreviewMonth.spentPiastres,
+            PreviewMonth.incomePiastres - PreviewMonth.onlinePaidPiastres -
+                PreviewMonth.cashAllocatedPiastres - PreviewMonth.extrasPiastres,
             PreviewMonth.remainingPiastres
+        )
+        assertEquals(
+            PreviewMonth.incomePiastres,
+            PreviewMonth.cashAllocatedPiastres + PreviewMonth.onlinePaidPiastres +
+                PreviewMonth.extrasPiastres + PreviewMonth.remainingPiastres
         )
     }
 }
