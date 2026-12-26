@@ -47,7 +47,13 @@ class AddTransactionViewModel(
                 // كل أظرف الشهر. اللي اتحذف قالبه بيتشال من القايمة، لكن لو ده ساب القايمة
                 // فاضية والفلوس لسه في الشهر، بنعرضها زي ما هي: شاشة فاضية معناها إنه مش
                 // قادر يحدد ظرف خالص، وده اللي حصل على تليفونه.
-                val allEnvelopes = repository.getEnvelopeBalances(month.id)
+                // الشهر اللي بيتفتح تلقائي بعد يوم القبض ممكن يبقى من غير صفوف أظرف، فالشيت
+                // كان بيقول «مفيش أظرف في الشهر ده» والرئيسية في نفس اللحظة بتقول «أظرف 7,160».
+                // نفس الإصلاح اللي تاب الأظرف بيعمله بيتعمل هنا قبل ما نقول مفيش.
+                val allEnvelopes = repository.getEnvelopeBalances(month.id).ifEmpty {
+                    repository.joinMissingEnvelopesIntoLatestMonth()
+                    repository.getEnvelopeBalances(month.id)
+                }
                 val choices = allEnvelopes.filterNot { it.isStopped }.ifEmpty { allEnvelopes }
                     .map {
                         EnvelopeChoiceUi(
