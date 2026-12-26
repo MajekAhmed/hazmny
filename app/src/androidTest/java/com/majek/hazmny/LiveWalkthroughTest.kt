@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -1785,7 +1786,11 @@ class LiveWalkthroughTest {
             var opened = false
             repeat(6) {
                 if (!opened) {
-                val rows = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+                // النص جوه كارت، والكارت هو اللي عليه أكشن الضغط: بندوّر على الأب
+                // القابل للضغط اللي جواه النص، مش على نود فيه الاتنين.
+                val rows = rule.onAllNodes(
+                    hasClickAction() and hasAnyDescendant(hasText(label, substring = true))
+                )
                 if (rows.fetchSemanticsNodes().isNotEmpty()) {
                     val row = rows.onFirst()
                     runCatching { row.performClick() }.onFailure {
