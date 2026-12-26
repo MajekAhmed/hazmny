@@ -1,5 +1,10 @@
 package com.majek.hazmny.ui.obligations
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,11 +13,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import com.majek.hazmny.data.PaydayCalendar
+import com.majek.hazmny.data.crash.CrashLog
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.obligations.MonthObligations
 import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.theme.HazmnyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,32 +41,55 @@ fun MonthObligationsRoute(onBack: () -> Unit = {}) {
     var start by remember { mutableStateOf(LocalDate.now()) }
     var end by remember { mutableStateOf(LocalDate.now()) }
     var reload by remember { mutableIntStateOf(0) }
+    var failure by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(reload) {
         withContext(Dispatchers.IO) {
-            val month = repository.getCurrentMonth() ?: return@withContext
-            val periodStart = com.majek.hazmny.data.PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
-            val periodEnd = com.majek.hazmny.data.PaydayCalendar
-                .startOfNext(month.year, month.month, month.salaryDay).minusDays(1)
-            start = periodStart
-            end = periodEnd
-            totals = repository.getMonthObligations(month.id)
+            // نفس اللي الداشبورد بيعمله: خطأ في التحميل بيبقى حالة على الشاشة، مش
+            // استثناء بيسقّط التطبيق. قبل كده الصفحة دي كانت بتقع على أي استثناء.
+            runCatching {
+                val month = repository.getCurrentMonth()
+                if (month != null) {
+                    start = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
+                    end = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay).minusDays(1)
+                    totals = repository.getMonthObligations(month.id)
+                }
+                failure = null
+            }.onFailure { error ->
+                failure = CrashLog.describe(error)
+            }
         }
     }
 
-    val current = totals ?: return
-    MonthObligationsScreen(
-        totals = current,
-        periodStart = start,
-        periodEnd = end,
-        locale = locale,
-        onBack = onBack,
-        onTogglePaid = { row ->
-            val paymentId = row.paymentId ?: return@MonthObligationsScreen
-            scope.launch {
-                withContext(Dispatchers.IO) { repository.markOnlinePaid(paymentId, paid = !row.isPaid) }
-                reload++
-            }
+    // مفيش return بدري جوه composable: نفس المسار في كل composition، والانتظار ليه شاشته.
+    val current = totals
+    if (current == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(HazmnyColors.AppBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = failure ?: "بنقرا الشهر…",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HazmnyColors.TextSecondary
+            )
         }
-    )
+    } else {
+        MonthObligationsScreen(
+            totals = current,
+            periodStart = start,
+            periodEnd = end,
+            locale = locale,
+            onBack = onBack,
+            onTogglePaid = { row ->
+                val paymentId = row.paymentId ?: return@MonthObligationsScreen
+                scope.launch {
+                    withContext(Dispatchers.IO) { repository.markOnlinePaid(paymentId, paid = !row.isPaid) }
+                    reload++
+                }
+            }
+        )
+    }
 }

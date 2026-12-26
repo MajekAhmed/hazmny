@@ -60,7 +60,10 @@ object PaydayCalendar {
     /** The first day of the month that carries this payday. */
     fun startOf(year: Int, month: Int, payday: Int): LocalDate {
         val yearMonth = YearMonth.of(year, month)
-        val day = if (payday == 1) 1 else minOf(payday, yearMonth.lengthOfMonth())
+        // يوم قبض غلط (شهر قديم قبل ما يوم القبض يبقى موجود، أو صفر) مايوقّعش التطبيق:
+        // بنرجع ليوم القبض الافتراضي بدل ما نحسب يوم ٠.
+        val safe = validOrDefault(payday)
+        val day = if (safe == 1) 1 else minOf(safe, yearMonth.lengthOfMonth())
         return yearMonth.atDay(day)
     }
 
@@ -77,7 +80,8 @@ object PaydayCalendar {
      * اللي بدايته ٢٢، مهما كان الشهر اللي على الشاشة. الشهر بيتحسب من التاريخ، مش بيتجمّع.
      */
     fun periodContaining(today: LocalDate, payday: Int): YearMonth {
-        val day = if (payday == 1) 1 else minOf(payday, today.lengthOfMonth())
+        val safe = validOrDefault(payday)
+        val day = if (safe == 1) 1 else minOf(safe, today.lengthOfMonth())
         return if (today.dayOfMonth >= day) YearMonth.from(today)
         else YearMonth.from(today).minusMonths(1)
     }

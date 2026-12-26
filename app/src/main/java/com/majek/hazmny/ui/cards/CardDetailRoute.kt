@@ -33,7 +33,9 @@ fun CardDetailRoute(
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            val month = repository.getCurrentMonth() ?: return@withContext
+            // خطأ في التحميل مايسقّطش الشاشة: runCatching زي الداشبورد.
+            runCatching {
+            val month = repository.getCurrentMonth() ?: return@runCatching
             val totals = repository.getMonthObligations(month.id)
             val cardRows = totals.rows.filter { it.paymentTool == MonthObligations.CARD }
             val card = repository.getCardSummary(month.id).card
@@ -47,6 +49,10 @@ fun CardDetailRoute(
                 limitPiastres = card?.limitPiastres,
                 obligations = cardRows
             )
+            }.onFailure {
+                // الشاشة بتفتح فاضية بدل ما التطبيق يقع؛ الأرقام بترجع أول تحميل ناجح.
+                state = state ?: CardDetailUiState(cardName = MonthObligations.CARD)
+            }
         }
     }
 
