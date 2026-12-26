@@ -741,6 +741,9 @@ private fun DashboardRoute(
             setupDismissed = true
         },
         onOpenMonthSheet = { showMonthSheet = true },
+        // كارت «التزامات الشهر» في الداشبورد كان بياخد الافتراضي الفاضي، فالضغط عليه
+        // مايعملش حاجة خالص. ده اللي كان بيخلي الصفحة «مش بتفتح».
+        onOpenMonthObligations = onOpenMonthObligations,
         // «ابدأ شهر جديد» في بوب اب آخر الشهر: بيعمل الشهر على طول بأظرف الشهر اللي فات
         // ونفس التوزيعة، من غير ما يمشي لإعداد الشهر — الشكل المعتمد زرار واحد بس.
         onStartNewMonth = viewModel::startNextMonth,
