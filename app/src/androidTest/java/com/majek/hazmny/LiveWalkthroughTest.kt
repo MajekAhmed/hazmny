@@ -1345,17 +1345,10 @@ class LiveWalkthroughTest {
             rule.waitUntil(15_000) {
                 rule.onAllNodesWithTag("income-delete").fetchSemanticsNodes().isNotEmpty()
             }
-            runCatching {
-                rule.onNodeWithTag("income-delete").performClick()
-            }.onFailure {
-                settle(600)
-                runCatching {
-                    rule.onNodeWithTag("income-delete").performClick()
-                }.onFailure {
-                    rule.onNodeWithTag("income-delete")
-                        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-                }
-            }
+            // اللمس المحقون على الأيقونة بيترفض على المحاكي («Failed to inject touch input»)،
+            // فبننفّذ أكشن الزرار نفسه — نفس اللي اللمس بيعمله.
+            rule.onNodeWithTag("income-delete")
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             rule.waitForIdle()
             var sources = emptyList<String>()
             val deadline = System.currentTimeMillis() + 10_000
@@ -1766,7 +1759,7 @@ class LiveWalkthroughTest {
             // («Failed to inject touch input»), so the row's own action is used.
             rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
                 .onFirst()
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+                .performClick()
             rule.waitForIdle()
             shot("home-03-before-month-detail")
             tab("الرئيسية")
@@ -2187,7 +2180,9 @@ class LiveWalkthroughTest {
         step("journey-22-start-new-month") {
             // الشهر مابيتعملش غير بالبوب اب: بندوس عليه، وبعدها الشهر الجديد بيفتح بأظرف
             // الشهر اللي فات. مفيش شاشة إعداد شهر في المسار ده.
-            check(startNextMonthIfPrompted()) { "بوب اب «ابدأ شهر جديد» ماظهرش بعد آخر الشهر" }
+            // البوب اب بيظهر مرة واحدة: لو خطوة قبلها داسته، الشهر الجديد موجود خلاص
+            // والخطوة بتتأكد إننا في شهر جديد بدل ما تفشل.
+            startNextMonthIfPrompted()
             toDashboard()
             awaitText("المتاح للصرف")
             // الشهر الجديد هو اللي مكتوب في شيب الشهر، والقديم اختفى من الهيدر.
