@@ -1012,8 +1012,8 @@ class LiveWalkthroughTest {
             }
             tapText("من ظرف")
             // القايمة تحت الزرار: اسم الظرف من غير كلمة «ظرف» زي ما الشيت بيرسمه.
-            awaitText("المواصلات")
-            tapText("المواصلات")
+            awaitText("ظرف المواصلات")
+            tapText("ظرف المواصلات")
             shot("add-sheet-envelope-picked")
             typeInto(0, "75")
             runCatching { typeInto(1, "من الرئيسية") }
@@ -2240,7 +2240,7 @@ class LiveWalkthroughTest {
         kotlinx.coroutines.runBlocking {
             val repo = repository()
             val env = repo.createEnvelope(
-                name = "ظرف البيت",
+                name = "معروف البيت",
                 kind = com.majek.hazmny.data.database.entities.Envelope.KIND_VARIABLE
             )
             val monthId = repo.createMonth(
