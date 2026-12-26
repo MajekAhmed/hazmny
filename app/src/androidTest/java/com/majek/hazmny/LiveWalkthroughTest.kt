@@ -813,7 +813,7 @@ class LiveWalkthroughTest {
         awaitSettings()
         scrollSettingsTo("إدارة الالتزامات")
         tapText("إدارة الالتزامات")
-        awaitText("إجمالي أون لاين")
+        awaitText("الالتزامات")
     }
 
     private fun tab(label: String) {
@@ -1004,7 +1004,10 @@ class LiveWalkthroughTest {
         step("add-from-dashboard-picks-an-envelope") {
             tab("الرئيسية")
             tapDescription("إضافة مصروف")
-            awaitText("من ظرف")
+            // الشيت نفسه: بنستنى الـtag بتاعه مش كلمة ممكن تكون في مكان تاني.
+            rule.waitUntil(8_000) {
+                rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
+            }
             tapText("من ظرف")
             // القايمة تحت الزرار: اسم الظرف من غير كلمة «ظرف» زي ما الشيت بيرسمه.
             awaitText("المواصلات")
@@ -1065,7 +1068,7 @@ class LiveWalkthroughTest {
     fun b_onlineTab() {
         step("online-tab") {
             openOnline()
-            awaitText("إجمالي أون لاين")
+            awaitText("الالتزامات")
         }
 
         step("online-toggle-paid") {
@@ -1482,7 +1485,7 @@ class LiveWalkthroughTest {
             tapText("تخطي الكل")
             // The dashboard's salary card is the proof we are back on it, not the tab label
             // (which the bottom bar draws on every screen).
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         step("dashboard-month-chip-opens-sheet") {
@@ -1546,7 +1549,7 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
         }
         rule.waitForIdle()
-        awaitText("يوم القبض")
+        awaitText("المتاح للصرف")
     }
 
     /**
@@ -1589,7 +1592,7 @@ class LiveWalkthroughTest {
             tapText("التالي")
             awaitText("الأقساط")
             tapText("يلا نشوف التطبيق")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         step("home-01-from-month-setup") {
@@ -1602,7 +1605,7 @@ class LiveWalkthroughTest {
             awaitText("ابدأ الشهر")
             shot("home-01-before-month-setup")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-01-after-month-setup")
         }
 
@@ -1613,7 +1616,7 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             shot("home-02-before-months-list")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-02-after-months-list")
         }
 
@@ -1627,7 +1630,7 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             shot("home-03-before-month-detail")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-03-after-month-detail")
         }
 
@@ -1641,7 +1644,7 @@ class LiveWalkthroughTest {
             awaitText("ابدأ شهر جديد")
             shot("home-04-before-month-sheet")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             shot("home-04-after-month-sheet")
         }
 
@@ -1649,15 +1652,15 @@ class LiveWalkthroughTest {
             tab("الأظرف")
             awaitText("معروف البيت")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             openOnline()
-            awaitText("إجمالي أون لاين")
+            awaitText("الالتزامات")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             tab("الحركات")
             awaitText("السجل الكامل")
             tab("الرئيسية")
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
         }
 
         assertNoFailures()
@@ -1860,7 +1863,7 @@ class LiveWalkthroughTest {
             tapText("يلا نشوف التطبيق")
         }
         step("journey-07-dashboard-after-wizard") {
-            awaitText("يوم القبض")
+            awaitText("المتاح للصرف")
             awaitText("10,000")
             scrollDashboardTo("من 10,000 مخصص")
             awaitText("من 10,000 مخصص")
@@ -1941,7 +1944,7 @@ class LiveWalkthroughTest {
         }
         step("journey-18-online") {
             openOnline()
-            awaitText("إجمالي أون لاين")
+            awaitText("الالتزامات")
         }
 
         // ---------- إغلاق الشهر ----------
