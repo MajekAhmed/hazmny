@@ -1660,6 +1660,12 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasTestTag("setup-dismiss")).onFirst().performClick()
         }
         rule.waitForIdle()
+        // آخر الشهر: بوب اب «ابدأ شهر جديد» بيمنع أي حاجة تانية، وهو بيفتح الشهر بنفس أظرف
+        // الشهر اللي فات. اللي بيدوس عليه هنا هو نفس اللي بيعمله المستخدم.
+        runCatching {
+            rule.onAllNodes(hasTestTag("start-new-month")).onFirst().performClick()
+            rule.waitForIdle()
+        }
         awaitText("المتاح للصرف")
     }
 
