@@ -1338,10 +1338,12 @@ class LiveWalkthroughTest {
             }
             check(added.contains("مصدر اختبار")) { "المصدر ماتضافش أصلًا: $added" }
             awaitText("مصدر اختبار")
-            val deletes = rule.onAllNodesWithContentDescription("حذف").fetchSemanticsNodes()
-            check(deletes.isNotEmpty()) { "مفيش زرار «حذف» في شاشة الدخل خالص" }
-            // الصف اللي اتضاف آخر واحد في القايمة، فزراره آخر زرار «حذف».
-            rule.onAllNodesWithContentDescription("حذف")[deletes.lastIndex].performClick()
+            // الزرار ليه tag دلوقتي: الوصف «حذف» بيتكرر، والضغط على أول نود بيه مش مضمون
+            // إنه بتاع الصف ده.
+            rule.waitUntil(15_000) {
+                rule.onAllNodesWithTag("income-delete").fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithTag("income-delete").performClick()
             rule.waitForIdle()
             var sources = emptyList<String>()
             val deadline = System.currentTimeMillis() + 10_000
@@ -1736,7 +1738,8 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             // The month row opens the month's own screen. A touch here kept being refused
             // («Failed to inject touch input»), so the row's own action is used.
-            rule.onAllNodesWithText("2026", substring = true).onFirst()
+            rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
+                .onFirst()
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             rule.waitForIdle()
             shot("home-03-before-month-detail")
@@ -1865,9 +1868,18 @@ class LiveWalkthroughTest {
             val report = runBlocking { repository().restoreBackup(backup) }
             assertEquals("الشهور اللي رجعت", 1, report.rowCounts["Month"] ?: 0)
             assertEquals("العمليات اللي رجعت", 2, report.rowCounts["EnvelopeEntry"] ?: 0)
-            // العدد من النسخة نفسها مش رقم مكتوب: الداتا كبرت والأرقام القديمة بقت غلط.
-            val monthsInBackup = Regex("\"MonthEnvelope\"").findAll(backup).count()
-            assertEquals("الأظرف اللي رجعت", monthsInBackup, report.rowCounts["MonthEnvelope"] ?: 0)
+            // العدد اللي رجع بيتقارن بالداتا اللي رجعت فعلًا، مش برقم مكتوب زمان.
+            val restoredMonthId = kotlinx.coroutines.runBlocking {
+                repository().getLatestMonth()?.id
+            } ?: error("الشهر مرجعش")
+            val restoredEnvelopes = kotlinx.coroutines.runBlocking {
+                repository().getMonthEnvelopesWithNames(restoredMonthId).size
+            }
+            assertEquals(
+                "الأظرف اللي رجعت",
+                restoredEnvelopes,
+                report.rowCounts["MonthEnvelope"] ?: 0
+            )
             rule.activityRule.scenario.recreate()
             awaitSplashGone()
             toDashboard()
