@@ -1983,6 +1983,88 @@ class LiveWalkthroughTest {
         assertNoFailures()
     }
 
+    /**
+     * «التزامات الشهر» بتفتح فعلًا من كارت التذكير في الرئيسية، وبعدها تفاصيل الكارت.
+     *
+     * أحمد قال إن الصفحة «مش بتفتح خالص»: الكارت في الرئيسية كان بياخد callback فاضي،
+     * فالضغط عليه مايعملش حاجة. الخطوة دي بتدوس على الكارت زي ما بيدوس هو.
+     */
+    @Test
+    fun zzzz_monthObligationsPage() {
+        // 26 نوفمبر: الشهر بيبدأ 25، فالتذكير ظاهر (أول ٧ أيام من الشهر).
+        assertTrue("البيئة مش بتسمح بتغيير ساعة الجهاز", setDeviceDate("112610002026.00"))
+        wipeAppData()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = com.majek.hazmny.data.repository.HazmnyRepository(
+            com.majek.hazmny.data.database.AppDatabase.getDatabase(ctx)
+        )
+        runBlocking {
+            repository.createEnvelope("ظرف البيت")
+            // الالتزام قبل الشهر: الشهر بيعمل له صف دفع، والتذكير بيظهر.
+            repository.createOnlineObligation(
+                name = "نت فليكس",
+                amountPiastres = 30_000L,
+                category = "ترفيه",
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD
+            )
+            val monthId = repository.createMonth(2026, 11, 1_000_000L, 25, copyFromPrevious = false)
+            repository.setEnvelopeAllocation(repository.getMonthEnvelopes(monthId).first().id, 400_000L)
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("obligations-01-reminder-on-dashboard") {
+            scrollDashboardTo("تذكير التزامات الشهر")
+            awaitText("تذكير التزامات الشهر")
+            assertTrue(
+                "كارت تذكير الالتزامات مش على الرئيسية",
+                rule.onAllNodes(hasTestTag("month-obligations-reminder")).fetchSemanticsNodes().isNotEmpty()
+            )
+        }
+
+        step("obligations-02-page-opens-from-the-card") {
+            val card = rule.onAllNodes(hasTestTag("month-obligations-reminder")).onFirst()
+            runCatching { card.performClick() }.onFailure {
+                card.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
+            rule.waitForIdle()
+            awaitText("التزامات الشهر")
+            assertTrue(
+                "صفحة التزامات الشهر مافتحتش من الكارت",
+                rule.onAllNodes(hasTestTag("month-obligations")).fetchSemanticsNodes().isNotEmpty()
+            )
+            // الالتزام نفسه مرسوم على الصفحة، مش صفحة فاضية.
+            awaitText("نت فليكس")
+            shot("obligations-02-page")
+        }
+
+        step("obligations-03-card-detail-opens") {
+            runCatching {
+                rule.onAllNodes(hasTestTag("month-obligations-back")).onFirst().performClick()
+            }
+            rule.waitForIdle()
+            toDashboard()
+            runCatching {
+                rule.onNodeWithTag("dashboard-list")
+                    .performScrollToNode(hasTestTag("card-strip"))
+                rule.waitForIdle()
+            }
+            val strip = rule.onAllNodes(hasTestTag("card-strip")).onFirst()
+            runCatching { strip.performClick() }.onFailure {
+                strip.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
+            rule.waitForIdle()
+            assertTrue(
+                "تفاصيل الكارت مافتحتش من الرئيسية",
+                rule.onAllNodes(hasTestTag("card-detail")).fetchSemanticsNodes().isNotEmpty()
+            )
+            shot("obligations-03-card-detail")
+        }
+
+        assertNoFailures()
+    }
+
     @Test
     fun zz_monthJourney() {
         // 26 نوفمبر: أول يوم في شهر بيبدأ يوم قبض 25، فالمصاريف اللي جاية توزّع على الشهر كله.
