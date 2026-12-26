@@ -923,7 +923,13 @@ class LiveWalkthroughTest {
             rule.onAllNodesWithContentDescription(description).onFirst().performClick()
         }.onFailure {
             settle(800)
-            rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+            runCatching {
+                rule.onAllNodesWithContentDescription(description).onFirst().performClick()
+            }.onFailure {
+                // «Failed to inject touch input» twice: do what the node itself does.
+                rule.onAllNodesWithContentDescription(description).onFirst()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
         }
         rule.waitForIdle()
     }
@@ -1197,14 +1203,24 @@ class LiveWalkthroughTest {
             tapText("حذف الظرف")
             rule.waitForIdle()
             // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
-            scrollEnvelopesTo("ظرف ١٦")
-            rule.waitUntil(25_000) {
-                rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
-            }
-            val active = kotlinx.coroutines.runBlocking {
-                repository().getActiveEnvelopes().map { it.name }
+            // الحذف بيطلع الظرف من الكروت، وبيسيبه في «أظرف متوقفة» جوه وضع التعديل عشان
+            // الاسترجاع — ده التصميم، مش بقايا. فالمهم: يخرج من الداتا النشطة، ويخرج من
+            // الكروت لما نخرج من وضع التعديل.
+            val deadline = System.currentTimeMillis() + 15_000
+            var active = emptyList<String>()
+            while (System.currentTimeMillis() < deadline) {
+                active = kotlinx.coroutines.runBlocking {
+                    repository().getActiveEnvelopes().map { it.name }
+                }
+                if (active.none { it == "ظرف ١٦" }) break
+                Thread.sleep(200)
             }
             check(active.none { it == "ظرف ١٦" }) { "«ظرف ١٦» لسه نشط بعد الحذف: $active" }
+            runCatching { tapText("تم") }
+            rule.waitForIdle()
+            rule.waitUntil(15_000) {
+                rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
+            }
         }
 
         step("item-total-reaches-the-card") {
@@ -1274,7 +1290,30 @@ class LiveWalkthroughTest {
         }
 
         step("income-delete") {
+            // صف الراتب مالوش «حذف» أصلًا (مفيش زر حذف غير للمصادر اللي هو ضافها)، فالخطوة
+            // بتضيف مصدر بتاعها وبتحذفه — نفس اللي بيعمله أي حد.
+            tapText("إضافة مصدر")
+            rule.waitForIdle()
+            typeInto(0, "مصدر اختبار")
+            runCatching { typeInto(1, "500") }
+            tapAction("حفظ")
+            rule.waitForIdle()
+            awaitText("مصدر اختبار")
             tapDescription("حذف")
+            rule.waitForIdle()
+            var sources = emptyList<String>()
+            val deadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < deadline) {
+                sources = kotlinx.coroutines.runBlocking {
+                    repository().getIncomeSources().map { it.name }
+                }
+                if (sources.none { it == "مصدر اختبار" }) break
+                Thread.sleep(200)
+            }
+            check(sources.none { it == "مصدر اختبار" }) { "المصدر لسه موجود بعد الحذف: $sources" }
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText("مصدر اختبار", substring = true).fetchSemanticsNodes().isEmpty()
+            }
         }
 
         assertNoFailures()
