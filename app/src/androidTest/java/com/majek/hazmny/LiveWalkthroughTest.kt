@@ -1092,14 +1092,12 @@ class LiveWalkthroughTest {
             // بعدها مستخبي تحته — بنقفل الشيت الأول زي ما المستخدم بيعمل.
             runCatching { tapText("إغلاق") }
             rule.waitForIdle()
-            if (rule.onAllNodesWithText("المصاريف", substring = true).fetchSemanticsNodes().isEmpty()) {
-                // الرجوع عدّى شاشة الظرف وطلع لقايمة الأظرف. بنفتح الظرف تاني — نفس اللي
-                // بيعمله أي حد — بدل ما نفشل على شاشة مش بتاعتنا.
-                runCatching { tab("الأظرف") }
-                rule.waitForIdle()
-                runCatching { tapText("ظرف المواصلات") }
-                rule.waitForIdle()
-            }
+            // «بند تاني» اتحفظ في ظرف مصروف البيت (الخطوة 4b)، والخطوات اللي بعدها اشتغلت
+            // على ظرف المواصلات. بنروح للظرف اللي فيه الحركة، زي ما هو بيعمل.
+            runCatching { tab("الأظرف") }
+            rule.waitForIdle()
+            runCatching { tapText("ظرف مصروف البيت") }
+            rule.waitForIdle()
             awaitText("المصاريف")
             tapText("بند تاني")
             awaitText("حذف المصروف")
@@ -1363,8 +1361,16 @@ class LiveWalkthroughTest {
             }
             // اللمس المحقون على الأيقونة بيترفض على المحاكي («Failed to inject touch input»)،
             // فبننفّذ أكشن الزرار نفسه — نفس اللي اللمس بيعمله.
-            rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())
-                .onFirst()
+            // وبنختار الزرار اللي في نفس ارتفاع الصف: فيه نود تاني بنفس الـtag مكانه (0,0)
+            // لصف لسه ماتحطّش، وonFirst() كان بيوقّع على ده فيحذف الصف الغلط.
+            val rowY = rule.onAllNodesWithText(doomed, substring = false).onFirst()
+                .fetchSemanticsNode().boundsInRoot.center.y
+            val buttons = rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())
+                .fetchSemanticsNodes()
+            val nearest = buttons.indices.minByOrNull { index ->
+                kotlin.math.abs(buttons[index].boundsInRoot.center.y - rowY)
+            } ?: error("مفيش زرار حذف على الشاشة")
+            rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())[nearest]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             rule.waitForIdle()
             var sources = emptyList<String>()
@@ -1774,14 +1780,30 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             // The month row opens the month's own screen. A touch here kept being refused
             // («Failed to inject touch input»), so the row's own action is used.
-            val monthRow = rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
-                .onFirst()
-            runCatching { monthRow.performClick() }.onFailure {
-                // اللمس المحقون بيترفض على الصف ده في المحاكي؛ أكشن الصف نفسه هو نفس اللي
-                // بيعمله صباعه.
-                monthRow.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            // القايمة بتتحرك لتحت: الصف ممكن يكون تحت الشاشة، واللمس على صف مش ظاهر بيترفض.
+            var opened = false
+            repeat(6) {
+                if (opened) return@repeat
+                val rows = rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
+                if (rows.fetchSemanticsNodes().isNotEmpty()) {
+                    val row = rows.onFirst()
+                    runCatching { row.performClick() }.onFailure {
+                        runCatching {
+                            row.performSemanticsAction(
+                                androidx.compose.ui.semantics.SemanticsActions.OnClick
+                            )
+                        }
+                    }
+                    rule.waitForIdle()
+                    opened = true
+                } else {
+                    runCatching {
+                        rule.onRoot().performTouchInput { swipeUp() }
+                    }
+                    rule.waitForIdle()
+                }
             }
-            rule.waitForIdle()
+            check(opened) { "صف الشهر مش موجود في السجل الكامل" }
             shot("home-03-before-month-detail")
             tab("الرئيسية")
             awaitText("المتاح للصرف")

@@ -164,7 +164,11 @@ class ImportFilesTest {
         // دليل مكتوب قبل أي لمسة: الشاشة اللي التطبيق فتح عليها فعلًا.
         save("import-open-tree.txt", tree())
         tapDescription("الإعدادات")
-        awaitText("حجم الخط")
+        // «حجم الخط» تحت في القايمة، والـ LazyColumn مابيكوّنش غير اللي على الشاشة —
+        // الانتظار عليها كان بيفشل من غير ما يكون فيه مشكلة. بنستنى القايمة نفسها.
+        rule.waitUntil(20_000) {
+            rule.onAllNodes(hasTestTag("settings-list")).fetchSemanticsNodes().isNotEmpty()
+        }
         // A LazyColumn only composes what is on screen, so the import row does not exist in
         // the tree until the list is scrolled to it.
         rule.onNodeWithTag("settings-list")

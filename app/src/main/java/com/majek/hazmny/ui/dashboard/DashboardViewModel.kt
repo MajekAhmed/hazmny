@@ -54,9 +54,17 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
             try {
                 val month = repository.getLatestMonth() ?: return@launch
                 // الشهر اللي النهارده جواه، مش «اللي على الشاشة + ١».
-                val target = PaydayCalendar.periodContaining(LocalDate.now(), month.salaryDay)
-                val exists = repository.getMonthByMonthYear(target.monthValue, target.year) != null
-                if (!exists) {
+                val current = PaydayCalendar.periodContaining(LocalDate.now(), month.salaryDay)
+                val currentMonth = repository.getMonthByMonthYear(current.monthValue, current.year)
+                val target = when {
+                    // مفيش شهر للنهارده: يتعمل هو.
+                    currentMonth == null -> current
+                    // موجود ومفتوح: مفيش حاجة تتعمل — ده اللي بيمنع شهر زيادة بضغطتين.
+                    !currentMonth.isClosed -> return@launch
+                    // موجود بس مقفول (قفل الشهر بدري): اللي بعده هو المطلوب.
+                    else -> java.time.YearMonth.of(current.year, current.monthValue).plusMonths(1)
+                }
+                if (repository.getMonthByMonthYear(target.monthValue, target.year) == null) {
                     repository.createMonth(
                         year = target.year,
                         month = target.monthValue,

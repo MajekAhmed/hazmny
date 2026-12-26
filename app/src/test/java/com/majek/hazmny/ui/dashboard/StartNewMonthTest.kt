@@ -245,7 +245,7 @@ class StartNewMonthTest {
     }
 
     @Test
-    fun pressingStartTwiceDoesNotCreateASecondMonth() {
+    fun pressingStartTwiceOnAnOpenMonthDoesNotCreateASecondMonth() {
         val today = LocalDate.now()
         val payday = 21
         val window = windowOf(today, payday)
@@ -272,5 +272,36 @@ class StartNewMonthTest {
         after = monthCount(repository)
 
         assertEquals("ضغطتين = شهر واحد", before + 1, after)
+    }
+
+    @Test
+    fun startingANewMonthAfterClosingTheMonthHeIsInStillCreatesTheNextOne() {
+        // هو قفل الشهر بدري (زي ما بيحصل في الجولة)، والنهارده لسه جوه فترته.
+        // الزرار لازم يعمل الشهر اللي بعده — مش يعدّي من غير ما يعمل حاجة.
+        val today = LocalDate.now()
+        val payday = 25
+        val window = windowOf(today, payday)
+        val closedId = runBlocking {
+            repository.createMonth(
+                window.year, window.monthValue, 1_000_000L, payday, copyFromPrevious = false
+            )
+        }
+        runBlocking { repository.closeMonth(closedId) }
+
+        val viewModel = DashboardViewModel(repository)
+        loaded(viewModel)
+        viewModel.startNextMonth()
+
+        val next = window.plusMonths(1)
+        val deadline = System.currentTimeMillis() + 10_000
+        var created: Boolean
+        do {
+            created = runBlocking {
+                repository.getMonthByMonthYear(next.monthValue, next.year) != null
+            }
+            if (!created) Thread.sleep(20)
+        } while (!created && System.currentTimeMillis() < deadline)
+
+        assertTrue("الشهر اللي بعد المقفول اتعمل", created)
     }
 }
