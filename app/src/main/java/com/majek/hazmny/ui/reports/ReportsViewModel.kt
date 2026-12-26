@@ -43,7 +43,7 @@ class ReportsViewModel(private val repository: HazmnyRepository) : ViewModel() {
     }
 
     private suspend fun buildState(): ReportsUiState {
-        val latest = repository.getLatestMonth()
+        val latest = repository.getCurrentMonth()
             ?: return ReportsUiState(isLoading = false, hasMonth = false)
         val series = repository.getMonthlySpendSeries(window.value).map {
             MonthlySpendUi(it.year, it.month, it.spentPiastres)

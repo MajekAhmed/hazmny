@@ -199,14 +199,15 @@ private fun SpendLineChart(series: List<MonthlySpendUi>, locale: Locale) {
             color = HazmnyColors.TextPrimary
         )
         Spacer(Modifier.height(HazmnySpacing.sm))
+        // مفيش return بدري جوه Column: الـ composition لازم يمشي في نفس المسار كل مرة،
+        // وإلا الـ group stack بيختل والتطبيق بيقع (IndexOutOfBounds في ComposerImpl.exitGroup).
         if (series.isEmpty()) {
             Text(
                 text = stringResource(R.string.reports_no_data),
                 style = MaterialTheme.typography.bodyMedium,
                 color = HazmnyColors.TextSecondary
             )
-            return@Column
-        }
+        } else {
         val max = series.maxOf { it.spentPiastres }.coerceAtLeast(1L)
         // The labels are a Row, so in Arabic the first month lands on the right. The line has to
         // run the same way or every point sits over the wrong month: oldest at the start edge,
@@ -266,6 +267,7 @@ private fun SpendLineChart(series: List<MonthlySpendUi>, locale: Locale) {
                 )
             }
         }
+        }
     }
 }
 
@@ -295,8 +297,7 @@ private fun EnvelopeRing(state: ReportsUiState) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = HazmnyColors.TextSecondary
             )
-            return@Column
-        }
+        } else {
         val slices = rows.mapIndexed { index, row ->
             DonutSlice(
                 label = row.name.removePrefix("ظرف "),
@@ -316,6 +317,7 @@ private fun EnvelopeRing(state: ReportsUiState) {
         )
         Spacer(Modifier.height(HazmnySpacing.sm))
         DonutLegend(slices = slices)
+        }
     }
 }
 

@@ -189,14 +189,15 @@ fun AddTransactionSheetContent(
                 )
             }
         }
+        // مفيش return بدري جوه Column: نفس المسار في كل composition، وإلا الـ group stack
+        // بيختل والتطبيق بيقع (IndexOutOfBounds في ComposerImpl.exitGroup).
         if (state.isMonthClosed) {
             Text(
                 text = stringResource(R.string.add_transaction_closed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = HazmnyColors.TextSecondary
             )
-            return@Column
-        }
+        } else {
         Spacer(Modifier.height(HazmnySpacing.xs))
         // The amount and its currency sit in one pill: digits at the start, ج.م next to
         // them, the way every card in the app writes money. A TextField prefix would put
@@ -432,6 +433,7 @@ fun AddTransactionSheetContent(
                 fontWeight = FontWeight.Bold,
                 color = SurfaceWhite
             )
+        }
         }
     }
 }
