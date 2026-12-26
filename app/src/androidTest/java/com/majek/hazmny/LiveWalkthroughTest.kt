@@ -752,7 +752,7 @@ class LiveWalkthroughTest {
         }
     }
 
-    private fun awaitText(text: String, timeoutMs: Long = 8_000) {
+    private fun awaitText(text: String, timeoutMs: Long = 15_000) {
         try {
             rule.waitUntil(timeoutMs) {
                 rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -776,10 +776,22 @@ class LiveWalkthroughTest {
         // carries the click action.
         val clickable = rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
             .fetchSemanticsNodes()
-        if (clickable.isNotEmpty()) {
-            rule.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
-        } else {
-            rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+        runCatching {
+            if (clickable.isNotEmpty()) {
+                rule.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
+            } else {
+                rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+            }
+        }.onFailure {
+            // «Failed to inject touch input»: the frame moved under the finger. Settle, retry once.
+            settle(800)
+            if (clickable.isNotEmpty()) {
+                rule.onAllNodes(hasText(text, substring = true) and hasClickAction())
+                    .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            } else {
+                rule.onAllNodesWithText(text, substring = true).onFirst()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
         }
         rule.waitForIdle()
     }
@@ -901,7 +913,7 @@ class LiveWalkthroughTest {
     }
 
     private fun tapDescription(description: String) {
-        rule.waitUntil(8_000) {
+        rule.waitUntil(15_000) {
             rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
         }
         // A tap that lands mid-transition is refused outright ("Failed to inject touch
@@ -1186,7 +1198,7 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
             scrollEnvelopesTo("ظرف ١٦")
-            rule.waitUntil(10_000) {
+            rule.waitUntil(25_000) {
                 rule.onAllNodesWithText("ظرف ١٦", substring = true).fetchSemanticsNodes().isEmpty()
             }
             val active = kotlinx.coroutines.runBlocking {

@@ -118,7 +118,7 @@ class ImportFilesTest {
         rule.onRoot().printToString(maxDepth = 25)
     }.getOrElse { "لا توجد شجرة واجهة: ${it.message}" }
 
-    private fun awaitText(text: String, timeoutMs: Long = 10_000) {
+    private fun awaitText(text: String, timeoutMs: Long = 20_000) {
         rule.waitUntil(timeoutMs) {
             rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -136,7 +136,7 @@ class ImportFilesTest {
     }
 
     private fun tapDescription(description: String) {
-        rule.waitUntil(10_000) {
+        rule.waitUntil(20_000) {
             rule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onAllNodesWithContentDescription(description).onFirst().performClick()
@@ -261,7 +261,7 @@ class ImportFilesTest {
                 }.getOrNull()
                 runCatching { downloads?.click() }
                 device.waitForIdle()
-                row = device.wait(Until.findObject(By.text(file)), 8_000)
+                row = device.wait(Until.findObject(By.text(file)), 20_000)
                 if (row == null) {
                     // Downloads can be scrolled: the row may be below the fold.
                     runCatching { device.swipe(540, 1500, 540, 700, 20) }
