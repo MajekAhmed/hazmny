@@ -795,7 +795,7 @@ class LiveWalkthroughTest {
             if (clickable.isNotEmpty()) {
                 rule.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
             } else {
-                rule.onAllNodesWithText(text, substring = true).onFirst().performClick()
+                error("«$text» موجود على الشاشة بس مش عليه أكشن ضغط — مش زرار")
             }
         }.onFailure {
             // «Failed to inject touch input»: the frame moved under the finger. Settle, retry once.
@@ -1044,9 +1044,10 @@ class LiveWalkthroughTest {
                 rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
             }
             tapText("من ظرف")
-            // القايمة تحت الزرار: اسم الظرف من غير كلمة «ظرف» زي ما الشيت بيرسمه.
-            awaitText("ظرف المواصلات")
-            tapText("ظرف المواصلات")
+            // القايمة تحت الزرار بترسم الاسم بـremovePrefix("ظرف ")، فالمكتوب فيها
+            // «المواصلات» مش «ظرف المواصلات» — والتاب بيعرض الاسم كامل.
+            awaitText("المواصلات")
+            tapText("المواصلات")
             shot("add-sheet-envelope-picked")
             typeInto(0, "75")
             runCatching { typeInto(1, "من الرئيسية") }
@@ -1214,8 +1215,18 @@ class LiveWalkthroughTest {
             awaitText("ظرف ١٦")
             tapText("ظرف ١٦")
             rule.waitForIdle()
-            awaitText("حذف الظرف")
-            tapText("حذف الظرف")
+            // «حذف الظرف» موجود كمان جوه سنيكبار «تم حذف الظرف» من خطوة حذف سابقة،
+            // فالضغط لازم يكون على الزرار اللي عليه أكشن — مش على أول نص فيه الكلمة.
+            rule.waitUntil(15_000) {
+                rule.onAllNodes(hasText("حذف الظرف", substring = true) and hasClickAction())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodes(hasText("حذف الظرف", substring = true) and hasClickAction())
+                .onFirst()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            rule.waitForIdle()
+            // شاشة الظرف بتسأل تأكيد تاني بعد الزرار ده.
+            runCatching { tapText("حذف") }
             rule.waitForIdle()
             // المهم: الكارت يختفي من التبويب، مش الداتابيز بس.
             // الحذف بيطلع الظرف من الكروت، وبيسيبه في «أظرف متوقفة» جوه وضع التعديل عشان
@@ -1313,6 +1324,16 @@ class LiveWalkthroughTest {
             runCatching { typeInto(1, "500") }
             tapAction("حفظ")
             rule.waitForIdle()
+            var added = emptyList<String>()
+            val addDeadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < addDeadline) {
+                added = kotlinx.coroutines.runBlocking {
+                    repository().getIncomeSources().map { it.name }
+                }
+                if (added.contains("مصدر اختبار")) break
+                Thread.sleep(200)
+            }
+            check(added.contains("مصدر اختبار")) { "المصدر ماتضافش أصلًا: $added" }
             awaitText("مصدر اختبار")
             tapDescription("حذف")
             rule.waitForIdle()
