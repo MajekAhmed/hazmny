@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Locale
 
 /**
@@ -155,5 +156,121 @@ class StartNewMonthTest {
         // من ٤٨٠dp وطالع، والزرار جوّاه مش بره الشاشة.
         rule.onNodeWithTag("start-new-month").assertExists()
         rule.onNodeWithTag("new-month-sheet").captureRoboImage("build/screenshots/new-month-prompt-short.png")
+    }
+
+    // ==================== الشهر من التاريخ، والضغطة مرة واحدة ====================
+
+    /** نفس حساب الشهر اللي فيه النهارده، مكتوب هنا لوحده عشان الاختبار مايختبرش الكود بنفسه. */
+    private fun windowOf(today: LocalDate, payday: Int): YearMonth =
+        if (today.dayOfMonth >= payday) YearMonth.from(today) else YearMonth.from(today).minusMonths(1)
+
+    /** بنستنى الداشبورد يخلص تحميله (Room بيرجع على ثريد تاني). */
+    private fun loaded(viewModel: DashboardViewModel): DashboardUiState {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            val state = viewModel.state.value
+            if (state.hasMonth || state.hasError) return state
+            Thread.sleep(20)
+        }
+        return viewModel.state.value
+    }
+
+    private fun monthCount(repository: HazmnyRepository): Int =
+        runBlocking { repository.getAllMonths().size }
+
+    @Test
+    fun theDashboardOpensTheMonthTodayIsInEvenWhenALaterMonthExists() {
+        val today = LocalDate.now()
+        val payday = 21
+        val window = windowOf(today, payday)
+        runBlocking {
+            repository.createEnvelope("ظرف البيت")
+            repository.createMonth(
+                window.year, window.monthValue, 1_200_000L, payday, copyFromPrevious = false
+            )
+            // شهر زيادة في المستقبل، فاضي — زي اللي اتعمل بالغلط.
+            val stray = window.plusMonths(1)
+            repository.createMonth(
+                stray.year, stray.monthValue, 1_200_000L, payday, copyFromPrevious = true
+            )
+        }
+
+        // الاسم المعروض هو اسم الشهر اللي بيتصرف فيه، مش شهر بداية الفترة.
+        val expected = runBlocking {
+            repository.getMonthByMonthYear(window.monthValue, window.year)!!
+        }
+        val state = loaded(DashboardViewModel(repository))
+
+        assertEquals("الشهر المعروض", expected.displayMonth, state.month)
+        assertEquals("سنة الشهر المعروض", expected.displayYear, state.year)
+    }
+
+    @Test
+    fun theButtonCreatesTheMonthTodayFallsInNotTheOneAfterTheStray() {
+        val today = LocalDate.now()
+        val payday = 21
+        val window = windowOf(today, payday)
+        runBlocking {
+            repository.createMonth(
+                window.minusMonths(1).year, window.minusMonths(1).monthValue,
+                1_200_000L, payday, copyFromPrevious = false
+            )
+            // فبراير الغلط: شهرين قدام.
+            val stray = window.plusMonths(2)
+            repository.createMonth(
+                stray.year, stray.monthValue, 1_200_000L, payday, copyFromPrevious = true
+            )
+        }
+
+        val viewModel = DashboardViewModel(repository)
+        loaded(viewModel)
+        viewModel.startNextMonth()
+
+        val deadline = System.currentTimeMillis() + 10_000
+        var created: Boolean
+        do {
+            created = runBlocking {
+                repository.getMonthByMonthYear(window.monthValue, window.year) != null
+            }
+            if (!created) Thread.sleep(20)
+        } while (!created && System.currentTimeMillis() < deadline)
+
+        assertTrue("الشهر اللي النهارده جواه اتعمل", created)
+        val afterStray = runBlocking {
+            repository.getMonthByMonthYear(
+                window.plusMonths(1).monthValue, window.plusMonths(1).year
+            )
+        }
+        assertEquals("ومفيش شهر كمان بعده", null, afterStray)
+    }
+
+    @Test
+    fun pressingStartTwiceDoesNotCreateASecondMonth() {
+        val today = LocalDate.now()
+        val payday = 21
+        val window = windowOf(today, payday)
+        runBlocking {
+            repository.createMonth(
+                window.minusMonths(1).year, window.minusMonths(1).monthValue,
+                1_200_000L, payday, copyFromPrevious = false
+            )
+        }
+
+        val viewModel = DashboardViewModel(repository)
+        loaded(viewModel)
+        val before = monthCount(repository)
+        viewModel.startNextMonth()
+        viewModel.startNextMonth()
+
+        val deadline = System.currentTimeMillis() + 10_000
+        var after = monthCount(repository)
+        while (after == before && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+            after = monthCount(repository)
+        }
+        Thread.sleep(200)
+        after = monthCount(repository)
+
+        assertEquals("ضغطتين = شهر واحد", before + 1, after)
     }
 }

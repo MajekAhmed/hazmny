@@ -43,18 +43,33 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
      * بيفتح الشهر اللي بعد المفتوح: نفس الأظرف ونفس التوزيعة بالظبط، ومعاملاته صفر —
      * مفيش حركات ولا مدفوعات بتتنقل. الشهر مابيتعملش غير لما هو يدوس.
      */
+    private var startingMonth = false
+
     fun startNextMonth() {
+        // ضغطتين ورا بعض كانوا بيعملوا شهرين (واحد ورا التاني) ويقفزوا شهر.
+        if (startingMonth) return
+        startingMonth = true
+        _state.value = _state.value.copy(isStartingMonth = true)
         viewModelScope.launch {
-            val month = repository.getLatestMonth() ?: return@launch
-            val next = java.time.YearMonth.of(month.year, month.month).plusMonths(1)
-            repository.createMonth(
-                year = next.year,
-                month = next.monthValue,
-                salaryPiastres = month.salaryAmount,
-                payday = month.salaryDay,
-                copyFromPrevious = true
-            )
-            load(showLoading = false)
+            try {
+                val month = repository.getLatestMonth() ?: return@launch
+                // الشهر اللي النهارده جواه، مش «اللي على الشاشة + ١».
+                val target = PaydayCalendar.periodContaining(LocalDate.now(), month.salaryDay)
+                val exists = repository.getMonthByMonthYear(target.monthValue, target.year) != null
+                if (!exists) {
+                    repository.createMonth(
+                        year = target.year,
+                        month = target.monthValue,
+                        salaryPiastres = month.salaryAmount,
+                        payday = month.salaryDay,
+                        copyFromPrevious = true
+                    )
+                }
+                load(showLoading = false)
+            } finally {
+                startingMonth = false
+                _state.value = _state.value.copy(isStartingMonth = false)
+            }
         }
     }
 
@@ -84,8 +99,14 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
     }
 
     private suspend fun buildState(): DashboardUiState {
-        val month = repository.getLatestMonth()
+        // الشهر اللي فترته فيها النهارده، مش «الأحدث»: شهر اتعمل بالغلط في المستقبل مايحجبش
+        // الشهر اللي هو عايش فيه. لو مفيش، بنرجع للأحدث زي الأول.
+        val latest = repository.getLatestMonth()
             ?: return DashboardUiState(isLoading = false, hasMonth = false)
+        val now = LocalDate.now()
+        val month = repository.getAllMonths()
+            .firstOrNull { PaydayCalendar.isRunning(now, it.year, it.month, it.salaryDay) }
+            ?: latest
 
         val summary = repository.getMonthSummary(month.id)
         val balances = repository.getEnvelopeBalances(month.id)

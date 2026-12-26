@@ -113,6 +113,9 @@ data class DashboardUiState(
      * next month has not been started yet.
      */
     val paydayBannerVisible: Boolean = false,
+
+    /** جاري إنشاء الشهر الجديد: الزرار بيتقفل لحد ما يخلص، فمفيش ضغطتين. */
+    val isStartingMonth: Boolean = false,
     val daysSincePayday: Int = 0,
     /** The days the month on screen covers: payday to the day before the next one. */
     val periodStart: java.time.LocalDate? = null,

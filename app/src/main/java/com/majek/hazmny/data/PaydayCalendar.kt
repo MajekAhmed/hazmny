@@ -70,6 +70,18 @@ object PaydayCalendar {
         return startOf(next.year, next.monthValue, payday)
     }
 
+    /**
+     * الشهر اللي [today] جواه فعلًا، بالشهر اللي بدايته فيه.
+     *
+     * الشهر هو الفترة اللي بتبدأ يوم القبض اللي عدّى: يوم ٢٦ بقبض ٢١ معناها إنه في الشهر
+     * اللي بدايته ٢٢، مهما كان الشهر اللي على الشاشة. الشهر بيتحسب من التاريخ، مش بيتجمّع.
+     */
+    fun periodContaining(today: LocalDate, payday: Int): YearMonth {
+        val day = if (payday == 1) 1 else minOf(payday, today.lengthOfMonth())
+        return if (today.dayOfMonth >= day) YearMonth.from(today)
+        else YearMonth.from(today).minusMonths(1)
+    }
+
     /** True while [today] falls inside the month that carries this payday. */
     fun isRunning(today: LocalDate, year: Int, month: Int, payday: Int): Boolean =
         today >= startOf(year, month, payday) && today < startOfNext(year, month, payday)

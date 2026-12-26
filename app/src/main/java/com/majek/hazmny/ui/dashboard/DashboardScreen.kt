@@ -186,6 +186,7 @@ fun DashboardScreen(
         // الشهر مابيتعملش تلقائي: لما يخلص، ده بوب اب بيتقفل بالزرار بس — مفيش إلغاء.
         if (state.paydayBannerVisible) {
             StartNewMonthDialog(
+                isStarting = state.isStartingMonth,
                 monthName = formatMonthYear(state.month, state.year, locale),
                 nextMonthName = formatMonthYear(
                     if (state.month == 12) 1 else state.month + 1,
@@ -206,6 +207,7 @@ fun DashboardScreen(
 private fun StartNewMonthDialog(
     monthName: String,
     nextMonthName: String,
+    isStarting: Boolean = false,
     onStartNewMonth: () -> Unit
 ) {
     Dialog(
@@ -290,6 +292,8 @@ private fun StartNewMonthDialog(
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onStartNewMonth,
+                // ضغطة واحدة بس: الزرار بيتقفل وهو بيعمل الشهر.
+                enabled = !isStarting,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
