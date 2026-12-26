@@ -1334,7 +1334,9 @@ private fun SummaryCounters(
                 KpiSpec(
                     label = stringResource(R.string.dashboard_kpi_cards),
                     amount = formatPiastres(state.cardBalancePiastres),
-                    caption = "منهم مستحق الشهر ده ${formatPiastres(state.cardDueThisMonthPiastres)} · أقساط ${state.installmentsCount}",
+                    // «التزامات» مش «أقساط»: الفاتورة الشهرية اللي على الكارت التزام وليست قسط،
+                    // و«أقساط الشهر» في الستريب بيفضل عدّاد الأقساط الشغالة بس.
+                    caption = "منهم مستحق الشهر ده ${formatPiastres(state.cardDueThisMonthPiastres)} · التزامات ${state.cardObligationsCount}",
                     tint = HazmnyHues.Blue.tint,
                     accent = HazmnyHues.Blue.base,
                     progress = cardsProgress,
@@ -1851,6 +1853,7 @@ val DashboardPreviewState = DashboardUiState(
     // بيتشال. فالرقم هنا مش صفر عشان المعاينة تفضل على الشكل المعتمد.
     installmentsOutstandingPiastres = 170_000L,
     installmentsCount = 2,
+    cardObligationsCount = 2,
     cardBalancePiastres = 86_000L,
     cardDueThisMonthPiastres = 46_000L,
     obligationsDueThisMonthPiastres = 156_000L,

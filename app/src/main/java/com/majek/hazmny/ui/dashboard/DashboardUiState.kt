@@ -44,6 +44,12 @@ data class DashboardUiState(
     /** مستحق الشهر ده من التزامات الكارت، اللي بيتكتب تحت الرصيد. */
     val cardDueThisMonthPiastres: Long = 0L,
 
+    /**
+     * عدد الالتزامات اللي على الكارت: أقساط شغالة وفواتير شهرية، من غير تفريق —
+     * عشان الكابشن مايقولش «أقساط» على فاتورة، و«أقساط الشهر» في الستريب تفضل للأقساط بس.
+     */
+    val cardObligationsCount: Int = 0,
+
     /** التزامات الشهر: مستحق، مدفوع، وعددهم — نفس حساب صفحة «التزامات الشهر». */
     val obligationsDueThisMonthPiastres: Long = 0L,
     val obligationsPaidThisMonthPiastres: Long = 0L,

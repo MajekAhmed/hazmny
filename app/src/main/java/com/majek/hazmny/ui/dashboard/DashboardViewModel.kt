@@ -191,6 +191,7 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
                 if (it.remainingCount != null) it.remainingPiastres else if (it.isPaid) 0L else it.duePiastres
             },
             cardDueThisMonthPiastres = cardObligationRows.filter { !it.isPaid }.sumOf { it.duePiastres },
+            cardObligationsCount = cardObligationRows.size,
             obligationsDueThisMonthPiastres = monthObligations.duePiastres,
             obligationsPaidThisMonthPiastres = monthObligations.paidPiastres,
             obligationsCount = monthObligations.count,
