@@ -1774,17 +1774,18 @@ class LiveWalkthroughTest {
         }
 
         step("home-03-from-month-detail") {
+            // اسم الشهر على الشاشة هو اللي الصف بيتعرّف بيه: بيتكتب بالشهر اللي بيتصرف فيه
+            // (يناير 2027) مش بسنة الفترة، فالبحث عن «2026» ماكانش بيلاقيه.
+            val label = openMonthLabel()
             tab("الحركات")
             awaitText("السجل الكامل")
-            tapText("السجل الكامل")
+            runCatching { tapText("السجل الكامل") }
             rule.waitForIdle()
-            // The month row opens the month's own screen. A touch here kept being refused
-            // («Failed to inject touch input»), so the row's own action is used.
             // القايمة بتتحرك لتحت: الصف ممكن يكون تحت الشاشة، واللمس على صف مش ظاهر بيترفض.
             var opened = false
             repeat(6) {
-                if (opened) return@repeat
-                val rows = rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
+                if (!opened) {
+                val rows = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
                 if (rows.fetchSemanticsNodes().isNotEmpty()) {
                     val row = rows.onFirst()
                     runCatching { row.performClick() }.onFailure {
@@ -1802,8 +1803,9 @@ class LiveWalkthroughTest {
                     }
                     rule.waitForIdle()
                 }
+                }
             }
-            check(opened) { "صف الشهر مش موجود في السجل الكامل" }
+            check(opened) { "صف الشهر ($label) مش موجود في السجل" }
             shot("home-03-before-month-detail")
             tab("الرئيسية")
             awaitText("المتاح للصرف")
@@ -2370,12 +2372,27 @@ class LiveWalkthroughTest {
                 )
             )
             Thread.sleep(4_000)
+            // الدليل قبل الحكم: الشهور اللي التطبيق شايفها، ونص الإشعار اللي وصل (لو وصل).
+            val monthsNow = kotlinx.coroutines.runBlocking { repository().getAllMonths() }
+            val notices = manager.activeNotifications.map { active ->
+                val text = active.notification.extras.getCharSequence("android.text")?.toString() ?: ""
+                "${active.id}:$text"
+            }
+            save(
+                "journey-23b-state.txt",
+                (
+                
+                "months=" + monthsNow.joinToString(";") {
+                    "${it.year}-${it.month} closed=${it.isClosed} payday=${it.salaryDay}"
+                } + "\nnotices=" + notices.joinToString(" | ")
+                ).toByteArray()
+            )
             assertTrue(
-                "إشعار يوم القبض وصل والشهر الجديد لسه بادئ — يعني بييجي قبل يوم القبض",
+                "إشعار يوم القبض وصل والشهر الجديد لسه بادئ (الحالة: " +
+                    monthsNow.joinToString(";") { "${it.year}-${it.month} closed=${it.isClosed}" } + ")",
                 manager.activeNotifications.none { it.id == noticeId }
             )
         }
-
         // 23d. تسوية: بيعدّ اللي فاضل فعلاً، والتطبيق بيسجل الفرق كحركة لوحدها.
         step("journey-23d-envelope-reconcile") {
             tab("الأظرف")
