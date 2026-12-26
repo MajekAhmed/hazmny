@@ -1090,10 +1090,16 @@ class LiveWalkthroughTest {
         step("expense-delete") {
             // الخطوة اللي قبلها بتسيب شيت تعديل الظرف مفتوح فوق القايمة، والبند اللي
             // بعدها مستخبي تحته — بنقفل الشيت الأول زي ما المستخدم بيعمل.
-            runCatching { back() }
-            rule.waitForIdle()
             runCatching { tapText("إغلاق") }
             rule.waitForIdle()
+            if (rule.onAllNodesWithText("المصاريف", substring = true).fetchSemanticsNodes().isEmpty()) {
+                // الرجوع عدّى شاشة الظرف وطلع لقايمة الأظرف. بنفتح الظرف تاني — نفس اللي
+                // بيعمله أي حد — بدل ما نفشل على شاشة مش بتاعتنا.
+                runCatching { tab("الأظرف") }
+                rule.waitForIdle()
+                runCatching { tapText("ظرف المواصلات") }
+                rule.waitForIdle()
+            }
             awaitText("المصاريف")
             tapText("بند تاني")
             awaitText("حذف المصروف")
@@ -1330,9 +1336,12 @@ class LiveWalkthroughTest {
         step("income-delete") {
             // صف الراتب مالوش «حذف» أصلًا (مفيش زر حذف غير للمصادر اللي هو ضافها)، فالخطوة
             // بتضيف مصدر بتاعها وبتحذفه — نفس اللي بيعمله أي حد.
+            // اسم مخصوص للحذف: الخطوة اللي قبلها سابت «مصدر اختبار» في القايمة، فلو
+            // استخدمنا نفس الاسم الحذف بينجح والاسم بيفضل موجود من الصف التاني.
+            val doomed = "مصدر للحذف"
             tapText("إضافة مصدر")
             rule.waitForIdle()
-            typeInto(0, "مصدر اختبار")
+            typeInto(0, doomed)
             runCatching { typeInto(1, "500") }
             tapAction("حفظ")
             rule.waitForIdle()
@@ -1342,11 +1351,11 @@ class LiveWalkthroughTest {
                 added = kotlinx.coroutines.runBlocking {
                     repository().getIncomeSources().map { it.name }
                 }
-                if (added.contains("مصدر اختبار")) break
+                if (added.contains(doomed)) break
                 Thread.sleep(200)
             }
-            check(added.contains("مصدر اختبار")) { "المصدر ماتضافش أصلًا: $added" }
-            awaitText("مصدر اختبار")
+            check(added.contains(doomed)) { "المصدر ماتضافش أصلًا: $added" }
+            awaitText(doomed)
             // الزرار ليه tag دلوقتي: الوصف «حذف» بيتكرر، والضغط على أول نود بيه مش مضمون
             // إنه بتاع الصف ده.
             rule.waitUntil(15_000) {
@@ -1364,12 +1373,12 @@ class LiveWalkthroughTest {
                 sources = kotlinx.coroutines.runBlocking {
                     repository().getIncomeSources().map { it.name }
                 }
-                if (sources.none { it == "مصدر اختبار" }) break
+                if (sources.none { it == doomed }) break
                 Thread.sleep(200)
             }
-            check(sources.none { it == "مصدر اختبار" }) { "المصدر لسه موجود بعد الحذف: $sources" }
+            check(sources.none { it == doomed }) { "المصدر لسه موجود بعد الحذف: $sources" }
             rule.waitUntil(10_000) {
-                rule.onAllNodesWithText("مصدر اختبار", substring = true).fetchSemanticsNodes().isEmpty()
+                rule.onAllNodesWithText(doomed, substring = true).fetchSemanticsNodes().isEmpty()
             }
         }
 
@@ -1765,9 +1774,13 @@ class LiveWalkthroughTest {
             rule.waitForIdle()
             // The month row opens the month's own screen. A touch here kept being refused
             // («Failed to inject touch input»), so the row's own action is used.
-            rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
+            val monthRow = rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
                 .onFirst()
-                .performClick()
+            runCatching { monthRow.performClick() }.onFailure {
+                // اللمس المحقون بيترفض على الصف ده في المحاكي؛ أكشن الصف نفسه هو نفس اللي
+                // بيعمله صباعه.
+                monthRow.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
             rule.waitForIdle()
             shot("home-03-before-month-detail")
             tab("الرئيسية")
@@ -2272,7 +2285,19 @@ class LiveWalkthroughTest {
             // الشهر اللي فات. مفيش شاشة إعداد شهر في المسار ده.
             // البوب اب بيظهر مرة واحدة: لو خطوة قبلها داسته، الشهر الجديد موجود خلاص
             // والخطوة بتتأكد إننا في شهر جديد بدل ما تفشل.
-            startNextMonthIfPrompted()
+            if (!startNextMonthIfPrompted()) {
+                // الشهر اللي فات مقفول، فبوب اب «الشهر خلص» مابيظهرش (شرطه شهر مفتوح).
+                // الباب التاني هو شيت الشهر: «ابدأ شهر جديد» — نفس اللي بيدوس عليه.
+                toDashboard()
+                rule.waitUntil(8_000) {
+                    rule.onAllNodes(hasTestTag("month-chip")).fetchSemanticsNodes().isNotEmpty()
+                }
+                rule.onAllNodes(hasTestTag("month-chip")).onFirst().performClick()
+                rule.waitForIdle()
+                awaitText("ابدأ شهر جديد")
+                tapAction("ابدأ شهر جديد")
+                rule.waitForIdle()
+            }
             toDashboard()
             awaitText("المتاح للصرف")
             // الشهر الجديد هو اللي مكتوب في شيب الشهر، والقديم اختفى من الهيدر.

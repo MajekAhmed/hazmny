@@ -152,6 +152,17 @@ class ImportFilesTest {
             rule.onNodeWithTag("start-new-month").performClick()
             rule.waitForIdle()
         }
+        // قفل التطبيق مش موضوع الاختبار ده، وبيتساب شغال من اختبار تاني في نفس الجولة.
+        // لو سايبه، شاشة القفل بتمنع أي حاجة تفتح، والفشل بيبان كأنه «الاستيراد مش شغال».
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        if (com.majek.hazmny.data.lock.AppLock.isEnabled(ctx)) {
+            com.majek.hazmny.data.lock.AppLock.clear(ctx)
+            com.majek.hazmny.data.lock.LockSession.unlocked = true
+            rule.activityRule.scenario.recreate()
+            rule.waitForIdle()
+        }
+        // دليل مكتوب قبل أي لمسة: الشاشة اللي التطبيق فتح عليها فعلًا.
+        save("import-open-tree.txt", tree())
         tapDescription("الإعدادات")
         awaitText("حجم الخط")
         // A LazyColumn only composes what is on screen, so the import row does not exist in
