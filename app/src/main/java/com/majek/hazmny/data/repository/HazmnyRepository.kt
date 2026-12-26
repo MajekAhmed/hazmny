@@ -77,6 +77,20 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
 
     suspend fun getLatestMonth(): Month? = monthDao.getLatestMonth()
 
+    /**
+     * الشهر اللي النهارده جوه فترته — الشهر اللي التطبيق بيفتحه.
+     *
+     * الشهر بيتحسب من التاريخ مش من «الأحدث»: شهر اتعمل بالغلط في المستقبل مايحجبش الشهر
+     * اللي هو عايش فيه. لو مفيش شهر فترته شغالة (شهر أول مرة، أو بيانات قديمة)، بنرجع
+     * للأحدث زي الأول.
+     */
+    suspend fun getCurrentMonth(today: LocalDate = LocalDate.now()): Month? {
+        val months = monthDao.getAll()
+        return months.firstOrNull {
+            PaydayCalendar.isRunning(today, it.year, it.month, it.salaryDay)
+        } ?: months.firstOrNull()
+    }
+
     suspend fun getAllMonths(): List<Month> = monthDao.getAll()
 
     fun observeMonths(): Flow<List<Month>> = monthDao.observeAll()

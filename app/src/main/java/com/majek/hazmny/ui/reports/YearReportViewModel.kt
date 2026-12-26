@@ -26,7 +26,7 @@ class YearReportViewModel(private val repository: HazmnyRepository) : ViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, hasError = false)
             _state.value = try {
-                val latest = repository.getLatestMonth()
+                val latest = repository.getCurrentMonth()
                 if (latest == null) {
                     _state.value = _state.value.copy(isLoading = false, hasMonth = false)
                     return@launch

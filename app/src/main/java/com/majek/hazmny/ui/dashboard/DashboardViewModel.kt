@@ -101,12 +101,8 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
     private suspend fun buildState(): DashboardUiState {
         // الشهر اللي فترته فيها النهارده، مش «الأحدث»: شهر اتعمل بالغلط في المستقبل مايحجبش
         // الشهر اللي هو عايش فيه. لو مفيش، بنرجع للأحدث زي الأول.
-        val latest = repository.getLatestMonth()
+        val month = repository.getCurrentMonth()
             ?: return DashboardUiState(isLoading = false, hasMonth = false)
-        val now = LocalDate.now()
-        val month = repository.getAllMonths()
-            .firstOrNull { PaydayCalendar.isRunning(now, it.year, it.month, it.salaryDay) }
-            ?: latest
 
         val summary = repository.getMonthSummary(month.id)
         val balances = repository.getEnvelopeBalances(month.id)

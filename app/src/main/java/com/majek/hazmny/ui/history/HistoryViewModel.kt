@@ -24,7 +24,7 @@ class HistoryViewModel(private val repository: HazmnyRepository) : ViewModel() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, hasError = false)
             _state.value = try {
-                val today = LocalDate.now()
+                val current = repository.getCurrentMonth()
                 val rows = repository.getAllMonths().map { month ->
                     val summary = repository.getMonthSummary(month.id)
                     HistoryMonthRow(
@@ -36,7 +36,7 @@ class HistoryViewModel(private val repository: HazmnyRepository) : ViewModel() {
                         onlinePaidCount = summary.onlinePaidCount,
                         onlineTotalCount = summary.onlineTotalCount,
                         isClosed = summary.isClosed,
-                        isCurrent = month.month == today.monthValue && month.year == today.year
+                        isCurrent = month.id == current?.id
                     )
                 }
                 HistoryUiState(isLoading = false, rows = rows)

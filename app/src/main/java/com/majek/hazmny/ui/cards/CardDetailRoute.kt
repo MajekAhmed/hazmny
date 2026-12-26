@@ -33,7 +33,7 @@ fun CardDetailRoute(
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            val month = repository.getAllMonths().firstOrNull() ?: return@withContext
+            val month = repository.getCurrentMonth() ?: return@withContext
             val totals = repository.getMonthObligations(month.id)
             val cardRows = totals.rows.filter { it.paymentTool == MonthObligations.CARD }
             val card = repository.getCardSummary(month.id).card

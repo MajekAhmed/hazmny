@@ -34,7 +34,7 @@ fun MonthObligationsRoute(onBack: () -> Unit = {}) {
 
     LaunchedEffect(reload) {
         withContext(Dispatchers.IO) {
-            val month = repository.getAllMonths().firstOrNull() ?: return@withContext
+            val month = repository.getCurrentMonth() ?: return@withContext
             val periodStart = com.majek.hazmny.data.PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
             val periodEnd = com.majek.hazmny.data.PaydayCalendar
                 .startOfNext(month.year, month.month, month.salaryDay).minusDays(1)
