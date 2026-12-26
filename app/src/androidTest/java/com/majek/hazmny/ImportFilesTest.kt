@@ -3,6 +3,7 @@ package com.majek.hazmny
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -145,6 +146,12 @@ class ImportFilesTest {
 
     /** Settings → استيراد بيانات النسخة القديمة, the screen he used. */
     private fun openImportScreen() {
+        // آخر الشهر بوب اب «ابدأ شهر جديد» بياخد الشاشة قبل أي حاجة: بيتقفل بالزرار
+        // بتاعه (مفيش إلغاء)، وبعدها الشاشة اللي تحته بتبقى متاحة.
+        if (rule.onAllNodes(hasTestTag("start-new-month")).fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithTag("start-new-month").performClick()
+            rule.waitForIdle()
+        }
         tapDescription("الإعدادات")
         awaitText("حجم الخط")
         // A LazyColumn only composes what is on screen, so the import row does not exist in
