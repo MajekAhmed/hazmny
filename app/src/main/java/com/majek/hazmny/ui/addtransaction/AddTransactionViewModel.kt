@@ -68,7 +68,8 @@ class AddTransactionViewModel(
                     hasMonth = true,
                     isMonthClosed = month.isClosed,
                     envelopes = choices,
-                    monthStart = PaydayCalendar.startOf(month.month, month.year, month.salaryDay),
+                    // الترتيب (سنة، شهر، يوم القبض): بالعكس بيرمي DateTimeException والشيت بيفضل فاضي.
+                    monthStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay),
                     // Opens on the envelope and the payment method he used last, so a spend
                     // he records the same way every day takes no choosing at all.
                     selectedEnvelopeId = _state.value.selectedEnvelopeId

@@ -1347,8 +1347,7 @@ class LiveWalkthroughTest {
             }
             // اللمس المحقون على الأيقونة بيترفض على المحاكي («Failed to inject touch input»)،
             // فبننفّذ أكشن الزرار نفسه — نفس اللي اللمس بيعمله.
-            rule.onNodeWithTag("income-delete")
-                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            rule.onNodeWithTag("income-delete").performScrollTo().performClick()
             rule.waitForIdle()
             var sources = emptyList<String>()
             val deadline = System.currentTimeMillis() + 10_000
@@ -1759,6 +1758,7 @@ class LiveWalkthroughTest {
             // («Failed to inject touch input»), so the row's own action is used.
             rule.onAllNodes(hasText("2026", substring = true) and hasClickAction())
                 .onFirst()
+                .performScrollTo()
                 .performClick()
             rule.waitForIdle()
             shot("home-03-before-month-detail")
@@ -2190,13 +2190,28 @@ class LiveWalkthroughTest {
             awaitText(label)
         }
         step("journey-23-new-month-carries-the-split") {
-            awaitText("نسخ من الشهر السابق")
-            awaitText("10,000")
-            // الزر تحت آخر الشاشة: الضغط من غير تمرير بيقع برة الشاشة وما بيعملش حاجة.
-            rule.onAllNodesWithText("ابدأ الشهر").onFirst().performScrollTo().performClick()
-            toDashboard()
-            awaitText("يناير 2027")
-            awaitText("10,000")
+            // الشهر الجديد بقى بيتعمل من بوب اب آخر الشهر مباشرة (بأظرف الشهر اللي فات
+            // ونفس التوزيعة)، فمفيش شاشة إعداد شهر في المسار ده. اللي بيتأكد هنا: الشهر
+            // الجديد موجود، وله أظرف بنفس توزيعة اللي قبله.
+            val months = kotlinx.coroutines.runBlocking { repository().getAllMonths() }
+            check(months.size >= 2) { "مفيش شهر جديد اتعمل: ${months.size} شهر" }
+            val latest = kotlinx.coroutines.runBlocking { repository().getLatestMonth() }
+                ?: error("مفيش شهر مفتوح")
+            val newest = kotlinx.coroutines.runBlocking { repository().getMonthEnvelopes(latest.id) }
+            check(newest.isNotEmpty()) { "الشهر الجديد اتعمل من غير أظرف" }
+            val previous = months.firstOrNull { it.id != latest.id }
+            if (previous != null) {
+                val before = kotlinx.coroutines.runBlocking {
+                    repository().getMonthEnvelopes(previous.id)
+                }.associate { it.envelopeId to it.allocatedAmount }
+                val after = newest.associate { it.envelopeId to it.allocatedAmount }
+                check(before.keys.all { it in after.keys }) {
+                    "الشهر الجديد ناقص أظرف من اللي قبله"
+                }
+                check(before.all { (id, amount) -> after[id] == amount }) {
+                    "التوزيعة اتغيّرت: قبل=$before بعد=$after"
+                }
+            }
             assertTrue(
                 "بانر «يوم القبض عدّى» لسه ظاهر بعد ما بدأنا الشهر الجديد",
                 rule.onAllNodesWithText("يوم القبض عدّى", substring = true).fetchSemanticsNodes().isEmpty()
