@@ -226,7 +226,8 @@ private fun StartNewMonthDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(SurfaceWhite)
-                .padding(horizontal = HazmnySpacing.lg, vertical = HazmnySpacing.lg)
+                .padding(horizontal = HazmnySpacing.lg)
+                .padding(top = HazmnySpacing.lg, bottom = HazmnySpacing.md)
                 .testTag("new-month-sheet"),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -243,7 +244,8 @@ private fun StartNewMonthDialog(
                     tint = HazmnyColors.NavyPrimary
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+            // ١) العنوان: الشهر اللي خلص.
             Text(
                 text = "خلص شهر $monthName",
                 style = MaterialTheme.typography.titleLarge,
@@ -251,7 +253,17 @@ private fun StartNewMonthDialog(
                 color = HazmnyColors.NavyPrimary,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
+            // ٢) سطر دافي تحت العنوان مباشرة.
+            Text(
+                text = "تعيش وتصرف",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = HazmnyColors.NavyPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            // ٣) السؤال.
             Text(
                 text = "تحب نبدأ $nextMonthName؟",
                 style = MaterialTheme.typography.titleMedium,
@@ -259,14 +271,23 @@ private fun StartNewMonthDialog(
                 color = HazmnyColors.NavyPrimary,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
+            // ٤) تذكير الصدقة.
             Text(
-                text = "هيتعمل بنفس أظرف الشهر اللي فات ونفس التوزيعة، ومعاملات صفر.",
+                text = "متنساش تخصص جزء للصدقة",
                 style = MaterialTheme.typography.bodySmall,
                 color = HazmnyColors.TextSecondary,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(2.dp))
+            // ٥) أبهت سطر: اللي هيحصل لما يدوس.
+            Text(
+                text = "هيتعمل بنفس أظرف الشهر اللي فات ونفس التوزيعة",
+                style = MaterialTheme.typography.bodySmall,
+                color = HazmnyColors.TextSecondary.copy(alpha = 0.75f),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onStartNewMonth,
                 modifier = Modifier

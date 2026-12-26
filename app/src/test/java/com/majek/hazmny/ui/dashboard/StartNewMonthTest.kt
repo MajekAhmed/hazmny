@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.room.Room
@@ -124,5 +125,35 @@ class StartNewMonthTest {
         rule.onNodeWithTag("start-new-month").assertExists()
         // الحوار نافذة لوحدها، فالصورة بتتاخد منه هو مش من الشاشة اللي وراه.
         rule.onNodeWithTag("new-month-sheet").captureRoboImage("build/screenshots/new-month-prompt.png")
+    }
+
+    @Test
+    fun thePromptStillFitsOnAShortScreen() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h640dp-xxhdpi")
+        rule.setContent {
+            HazmnyTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().testTag("shot-root")) {
+                    DashboardScreen(
+                        state = DashboardUiState(
+                            hasMonth = true,
+                            month = 12,
+                            year = 2026,
+                            paydayBannerVisible = true
+                        ),
+                        onEnvelopeClick = {},
+                        onSeeAllEnvelopes = {},
+                        onAddMonth = {},
+                        onRetry = {},
+                        locale = arabic,
+                        onStartNewMonth = {}
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        // الزرار لازم يفضل موجود: الشيت محتوى ثابت طوله ~٢٩٠dp، فبيدخل في أي شاشة
+        // من ٤٨٠dp وطالع، والزرار جوّاه مش بره الشاشة.
+        rule.onNodeWithTag("start-new-month").assertExists()
+        rule.onNodeWithTag("new-month-sheet").captureRoboImage("build/screenshots/new-month-prompt-short.png")
     }
 }
