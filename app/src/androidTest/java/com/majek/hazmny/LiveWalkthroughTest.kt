@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -1312,25 +1313,36 @@ class LiveWalkthroughTest {
         }
 
         step("month-setup-envelope-delete") {
+            // The row he is about to touch, by id: a delete that goes by name would take a
+            // look-alike, and a check by name would not notice.
+            val target = kotlinx.coroutines.runBlocking {
+                repository().getActiveEnvelopes().firstOrNull { it.name == "ظرف اختبار" }
+            } ?: error("ظرف الاختبار مش موجود قبل الحذف")
             // The row sits under the fold in a scrolling form: a touch on a node that is only
-            // half on screen is refused outright, so it is scrolled to first.
-            rule.onAllNodes(hasText("ظرف اختبار", substring = true) and hasClickAction())
+            // half on screen is refused outright, so it is scrolled to first. The name is
+            // matched whole: a substring match also hits «ظرف اختبار ٢».
+            rule.onAllNodes(hasText("ظرف اختبار") and hasClickAction())
                 .onFirst().performScrollTo().performClick()
             rule.waitForIdle()
+            // The sheet has to be showing the envelope he touched, otherwise the delete below
+            // is about some other row and the step would pass or fail for the wrong reason.
+            rule.onNodeWithTag("month-envelope-name")
+                .assert(hasText("ظرف اختبار", substring = true))
             rule.onNodeWithTag("month-envelope-delete").performClick()
             rule.waitForIdle()
             // The write runs on the ViewModel's coroutine, so the list is read until it lands
             // instead of once right after the touch.
-            var names = emptyList<String>()
+            var active = emptyList<com.majek.hazmny.data.database.entities.Envelope>()
             val deadline = System.currentTimeMillis() + 10_000
             while (System.currentTimeMillis() < deadline) {
-                names = kotlinx.coroutines.runBlocking {
-                    repository().getActiveEnvelopes().map { it.name }
-                }
-                if (!names.contains("ظرف اختبار")) break
+                active = kotlinx.coroutines.runBlocking { repository().getActiveEnvelopes() }
+                if (active.none { it.id == target.id }) break
                 Thread.sleep(200)
             }
-            check(!names.contains("ظرف اختبار")) { "الظرف اتحذف من الشاشة بس لسه شغال: $names" }
+            check(active.none { it.id == target.id }) {
+                "الظرف اللي اتلمس لسه شغال بعد الحذف (id=${target.id}). " +
+                    "المتبقي: ${active.map { "${it.id}:${it.name}" }}"
+            }
         }
 
         step("month-setup-leave") {
