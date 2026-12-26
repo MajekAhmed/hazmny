@@ -91,7 +91,12 @@ fun AddTransactionRoute(
         viewModel(factory = AddTransactionViewModel.Factory(repository, defaults))
     val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(Unit) { viewModel.refreshToday() }
+    // الشيت بيتقفل ويتفتح تاني، والـViewModel بيعيش بعده: من غير الإعادة دي القايمة
+    // بتفضل زي أول مرة اتفتح فيها — وكانت بتفضل فاضية لو أول فتحة كانت قبل ما الشهر يتعمل.
+    LaunchedEffect(Unit) {
+        viewModel.load()
+        viewModel.refreshToday()
+    }
 
     // The envelope is applied on every open rather than only when the ViewModel is created.
     LaunchedEffect(initialEnvelopeId) {
