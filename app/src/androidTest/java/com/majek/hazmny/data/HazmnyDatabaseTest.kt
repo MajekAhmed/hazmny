@@ -76,7 +76,8 @@ class HazmnyDatabaseTest {
         val second = repository.createMonth(2026, 11, 2_000_000L, 25)
 
         assertEquals(first, second)
-        assertEquals(1, repository.getAllMonths().size)
+        // الشهر المفتوح + شهور التاريخ اللي الداتا بتزرعها للتقارير.
+        assertEquals(DemoData.history.size + 1, repository.getAllMonths().size)
     }
 
     @Test
@@ -205,7 +206,8 @@ class HazmnyDatabaseTest {
             DemoData.obligations.size + DemoData.envelopeBills.size + DemoData.installments.size,
             database.onlineObligationDao().getAll().size
         )
-        assertEquals(1, repository.getAllMonths().size)
+        // الشهر المفتوح + شهور التاريخ اللي الداتا بتزرعها للتقارير.
+        assertEquals(DemoData.history.size + 1, repository.getAllMonths().size)
 
         val month = repository.getLatestMonth()
         assertNotNull(month)

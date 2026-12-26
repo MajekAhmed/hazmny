@@ -1003,7 +1003,8 @@ class LiveWalkthroughTest {
         // الظرف اللي اختاره — ده الباج اللي ماجيك شافه: الزرار بيتعلم أزرق ومفيش قايمة.
         step("add-from-dashboard-picks-an-envelope") {
             tab("الرئيسية")
-            tapDescription("إضافة مصروف")
+            // الزرار العايم نفسه: «إضافة حركة».
+            tapText("إضافة حركة")
             // الشيت نفسه: بنستنى الـtag بتاعه مش كلمة ممكن تكون في مكان تاني.
             rule.waitUntil(8_000) {
                 rule.onAllNodesWithTag("add-sheet").fetchSemanticsNodes().isNotEmpty()
