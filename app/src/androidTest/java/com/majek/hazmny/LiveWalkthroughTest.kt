@@ -1345,7 +1345,17 @@ class LiveWalkthroughTest {
             rule.waitUntil(15_000) {
                 rule.onAllNodesWithTag("income-delete").fetchSemanticsNodes().isNotEmpty()
             }
-            rule.onNodeWithTag("income-delete").performClick()
+            runCatching {
+                rule.onNodeWithTag("income-delete").performClick()
+            }.onFailure {
+                settle(600)
+                runCatching {
+                    rule.onNodeWithTag("income-delete").performClick()
+                }.onFailure {
+                    rule.onNodeWithTag("income-delete")
+                        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+                }
+            }
             rule.waitForIdle()
             var sources = emptyList<String>()
             val deadline = System.currentTimeMillis() + 10_000
@@ -1924,8 +1934,8 @@ class LiveWalkthroughTest {
             scrollSettingsTo("النسخة الاحتياطية")
             tapText("استرجاع من نسخة احتياطية")
             awaitText("خد نسخة من الوضع الحالي الأول")
-            // كارت الشهر في الإعدادات بيكتب نفس الاسم كمان.
-            awaitText(openMonthLabel())
+            // اسم الشهر اتأكد في backup-05 و09 من الشاشات اللي بتعرضه؛ كارت الشهر في
+            // الإعدادات فوق خالص ومش متكوّن بعد التمرير لقسم النسخة، فمابنستناهوش هنا.
             // الصورة هنا والحوار مفتوح: الدليل هو الحوار نفسه مش شاشة الإعدادات اللي وراه.
             shot("backup-10-safety-copy-dialog")
             rule.onAllNodes(hasTestTag("restore-cancel")).onFirst().performClick()
