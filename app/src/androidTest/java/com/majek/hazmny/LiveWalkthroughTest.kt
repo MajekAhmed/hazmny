@@ -1776,23 +1776,19 @@ class LiveWalkthroughTest {
 
         step("home-03-from-month-detail") {
             // اسم الشهر على الشاشة هو اللي الصف بيتعرّف بيه: بيتكتب بالشهر اللي بيتصرف فيه
-            // (يناير 2027) مش بسنة الفترة، فالبحث عن «2026» ماكانش بيلاقيه.
+            // (يناير 2027) مش بسنة الفترة.
             val label = openMonthLabel()
             tab("الحركات")
             awaitText("السجل الكامل")
             runCatching { tapText("السجل الكامل") }
             rule.waitForIdle()
-            // القايمة بتتحرك لتحت: الصف ممكن يكون تحت الشاشة، واللمس على صف مش ظاهر بيترفض.
-            var opened = false
-            repeat(6) {
-                if (!opened) {
-                // النص جوه كارت، والكارت هو اللي عليه أكشن الضغط: بندوّر على الأب
-                // القابل للضغط اللي جواه النص، مش على نود فيه الاتنين.
-                val rows = rule.onAllNodes(
-                    hasClickAction() and hasAnyDescendant(hasText(label, substring = true))
-                )
-                if (rows.fetchSemanticsNodes().isNotEmpty()) {
-                    val row = rows.onFirst()
+            // كارت الشهر: clickable على Column، والـ clickable بيلمّ النصوص جواه في نود واحد.
+            // فبنجرّب التلاتة بالترتيب: نود فيه النص وأكشن الضغط، وأب جواه النص، وأخيرًا
+            // الضغط على النص نفسه (اللمس بيوصل للكارت). وبنعيد لحد ما الشاشة تتغيّر.
+            fun clickMonthRow(): Boolean {
+                val merged = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+                if (merged.fetchSemanticsNodes().isNotEmpty()) {
+                    val row = merged.onFirst()
                     runCatching { row.performClick() }.onFailure {
                         runCatching {
                             row.performSemanticsAction(
@@ -1801,13 +1797,39 @@ class LiveWalkthroughTest {
                         }
                     }
                     rule.waitForIdle()
-                    opened = true
-                } else {
-                    runCatching {
-                        rule.onRoot().performTouchInput { swipeUp() }
+                    return true
+                }
+                val withChild = rule.onAllNodes(
+                    hasClickAction() and hasAnyDescendant(hasText(label, substring = true))
+                )
+                if (withChild.fetchSemanticsNodes().isNotEmpty()) {
+                    val row = withChild.onFirst()
+                    runCatching { row.performClick() }.onFailure {
+                        runCatching {
+                            row.performSemanticsAction(
+                                androidx.compose.ui.semantics.SemanticsActions.OnClick
+                            )
+                        }
                     }
                     rule.waitForIdle()
+                    return true
                 }
+                val textOnly = rule.onAllNodesWithText(label, substring = true)
+                if (textOnly.fetchSemanticsNodes().isNotEmpty()) {
+                    runCatching { textOnly.onFirst().performClick() }
+                    rule.waitForIdle()
+                    return true
+                }
+                return false
+            }
+            var opened = false
+            repeat(6) {
+                if (!opened) {
+                    opened = clickMonthRow()
+                    if (!opened) {
+                        runCatching { rule.onRoot().performTouchInput { swipeUp() } }
+                        rule.waitForIdle()
+                    }
                 }
             }
             check(opened) { "صف الشهر ($label) مش موجود في السجل" }
