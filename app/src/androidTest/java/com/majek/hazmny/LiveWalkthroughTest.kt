@@ -30,6 +30,9 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.majek.hazmny.data.database.AppDatabase
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.theme.HazmnyActivity
@@ -1364,14 +1367,24 @@ class LiveWalkthroughTest {
             // فبننفّذ أكشن الزرار نفسه — نفس اللي اللمس بيعمله.
             // وبنختار الزرار اللي في نفس ارتفاع الصف: فيه نود تاني بنفس الـtag مكانه (0,0)
             // لصف لسه ماتحطّش، وonFirst() كان بيوقّع على ده فيحذف الصف الغلط.
-            val rowY = rule.onAllNodesWithText(doomed, substring = false).onFirst()
-                .fetchSemanticsNode().boundsInRoot.center.y
-            val buttons = rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())
-                .fetchSemanticsNodes()
+            // بنشتغل على اللي ظاهر على الشاشة بس: القايمة فيها نودات لصفوف لسه ماتحطّتش
+            // مكانها (0,0)، والضغط عليها بيحذف صف تاني.
+            val screenBottom = rule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+            fun visible(nodes: List<androidx.compose.ui.semantics.SemanticsNode>) = nodes.filter {
+                it.boundsInRoot.height > 0f && it.boundsInRoot.bottom <= screenBottom &&
+                    it.boundsInRoot.top >= 0f
+            }
+            val rowNodes = visible(
+                rule.onAllNodesWithText(doomed, substring = false).fetchSemanticsNodes()
+            )
+            check(rowNodes.isNotEmpty()) { "صف «$doomed» مش ظاهر على الشاشة" }
+            val rowY = rowNodes.first().boundsInRoot.center.y
+            val allButtons = rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())
+            val buttons = visible(allButtons.fetchSemanticsNodes())
             val nearest = buttons.indices.minByOrNull { index ->
                 kotlin.math.abs(buttons[index].boundsInRoot.center.y - rowY)
-            } ?: error("مفيش زرار حذف على الشاشة")
-            rule.onAllNodes(hasTestTag("income-delete") and hasClickAction())[nearest]
+            } ?: error("مفيش زرار حذف ظاهر على الشاشة")
+            allButtons[nearest]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             rule.waitForIdle()
             var sources = emptyList<String>()
@@ -1775,63 +1788,50 @@ class LiveWalkthroughTest {
         }
 
         step("home-03-from-month-detail") {
-            // اسم الشهر على الشاشة هو اللي الصف بيتعرّف بيه: بيتكتب بالشهر اللي بيتصرف فيه
-            // (يناير 2027) مش بسنة الفترة.
+            // اسم الشهر على الشاشة هو اللي الكارت بيتعرّف بيه: بيتكتب بالشهر اللي بيتصرف
+            // فيه (يناير 2027) مش بسنة الفترة.
             val label = openMonthLabel()
             tab("الحركات")
             awaitText("السجل الكامل")
             runCatching { tapText("السجل الكامل") }
             rule.waitForIdle()
-            // كارت الشهر: clickable على Column، والـ clickable بيلمّ النصوص جواه في نود واحد.
-            // فبنجرّب التلاتة بالترتيب: نود فيه النص وأكشن الضغط، وأب جواه النص، وأخيرًا
-            // الضغط على النص نفسه (اللمس بيوصل للكارت). وبنعيد لحد ما الشاشة تتغيّر.
-            fun clickMonthRow(): Boolean {
-                val merged = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
-                if (merged.fetchSemanticsNodes().isNotEmpty()) {
-                    val row = merged.onFirst()
-                    runCatching { row.performClick() }.onFailure {
-                        runCatching {
-                            row.performSemanticsAction(
-                                androidx.compose.ui.semantics.SemanticsActions.OnClick
-                            )
-                        }
-                    }
-                    rule.waitForIdle()
-                    return true
-                }
-                val withChild = rule.onAllNodes(
-                    hasClickAction() and hasAnyDescendant(hasText(label, substring = true))
-                )
-                if (withChild.fetchSemanticsNodes().isNotEmpty()) {
-                    val row = withChild.onFirst()
-                    runCatching { row.performClick() }.onFailure {
-                        runCatching {
-                            row.performSemanticsAction(
-                                androidx.compose.ui.semantics.SemanticsActions.OnClick
-                            )
-                        }
-                    }
-                    rule.waitForIdle()
-                    return true
-                }
-                val textOnly = rule.onAllNodesWithText(label, substring = true)
-                if (textOnly.fetchSemanticsNodes().isNotEmpty()) {
-                    runCatching { textOnly.onFirst().performClick() }
-                    rule.waitForIdle()
-                    return true
-                }
-                return false
-            }
+            // الكارت بيلمّ نصوصه في نود واحد، وشكل الشجرة بيختلف من تشغيل لتشغيل. بنضغط
+            // زي الصباع: UiAutomator بيدوّر على النص اللي على الشاشة ويضغط مكانه، وبعدها
+            // بنجرّب مطابقات Compose لو الأول مالقاش.
             var opened = false
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
             repeat(6) {
                 if (!opened) {
-                    opened = clickMonthRow()
-                    if (!opened) {
-                        runCatching { rule.onRoot().performTouchInput { swipeUp() } }
+                    val hit = runCatching {
+                        device.wait(Until.findObject(By.textContains(label)), 4_000)
+                    }.getOrNull()
+                    if (hit != null) {
+                        runCatching { hit.click() }
                         rule.waitForIdle()
+                        opened = true
                     }
                 }
+                if (!opened) {
+                    val merged = rule.onAllNodes(hasText(label, substring = true) and hasClickAction())
+                    if (merged.fetchSemanticsNodes().isNotEmpty()) {
+                        val row = merged.onFirst()
+                        runCatching { row.performClick() }.onFailure {
+                            runCatching {
+                                row.performSemanticsAction(
+                                    androidx.compose.ui.semantics.SemanticsActions.OnClick
+                                )
+                            }
+                        }
+                        rule.waitForIdle()
+                        opened = true
+                    }
+                }
+                if (!opened) {
+                    runCatching { device.swipe(540, 1500, 540, 800, 20) }
+                    rule.waitForIdle()
+                }
             }
+            save("home-03-tree.txt", tree().toByteArray())
             check(opened) { "صف الشهر ($label) مش موجود في السجل" }
             shot("home-03-before-month-detail")
             tab("الرئيسية")
