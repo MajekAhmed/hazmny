@@ -56,7 +56,7 @@ class ObligationCardTest {
     fun anInstallmentShowsItsFourFiguresAndItsRemainingCount() {
         composeRule.setContent { HazmnyTheme(darkTheme = false) { ObligationCard(installment(), today = today) } }
 
-        composeRule.onNodeWithTag("obligation-name-1").assertIsDisplayed()
+        composeRule.onNodeWithTag("obligation-name-1", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("مستحق").assertIsDisplayed()
         composeRule.onNodeWithText("إجمالي").assertIsDisplayed()
         composeRule.onNodeWithText("شهريًا").assertIsDisplayed()
