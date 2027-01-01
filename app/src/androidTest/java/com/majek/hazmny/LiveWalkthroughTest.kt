@@ -2677,7 +2677,7 @@ class LiveWalkthroughTest {
             // اللي عليه ضغط — النص اللي وراه على الشاشة مش زرار.
             rule.onAllNodes(hasTestTag("installment-start")).onFirst().performClick()
             rule.waitForIdle()
-            val year = LocalDate.now().year.toString()
+            val year = java.time.LocalDate.now().year.toString()
             rule.onAllNodes(hasText(year, substring = true) and hasClickAction()).onFirst().performClick()
             rule.waitForIdle()
         }
