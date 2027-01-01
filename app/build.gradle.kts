@@ -28,8 +28,8 @@ android {
         // 19: 1.7.0 — الكروت: الالتزام على الكارت، تذكير أول الشهر، وصفحة التزامات الشهر.
         // 18 كان 1.6.1 المرفوع على جوجل بلاي، فمينفعش يتكرر.
         // 20: 1.7.1 — الشهر بيتحسب من التاريخ مش بيتجمّع، والزرار مابيعملش شهر مرتين.
-        versionCode = 20
-        versionName = "1.7.1"
+        versionCode = 21
+        versionName = "1.7.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
