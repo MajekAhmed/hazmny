@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.R
+import com.majek.hazmny.data.PaydayCalendar
 import com.majek.hazmny.data.repository.HazmnyRepository
 import com.majek.hazmny.ui.components.PendingUndo
 import kotlinx.coroutines.Job
@@ -35,16 +36,21 @@ class InstallmentsViewModel(private val repository: HazmnyRepository) : ViewMode
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, hasError = false)
             _state.value = try {
-                val thisMonth = LocalDate.now().withDayOfMonth(1)
-                val today = LocalDate.now()
-                val rows = repository.getInstallments().map { obligation ->
+                // نفس مرساة شاشة الالتزامات وشاشة تفاصيل الكارت: الشهر بيبدأ يوم القبض،
+                // مش أول الشهر الميلادي. قبل كده الشاشة دي كانت بتحسب من النهارده،
+                // فكان نفس القسط يقول «٩ من ١٨» هنا و«١٠ أقساط» في الشاشة التانية.
+                val month = repository.getCurrentMonth()
+                val anchor = month
+                    ?.let { PaydayCalendar.startOf(it.year, it.month, it.salaryDay) }
+                    ?: LocalDate.now().withDayOfMonth(1)
+                val rows = repository.getInstallments(today = anchor).map { obligation ->
                     InstallmentMath.rowFor(
                         id = obligation.id,
                         name = obligation.name,
                         monthlyPiastres = obligation.amount,
-                        start = obligation.startDate ?: today.withDayOfMonth(1),
-                        end = obligation.endDate ?: today.withDayOfMonth(1),
-                        today = today
+                        start = obligation.startDate ?: anchor,
+                        end = obligation.endDate ?: anchor,
+                        today = anchor
                     )
                 }
                 InstallmentsUiState(isLoading = false, rows = rows)
@@ -120,6 +126,17 @@ class InstallmentsViewModel(private val repository: HazmnyRepository) : ViewMode
         val start = LocalDate.of(current.startYear, current.startMonth, 1)
         viewModelScope.launch {
             try {
+                // قسط نهايته قبل الشهر اللي إحنا فيه مش بيتحسب مستحق، فالشاشة كانت بتحفظه
+                // وتخفيه في نفس اللحظة — وده اللي خلّى ماجيك يسأل «البيانات راحت فين».
+                // دلوقتي بيقول له بدل ما يختفي بصمت.
+                val month = repository.getCurrentMonth()
+                val openStart = month
+                    ?.let { PaydayCalendar.startOf(it.year, it.month, it.salaryDay) }
+                    ?: LocalDate.now().withDayOfMonth(1)
+                if (InstallmentMath.endFor(start, months).isBefore(openStart)) {
+                    _state.value = _state.value.copy(sheetError = true)
+                    return@launch
+                }
                 val editingId = current.editingInstallmentId
                 if (editingId == null) {
                     repository.createInstallment(

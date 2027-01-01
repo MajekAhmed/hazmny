@@ -21,6 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Receipt
@@ -64,7 +71,13 @@ fun TransactionsScreen(
     onOpenMonths: () -> Unit,
     modifier: Modifier = Modifier,
     locale: Locale = Locale("ar"),
-    onQueryChange: (String) -> Unit = {}
+    onQueryChange: (String) -> Unit = {},
+    /** الضغط على أي حركة بيفتح تعديلها. */
+    onEdit: (TransactionRow) -> Unit = {},
+    onEditDescription: (String) -> Unit = {},
+    onEditAmount: (String) -> Unit = {},
+    onSaveEdit: () -> Unit = {},
+    onDismissEdit: () -> Unit = {}
 ) {
     when {
         state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -164,10 +177,102 @@ fun TransactionsScreen(
                             }
                         }
                         items(group.rows, key = { "${it.kind}-${it.id}" }) { row ->
-                            TransactionRowCard(row = row, dayFormat = dayFormat)
+                            TransactionRowCard(
+                                row = row,
+                                dayFormat = dayFormat,
+                                onClick = { onEdit(row) }
+                            )
                         }
                     }
                 }
+            }
+            if (state.editing != null) {
+                TransactionEditSheet(
+                    state = state,
+                    onDescriptionChange = onEditDescription,
+                    onAmountChange = onEditAmount,
+                    onSave = onSaveEdit,
+                    onDismiss = onDismissEdit
+                )
+            }
+        }
+    }
+}
+
+/**
+ * شيت تعديل الحركة. الاسم والمبلغ للحركة العادية، والفاتورة الأون لاين بمبلغها بس لأن
+ * اسمها ملك الالتزام نفسه مش الشهر ده.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TransactionEditSheet(
+    state: TransactionsUiState,
+    onDescriptionChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val row = state.editing ?: return
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceWhite) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.transaction_edit_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.TextPrimary,
+                modifier = Modifier.testTag("transaction-edit-title")
+            )
+            if (row.kind != TransactionKind.Online) {
+                OutlinedTextField(
+                    value = state.editDescription,
+                    onValueChange = onDescriptionChange,
+                    label = { Text(stringResource(R.string.transaction_edit_description)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transaction-edit-description")
+                )
+            }
+            OutlinedTextField(
+                value = state.editAmountText,
+                onValueChange = onAmountChange,
+                label = { Text(stringResource(R.string.transaction_edit_amount)) },
+                singleLine = true,
+                isError = state.editError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("transaction-edit-amount")
+            )
+            if (state.editError) {
+                Text(
+                    text = stringResource(R.string.transaction_edit_error),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.RedAlert,
+                    modifier = Modifier.testTag("transaction-edit-error")
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(HazmnyColors.NavyPrimary)
+                    .clickable(onClickLabel = "حفظ", onClick = onSave)
+                    .padding(vertical = 14.dp)
+                    .testTag("transaction-edit-save"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.save),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White
+                )
             }
         }
     }
@@ -235,7 +340,8 @@ private fun MonthHeaderRow(group: TransactionMonthGroup) {
 @Composable
 private fun TransactionRowCard(
     row: TransactionRow,
-    dayFormat: DateTimeFormatter
+    dayFormat: DateTimeFormatter,
+    onClick: () -> Unit = {}
 ) {
     val visuals = envelopeVisuals(row.envelopeName ?: "", row.iconKey, row.colorKey)
     Row(
@@ -244,6 +350,7 @@ private fun TransactionRowCard(
             .shadow(HazmnyElevation.card, RoundedCornerShape(HazmnyRadii.card))
             .clip(RoundedCornerShape(HazmnyRadii.card))
             .background(SurfaceWhite)
+            .clickable(onClickLabel = "تعديل الحركة", onClick = onClick)
             .padding(HazmnySpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {

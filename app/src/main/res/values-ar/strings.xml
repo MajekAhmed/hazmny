@@ -332,6 +332,14 @@
     <string name="transactions_search_title">نتائج البحث</string>
     <string name="transactions_empty">لا يوجد شيء هنا بعد</string>
     <string name="transactions_no_month">لا يوجد شهر بعد</string>
+
+    <string name="transaction_edit_title">تعديل الحركة</string>
+
+    <string name="transaction_edit_description">الاسم</string>
+
+    <string name="transaction_edit_amount">المبلغ</string>
+
+    <string name="transaction_edit_error">مش عارف أحفظ التعديل. اتأكد من المبلغ، ولو الشهر مقفول مش هينفع يتعدل.</string>
     <string name="transactions_error">تعذّر تحميل المعاملات</string>
     <string name="transactions_extra_label">مصروف إضافي</string>
     <string name="transactions_filter_online">أون لاين</string>
@@ -389,6 +397,8 @@
     <string name="income_settings_caption">الراتب وأي مصادر إضافية</string>
     <string name="about_title">عن التطبيق</string>
     <string name="about_tagline">تطبيق مجاني مفتوح المصدر</string>
+
+    <string name="about_version">الإصدار %1$s (%2$d)</string>
     <string name="about_developer_label">المطوّر</string>
     <string name="about_developer_name">احمد رجب</string>
     <string name="about_github">جيت هاب</string>

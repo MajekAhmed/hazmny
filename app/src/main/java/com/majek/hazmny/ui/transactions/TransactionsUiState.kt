@@ -19,6 +19,8 @@ data class TransactionRow(
     val kind: TransactionKind,
     val iconKey: String? = null,
     val colorKey: String? = null,
+    /** الشهر اللي الحركة بتاعته: التعديل بيمشي عليه عشان يعرف الشهر مقفول ولا لأ. */
+    val monthId: Long = 0L,
     /** The month this spend belongs to, printed as a header when the list spans months. */
     val monthLabel: String = ""
 )
@@ -42,7 +44,12 @@ data class TransactionsUiState(
     val filter: TransactionFilter = TransactionFilter.All,
     /** What he typed in the search field; empty means everything. */
     val query: String = "",
-    val rows: List<TransactionRow> = emptyList()
+    val rows: List<TransactionRow> = emptyList(),
+    /** الحركة اللي بيتعدّل عليها، أو null والشيت مقفول. */
+    val editing: TransactionRow? = null,
+    val editDescription: String = "",
+    val editAmountText: String = "",
+    val editError: Boolean = false
 ) {
     /** The rows the chips and the search leave visible. */
     val visibleRows: List<TransactionRow>

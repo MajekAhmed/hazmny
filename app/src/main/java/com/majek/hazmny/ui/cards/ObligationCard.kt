@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +38,12 @@ import java.util.Locale
 fun ObligationCard(
     row: MonthObligations.Row,
     modifier: Modifier = Modifier,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    /**
+     * تعليم الالتزام مدفوع أو رجوعه، أو null لو الشاشة للعرض بس. الكارت كله بيتضغط،
+     * مش شارة صغيرة، عشان الإصبع مايحتاجش دقة.
+     */
+    onTogglePaid: (() -> Unit)? = null
 ) {
     val monthly = row.duePiastres
     val remainingCount = row.remainingCount
@@ -54,6 +60,7 @@ fun ObligationCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(HazmnyRadii.card))
             .background(Color.White)
+            .clickable(enabled = onTogglePaid != null) { onTogglePaid?.invoke() }
             .padding(HazmnySpacing.md)
             .testTag("obligation-card-${row.obligationId}"),
         verticalArrangement = Arrangement.spacedBy(HazmnySpacing.xs)
@@ -69,6 +76,19 @@ fun ObligationCard(
                         .background(HazmnyColors.RemainingLight)
                         .padding(horizontal = HazmnySpacing.sm, vertical = 2.dp)
                         .testTag("obligation-due-badge-${row.obligationId}")
+                )
+            } else {
+                // الحالة لازم تبان على الكارت نفسه: قبل كده كان بيختفي «مستحق» وبس،
+                // فماجيك ماقدرش يعرف إذا العلامة اتسجلت ولا لأ.
+                Text(
+                    text = "مسدد ✓",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazmnyColors.EmeraldGreen,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(HazmnyColors.EnvelopeLight)
+                        .padding(horizontal = HazmnySpacing.sm, vertical = 2.dp)
+                        .testTag("obligation-paid-badge-${row.obligationId}")
                 )
             }
             Text(

@@ -60,7 +60,11 @@ fun CardDetailScreen(
     today: LocalDate = LocalDate.now(),
     onBack: () -> Unit = {},
     onAddObligation: () -> Unit = {},
-    onSettle: () -> Unit = {}
+    onSettle: () -> Unit = {},
+    /** تعليم التزام واحد مدفوع أو رجوعه — كان قبل كده مفيش أي طريقة من الشاشة دي. */
+    onTogglePaid: (MonthObligations.Row) -> Unit = {},
+    /** تسجيل قسط من نفس الشاشة، بدل ما يروح لصفحة تانية. */
+    onAddInstallment: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = modifier
@@ -214,7 +218,8 @@ fun CardDetailScreen(
             ObligationCard(
                 row = row,
                 today = today,
-                modifier = Modifier.padding(horizontal = HazmnySpacing.screen)
+                modifier = Modifier.padding(horizontal = HazmnySpacing.screen),
+                onTogglePaid = { onTogglePaid(row) }
             )
         }
 
@@ -254,6 +259,24 @@ fun CardDetailScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
+        }
+
+        item {
+            Text(
+                text = "+ إضافة قسط",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = HazmnyColors.NavyPrimary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HazmnySpacing.screen)
+                    .clip(RoundedCornerShape(HazmnyRadii.chip))
+                    .background(HazmnyColors.OnlineLight)
+                    .clickable(onClickLabel = "إضافة قسط", onClick = onAddInstallment)
+                    .padding(vertical = HazmnySpacing.sm)
+                    .testTag("card-detail-add-installment"),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
 
         item {

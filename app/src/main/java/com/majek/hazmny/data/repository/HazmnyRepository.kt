@@ -1245,6 +1245,36 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         }
     }
 
+    /**
+     * تعليم التزام مدفوع في شهر معيّن من غير ما تحتاج صف الدفع يكون موجود.
+     *
+     * الشاشات كانت بتضغط على الصف وترجع من غير أي حاجة لو مفيش صف دفع للشهر (التزام
+     * اتعمل قبل الشهر ده، أو شهر جديد ما اتعملوش صف)، فالعلامة كانت بتضيع بصمت.
+     */
+    suspend fun setObligationPaid(
+        monthId: Long,
+        obligationId: Long,
+        paid: Boolean
+    ): Boolean {
+        val now = LocalDate.now()
+        val existing = monthOnlinePaymentDao.getByMonthAndObligation(monthId, obligationId)
+        val paymentId = existing?.id ?: run {
+            val obligation = onlineObligationDao.getById(obligationId) ?: return false
+            monthOnlinePaymentDao.insert(
+                MonthOnlinePayment(
+                    monthId = monthId,
+                    obligationId = obligationId,
+                    amountPaid = obligation.amount,
+                    isPaid = false,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+        markOnlinePaid(paymentId, paid)
+        return true
+    }
+
     // ==================== Online obligations ====================
 
     suspend fun getOnlineObligations(): List<OnlineObligation> = onlineObligationDao.getAll()
@@ -1720,6 +1750,46 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     }
 
     /** Editing an extra expense keeps its month and its date; only the words and the amount change. */
+    /**
+     * تعديل حركة اتسجلت جوّه ظرف: الاسم والمبلغ.
+     *
+     * الشهر المقفول بيرفض التعديل زي أي كتابة تانية. وكل الأرقام اللي بتتبع الحركة
+     * (مجموع الشهر، رصيد الظرف، استخدام الكارت، السجل) بتتحسب من الصف نفسه وقت القراءة،
+     * فبتتغير معاه من غير ما حد يلمسها لوحده — وده اللي بيخلي التعديل آمن.
+     */
+    suspend fun updateEnvelopeEntry(
+        id: Long,
+        description: String,
+        amountPiastres: Long
+    ): Boolean {
+        require(amountPiastres > 0) { "amount must be positive" }
+        val entry = envelopeEntryDao.getById(id) ?: return false
+        val monthEnvelope = monthEnvelopeDao.getById(entry.monthEnvelopeId) ?: return false
+        requireEditable(monthEnvelope.monthId)
+        envelopeEntryDao.update(
+            entry.copy(
+                description = description.trim().ifEmpty { entry.description },
+                amount = amountPiastres,
+                updatedAt = LocalDate.now()
+            )
+        )
+        return true
+    }
+
+    /**
+     * تعديل مبلغ فاتورة أون لاين في الشهر ده بس. الالتزام نفسه (الاسم والمبلغ المتكرر)
+     * بيفضل زي ما هو، عشان تعديل حركة في يناير مايغيّرش فبراير.
+     */
+    suspend fun updateMonthBillAmount(paymentId: Long, amountPiastres: Long): Boolean {
+        require(amountPiastres > 0) { "amount must be positive" }
+        val payment = monthOnlinePaymentDao.getById(paymentId) ?: return false
+        requireEditable(payment.monthId)
+        monthOnlinePaymentDao.update(
+            payment.copy(amountPaid = amountPiastres, updatedAt = LocalDate.now())
+        )
+        return true
+    }
+
     suspend fun updateExtraExpense(id: Long, description: String, amountPiastres: Long) {
         require(amountPiastres > 0) { "amount must be positive" }
         val expense = extraExpenseDao.getById(id) ?: return

@@ -543,7 +543,10 @@ fun HazmnyNavHost(quickAddSignal: Int = 0, openMonthSheetSignal: Int = 0) {
             composable(Routes.CardDetail) {
                 com.majek.hazmny.ui.cards.CardDetailRoute(
                     onBack = { navController.popBackStack() },
-                    onAddObligation = { navController.navigateToTab(Routes.Online) }
+                    onAddObligation = { navController.navigateToTab(Routes.Online) },
+                    // تسجيل قسط من نفس الشاشة: كان مفيش غير «إضافة التزام» اللي بتوديه
+                    // لفورم الأون لاين اللي مفيهوش عدد شهور، فالقسط ماكانش بيتسجل قسط.
+                    onAddInstallment = { navController.navigateToTab(Routes.Installments) }
                 )
             }
             composable(Routes.Cards) {
@@ -871,7 +874,12 @@ private fun TransactionsRoute(onOpenMonths: () -> Unit) {
         onFilterChange = viewModel::setFilter,
         onOpenMonths = onOpenMonths,
         locale = locale,
-        onQueryChange = viewModel::setQuery
+        onQueryChange = viewModel::setQuery,
+        onEdit = viewModel::openEdit,
+        onEditDescription = viewModel::onEditDescription,
+        onEditAmount = viewModel::onEditAmount,
+        onSaveEdit = viewModel::saveEdit,
+        onDismissEdit = viewModel::dismissEdit
     )
 }
 

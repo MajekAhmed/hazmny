@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.majek.hazmny.data.crash.CrashLog
 import com.majek.hazmny.data.repository.HazmnyRepository
+import com.majek.hazmny.ui.monthsetup.parsePiastres
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +75,7 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
                     envelopeName = it.envelopeName,
                     date = it.date,
                     amountPiastres = it.amountPiastres,
+                    monthId = it.monthId,
                     kind = when {
                         it.isOnline -> TransactionKind.Online
                         it.isExtra -> TransactionKind.Extra
@@ -88,6 +90,67 @@ class TransactionsViewModel(private val repository: HazmnyRepository) : ViewMode
             }
         )
     }
+
+    /**
+     * شيت تعديل الحركة: بيفتح باللي الحركة بتقوله، والحفظ بيرجع يقرا القايمة كلها عشان
+     * مجموع الشهر ورصيد الظرف والكارت والسجل يتغيروا مع الصف نفسه.
+     */
+    fun openEdit(row: TransactionRow) {
+        _state.value = _state.value.copy(
+            editing = row,
+            editDescription = row.description,
+            editAmountText = amountTextOf(row.amountPiastres),
+            editError = false
+        )
+    }
+
+    fun dismissEdit() {
+        _state.value = _state.value.copy(editing = null, editError = false)
+    }
+
+    fun onEditDescription(text: String) {
+        _state.value = _state.value.copy(editDescription = text, editError = false)
+    }
+
+    fun onEditAmount(text: String) {
+        _state.value = _state.value.copy(editAmountText = text, editError = false)
+    }
+
+    fun saveEdit() {
+        val current = _state.value
+        val row = current.editing ?: return
+        val amount = parsePiastres(current.editAmountText)
+        if (amount <= 0L) {
+            _state.value = current.copy(editError = true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val saved = when (row.kind) {
+                    TransactionKind.Envelope ->
+                        repository.updateEnvelopeEntry(row.id, current.editDescription, amount)
+                    TransactionKind.Extra -> {
+                        repository.updateExtraExpense(row.id, current.editDescription, amount)
+                        true
+                    }
+                    // فاتورة الأون لاين: المبلغ بيتعدل في الشهر ده بس، والالتزام ما بيتلمسش.
+                    TransactionKind.Online -> repository.updateMonthBillAmount(row.id, amount)
+                }
+                _state.value = _state.value.copy(
+                    editing = if (saved) null else _state.value.editing,
+                    editError = !saved
+                )
+                if (saved) refresh()
+            } catch (error: Exception) {
+                // شهر مقفول أو مبلغ مرفوض: الشيت بيفضل مفتوح وبقول السبب.
+                _state.value = _state.value.copy(editError = true)
+            }
+        }
+    }
+
+    private fun amountTextOf(piastres: Long): String =
+        if (piastres % 100L == 0L) (piastres / 100L).toString()
+        else String.format(Locale.US, "%.2f", piastres / 100.0)
 
     class Factory(private val repository: HazmnyRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

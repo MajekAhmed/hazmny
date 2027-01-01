@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.majek.hazmny.R
+import com.majek.hazmny.BuildConfig
 import com.majek.hazmny.theme.HazmnyColors
 import com.majek.hazmny.theme.HazmnyElevation
 import com.majek.hazmny.theme.HazmnyRadii
@@ -89,6 +91,18 @@ fun AboutScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = HazmnyColors.TextSecondary,
             textAlign = TextAlign.Center
+        )
+        // رقم الإصدار ظاهر على الشاشة: ماجيك كان مش عارف هو على أنهي نسخة، وسأل.
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(
+                R.string.about_version,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = HazmnyColors.TextSecondary,
+            modifier = Modifier.testTag("about-version")
         )
 
         Spacer(Modifier.height(22.dp))

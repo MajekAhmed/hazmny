@@ -25,6 +25,10 @@ interface MonthOnlinePaymentDao {
     @Query("SELECT * FROM MonthOnlinePayment WHERE month_id = :monthId")
     suspend fun getByMonth(monthId: Long): List<MonthOnlinePayment>
 
+    /** صف واحد برقمه: تعديل مبلغ فاتورة في شهر معيّن بيحتاجه. */
+    @Query("SELECT * FROM MonthOnlinePayment WHERE id = :id")
+    suspend fun getById(id: Long): MonthOnlinePayment?
+
     @Query("SELECT * FROM MonthOnlinePayment WHERE month_id = :monthId AND obligation_id = :obligationId")
     suspend fun getByMonthAndObligation(monthId: Long, obligationId: Long): MonthOnlinePayment?
 

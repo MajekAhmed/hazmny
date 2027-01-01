@@ -38,6 +38,7 @@ fun MonthObligationsRoute(onBack: () -> Unit = {}) {
     }
     val scope = rememberCoroutineScope()
     var totals by remember { mutableStateOf<MonthObligations.Totals?>(null) }
+    var monthId by remember { mutableStateOf<Long?>(null) }
     var start by remember { mutableStateOf(LocalDate.now()) }
     var end by remember { mutableStateOf(LocalDate.now()) }
     var reload by remember { mutableIntStateOf(0) }
@@ -50,6 +51,7 @@ fun MonthObligationsRoute(onBack: () -> Unit = {}) {
             runCatching {
                 val month = repository.getCurrentMonth()
                 if (month != null) {
+                    monthId = month.id
                     start = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
                     end = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay).minusDays(1)
                     totals = repository.getMonthObligations(month.id)
@@ -84,10 +86,16 @@ fun MonthObligationsRoute(onBack: () -> Unit = {}) {
             locale = locale,
             onBack = onBack,
             onTogglePaid = { row ->
-                val paymentId = row.paymentId ?: return@MonthObligationsScreen
-                scope.launch {
-                    withContext(Dispatchers.IO) { repository.markOnlinePaid(paymentId, paid = !row.isPaid) }
-                    reload++
+                // قبل كده: paymentId ?: return — يعني لو الالتزام ملوش صف دفع في الشهر،
+                // الضغطة كانت بتضيع من غير أي رسالة. دلوقتي الصف بيتعمل لو مش موجود.
+                val id = monthId
+                if (id != null) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            repository.setObligationPaid(id, row.obligationId, paid = !row.isPaid)
+                        }
+                        reload++
+                    }
                 }
             }
         )
