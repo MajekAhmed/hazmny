@@ -2643,4 +2643,248 @@ class LiveWalkthroughTest {
         }
         assertNoFailures()
     }
+
+    // ==================== تغطية الإصلاحات: قسط تاني، مسدد من التفاصيل، تعديل حركة، الإصدار ====================
+
+    /**
+     * شهر مفتوح على تاريخ الجهاز النهارده. الشهر بيتعمل بحيث النهارده يقع جوه نافذته:
+     * يوم قبض ٢٥، فالشهر اللي بيتصرف فيه النهارده هو اللي نافذته شايلاه.
+     */
+    private fun createOpenMonth(): Long = kotlinx.coroutines.runBlocking {
+        val today = LocalDate.now()
+        val anchor = if (today.dayOfMonth >= 25) today.plusMonths(1) else today
+        repository().createMonth(
+            anchor.year,
+            anchor.monthValue,
+            1_000_000L,
+            25,
+            copyFromPrevious = false
+        )
+    }
+
+    /**
+     * إصلاح «إضافة قسط»: قسط أول موجود، وبنضيف قسط تاني من الشاشة نفسها، ونتأكد إن
+     * الاتنين في القايمة، وإن إجمالي الأقساط الشهري زاد بمقدار القسط الجديد، وإن
+     * القسط الأول ما اتغيرش.
+     */
+    @Test
+    fun zzzzzz_fix1_addSecondInstallment() {
+        wipeAppData()
+        val repository = repository()
+        createOpenMonth()
+        kotlinx.coroutines.runBlocking {
+            repository.createInstallment(
+                name = "قسط أول",
+                amountPiastres = 90_000L,
+                months = 3,
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD
+            )
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("fix1-01-the-first-installment-is-there") {
+            openOnline()
+            tapText("كارت المشتريات")
+            awaitText("إضافة قسط")
+            awaitText("قسط أول")
+            // ٩٠٠ على ٣ شهور = ٣٠٠ في الشهر، وهو إجمالي الأقساط الشهري دلوقتي.
+            awaitText("300")
+        }
+
+        step("fix1-02-add-the-second-one") {
+            tapText("إضافة قسط")
+            awaitText("قسط جديد")
+            typeInto(0, "قسط تاني")
+            typeInto(1, "1200")
+        }
+
+        step("fix1-03-its-start-month") {
+            rule.onAllNodes(hasTestTag("installment-start")).onFirst().performClick()
+            rule.waitForIdle()
+            val year = LocalDate.now().year.toString()
+            rule.onAllNodes(hasText(year, substring = true) and hasClickAction())
+                .onFirst().performClick()
+            rule.waitForIdle()
+        }
+
+        step("fix1-04-months-and-save") {
+            rule.onAllNodes(hasSetTextAction() and hasText("عدد الأشهر", substring = true))
+                .onFirst().performTextReplacement("3")
+            rule.waitForIdle()
+            tapText("حفظ")
+        }
+
+        step("fix1-05-it-is-in-the-list") {
+            awaitText("قسط تاني")
+            // ١٢٠٠ على ٣ = ٤٠٠ في الشهر.
+            awaitText("400")
+        }
+
+        step("fix1-06-the-total-moved-and-the-first-one-did-not") {
+            // ٣٠٠ + ٤٠٠ = ٧٠٠ إجمالي شهري.
+            awaitText("700")
+            awaitText("قسط أول")
+            val rows = kotlinx.coroutines.runBlocking { repository.getInstallments() }
+            assertEquals("الأقساط لازم تبقى اتنين", 2, rows.size)
+            val first = rows.first { it.name == "قسط أول" }
+            assertEquals("القسط الأول ما اتغيرش", 90_000L, first.amount)
+            assertTrue(
+                "القسط التاني مش في القايمة",
+                rows.any { it.name == "قسط تاني" && it.amount == 120_000L }
+            )
+        }
+
+        assertNoFailures()
+    }
+
+    /**
+     * إصلاح «مسدد من تفاصيل الكارت»: الكارت كله بيتضغط، والشارة بتتحول لـ«مسدد ✓»،
+     * واللي عليه بينقص. والضغط التاني بيرجّع الحالة.
+     */
+    @Test
+    fun zzzzzz_fix2_markPaidFromCardDetail() {
+        wipeAppData()
+        val repository = repository()
+        val monthId = createOpenMonth()
+        val obligationId = kotlinx.coroutines.runBlocking {
+            repository.createOnlineObligation(
+                name = "نت فليكس",
+                amountPiastres = 30_000L,
+                category = "ترفيه",
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD
+            )
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("fix2-01-open-the-card-detail") {
+            runCatching {
+                rule.onNodeWithTag("dashboard-list").performScrollToNode(hasTestTag("card-strip"))
+                rule.waitForIdle()
+            }
+            val strip = rule.onAllNodes(hasTestTag("card-strip")).onFirst()
+            runCatching { strip.performClick() }.onFailure {
+                strip.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            }
+            rule.waitForIdle()
+            assertTrue(
+                "تفاصيل الكارت مافتحتش من الرئيسية",
+                rule.onAllNodes(hasTestTag("card-detail")).fetchSemanticsNodes().isNotEmpty()
+            )
+            val before = kotlinx.coroutines.runBlocking { repository.getCardBalancePiastres(monthId) }
+            assertEquals("اللي عليه قبل الدفع", 30_000L, before)
+        }
+
+        step("fix2-02-tap-marks-it-paid") {
+            rule.onAllNodes(hasTestTag("obligation-card-$obligationId")).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("مسدد ✓")
+            val after = kotlinx.coroutines.runBlocking { repository.getCardBalancePiastres(monthId) }
+            assertEquals("اللي عليه بعد الدفع", 0L, after)
+        }
+
+        step("fix2-03-tapping-again-returns-it") {
+            rule.onAllNodes(hasTestTag("obligation-card-$obligationId")).onFirst().performClick()
+            rule.waitForIdle()
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText("مسدد ✓", substring = true).fetchSemanticsNodes().isEmpty()
+            }
+            val after = kotlinx.coroutines.runBlocking { repository.getCardBalancePiastres(monthId) }
+            assertEquals("الرجوع لازم يرجّع اللي عليه", 30_000L, after)
+        }
+
+        assertNoFailures()
+    }
+
+    /**
+     * إصلاح «تعديل حركة»: من الحركات، الضغط على الحركة بيفتح شيت، والمبلغ بيتعدل،
+     * ومجموع الشهر ورصيد الظرف بيتحركوا، والحركة القديمة مابقاش لها أثر مكرر.
+     */
+    @Test
+    fun zzzzzz_fix3_editTransaction() {
+        wipeAppData()
+        val repository = repository()
+        val monthId = createOpenMonth()
+        var envelopeRowId = 0L
+        kotlinx.coroutines.runBlocking {
+            repository.createEnvelope("ظرف البيت")
+            envelopeRowId = repository.getMonthEnvelopes(monthId).first().id
+            repository.setEnvelopeAllocation(envelopeRowId, 100_000L)
+            repository.addEnvelopeEntry(envelopeRowId, "قهوة", 5_000L)
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("fix3-01-open-the-history") {
+            tab("الحركات")
+            awaitText("السجل الكامل")
+            awaitText("قهوة")
+        }
+
+        step("fix3-02-edit-the-amount") {
+            tapText("قهوة")
+            rule.waitUntil(10_000) {
+                rule.onAllNodes(hasTestTag("transaction-edit-title")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithTag("transaction-edit-amount").performTextReplacement("80")
+            rule.waitForIdle()
+            rule.onNodeWithTag("transaction-edit-save").performClick()
+            rule.waitForIdle()
+        }
+
+        step("fix3-03-the-numbers-moved") {
+            // ٥٠ جنيه بقت ٨٠: المصروف زاد ٣٠ جنيه = ٣٠٠٠ قرش.
+            val spent = kotlinx.coroutines.runBlocking { repository.getMonthSpentTotal(monthId) }
+            assertEquals("مصروف الشهر بعد التعديل", 8_000L, spent)
+            val envelope = kotlinx.coroutines.runBlocking { repository.getEnvelopeBalances(monthId) }
+                .first { it.monthEnvelopeId == envelopeRowId }
+            assertEquals("مصروف الظرف بعد التعديل", 8_000L, envelope.spentPiastres)
+        }
+
+        step("fix3-04-no-duplicate-row") {
+            val entries = kotlinx.coroutines.runBlocking {
+                repository.getEnvelopeEntries(envelopeRowId)
+            }.filter { it.description == "قهوة" }
+            assertEquals("الحركة لازم تفضل واحدة بعد التعديل", 1, entries.size)
+            assertEquals("مبلغ الحركة بعد التعديل", 8_000L, entries.first().amount)
+        }
+
+        assertNoFailures()
+    }
+
+    /** رقم الإصدار في «عن التطبيق»: ظاهر على الشاشة ومطابق للـversionName اللي اتبنى بيه. */
+    @Test
+    fun zzzzzz_fix4_aboutVersion() {
+        step("fix4-01-open-about") {
+            tapDescription("الإعدادات")
+            awaitSettings()
+            scrollSettingsTo("عن التطبيق")
+            tapText("عن التطبيق")
+            awaitText("عن التطبيق")
+        }
+
+        step("fix4-02-the-version-is-on-the-screen") {
+            rule.waitUntil(10_000) {
+                rule.onAllNodes(hasTestTag("about-version")).fetchSemanticsNodes().isNotEmpty()
+            }
+            val shown = visibleTexts()
+            assertTrue(
+                "رقم الإصدار مش على شاشة «عن التطبيق». اللي على الشاشة: $shown",
+                shown.contains(BuildConfig.VERSION_NAME)
+            )
+            assertTrue(
+                "رقم الـversionCode مش على الشاشة",
+                shown.contains(BuildConfig.VERSION_CODE.toString())
+            )
+            assertEquals("versionName اللي اتبنى بيه التطبيق", "1.7.1", BuildConfig.VERSION_NAME)
+            assertEquals("versionCode اللي اتبنى بيه التطبيق", 20, BuildConfig.VERSION_CODE)
+        }
+
+        assertNoFailures()
+    }
+
 }
