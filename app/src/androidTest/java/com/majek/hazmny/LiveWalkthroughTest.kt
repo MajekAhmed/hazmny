@@ -2643,4 +2643,67 @@ class LiveWalkthroughTest {
         }
         assertNoFailures()
     }
+
+    // ==================== جولة صغيرة على المحاكي ====================
+    // اللي بيتشغّل في emulator-smoke.yml: قسط واحد من أوله لآخره على جهاز حقيقي،
+    // مش أربعة وثلاثين اختبار. بتتقاس لوحدها عشان الـCI يفضل سريع.
+
+    /**
+     * التطبيق بيفتح، نضيف قسط، يبان في القايمة بالأرقام، ونتعلّمه مسدد فيتحوّل
+     * الشارة على الكارت. الخطوات بتتسجّل كلها: لو واحدة وقعت الباقي بيكمّل
+     * والتقرير بيقول اللي على الشاشة وقتها.
+     */
+    @Test
+    fun s_smallJourneyInstallmentAddedAndMarkedPaid() {
+        step("small-01-open-the-card") {
+            openOnline()
+            awaitText("الالتزامات")
+            tapText("كارت المشتريات")
+            awaitText("إضافة قسط")
+        }
+
+        step("small-02-new-installment-sheet") {
+            tapText("إضافة قسط")
+            awaitText("قسط جديد")
+        }
+
+        step("small-03-type-name-and-amount") {
+            typeInto(0, "قسط المحاكي")
+            typeInto(1, "1200")
+        }
+
+        step("small-04-pick-the-start-month") {
+            // الشهر الحالي هو أول اختيار في القايمة، والـDropdownMenuItem هو الوحيد
+            // اللي عليه ضغط — النص اللي وراه على الشاشة مش زرار.
+            rule.onAllNodes(hasTestTag("installment-start")).onFirst().performClick()
+            rule.waitForIdle()
+            val year = LocalDate.now().year.toString()
+            rule.onAllNodes(hasText(year, substring = true) and hasClickAction()).onFirst().performClick()
+            rule.waitForIdle()
+        }
+
+        step("small-05-months-and-save") {
+            // الحقل بيتعرف بلافته: عدد الحقول على الشيت مش ثابت (فيه حقل قراءة بس للشهر).
+            rule.onAllNodes(hasSetTextAction() and hasText("عدد الأشهر", substring = true))
+                .onFirst().performTextReplacement("3")
+            rule.waitForIdle()
+            tapText("حفظ")
+        }
+
+        step("small-06-it-is-in-the-list") {
+            // ١٢٠٠ على ٣ شهور = ٤٠٠ في الشهر، والرقم ده هو اللي لازم يبان.
+            awaitText("قسط المحاكي")
+            awaitText("400")
+        }
+
+        step("small-07-mark-it-paid") {
+            back()
+            awaitText("الالتزامات")
+            tapText("قسط المحاكي")
+            awaitText("مسدد ✓")
+        }
+
+        assertNoFailures()
+    }
+
 }
