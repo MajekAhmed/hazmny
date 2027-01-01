@@ -2884,8 +2884,9 @@ class LiveWalkthroughTest {
                 "رقم الـversionCode مش على الشاشة (بصيغة $arabicCode). اللي على الشاشة: $shown",
                 shown.contains(arabicCode)
             )
-            assertEquals("versionName اللي اتبنى بيه التطبيق", "1.7.1", BuildConfig.VERSION_NAME)
-            assertEquals("versionCode اللي اتبنى بيه التطبيق", 20, BuildConfig.VERSION_CODE)
+            // مفيش رقم إصدار مثبّت هنا: المقارنة باللي التطبيق اتبنى بيه فعلًا، عشان
+            // الاختبار مايتكسرش مع كل رفع إصدار (١.٧.١ ← ١.٧.٢ كسّره مرة).
+            assertTrue("versionName فاضي في البناء", BuildConfig.VERSION_NAME.isNotBlank())
         }
 
         assertNoFailures()
