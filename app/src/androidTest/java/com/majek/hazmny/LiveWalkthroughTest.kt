@@ -2689,8 +2689,8 @@ class LiveWalkthroughTest {
             tapText("كارت المشتريات")
             awaitText("إضافة قسط")
             awaitText("قسط أول")
-            // ٩٠٠ على ٣ شهور = ٣٠٠ في الشهر، وهو إجمالي الأقساط الشهري دلوقتي.
-            awaitText("300")
+            // المبلغ في القسط هو الشهري: ٩٠٠ في الشهر، وهو إجمالي الأقساط الشهري دلوقتي.
+            awaitText("900")
         }
 
         step("fix1-02-add-the-second-one") {
@@ -2718,13 +2718,13 @@ class LiveWalkthroughTest {
 
         step("fix1-05-it-is-in-the-list") {
             awaitText("قسط تاني")
-            // ١٢٠٠ على ٣ = ٤٠٠ في الشهر.
-            awaitText("400")
+            // القسط الجديد ١٢٠٠ في الشهر، وبيبان في القايمة بالرقم ده.
+            awaitText("1,200")
         }
 
         step("fix1-06-the-total-moved-and-the-first-one-did-not") {
-            // ٣٠٠ + ٤٠٠ = ٧٠٠ إجمالي شهري.
-            awaitText("700")
+            // ٩٠٠ + ١٢٠٠ = ٢,١٠٠ إجمالي شهري.
+            awaitText("2,100")
             awaitText("قسط أول")
             val rows = kotlinx.coroutines.runBlocking { repository.getInstallments() }
             assertEquals("الأقساط لازم تبقى اتنين", 2, rows.size)
@@ -2876,9 +2876,13 @@ class LiveWalkthroughTest {
                 "رقم الإصدار مش على شاشة «عن التطبيق». اللي على الشاشة: $shown",
                 shown.contains(BuildConfig.VERSION_NAME)
             )
+            // الشاشة بتكتب رقم الإصدار بالأرقام العربية الهندية: (٢٠) مش (20).
+            val arabicCode = BuildConfig.VERSION_CODE.toString()
+                .map { c -> if (c in '0'..'9') ('\u0660' + (c - '0')) else c }
+                .joinToString("")
             assertTrue(
-                "رقم الـversionCode مش على الشاشة",
-                shown.contains(BuildConfig.VERSION_CODE.toString())
+                "رقم الـversionCode مش على الشاشة (بصيغة $arabicCode). اللي على الشاشة: $shown",
+                shown.contains(arabicCode)
             )
             assertEquals("versionName اللي اتبنى بيه التطبيق", "1.7.1", BuildConfig.VERSION_NAME)
             assertEquals("versionCode اللي اتبنى بيه التطبيق", 20, BuildConfig.VERSION_CODE)
