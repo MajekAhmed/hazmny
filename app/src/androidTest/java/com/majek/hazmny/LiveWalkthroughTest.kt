@@ -2651,7 +2651,7 @@ class LiveWalkthroughTest {
      * يوم قبض ٢٥، فالشهر اللي بيتصرف فيه النهارده هو اللي نافذته شايلاه.
      */
     private fun createOpenMonth(): Long = kotlinx.coroutines.runBlocking {
-        val today = LocalDate.now()
+        val today = java.time.LocalDate.now()
         val anchor = if (today.dayOfMonth >= 25) today.plusMonths(1) else today
         repository().createMonth(
             anchor.year,
@@ -2703,7 +2703,7 @@ class LiveWalkthroughTest {
         step("fix1-03-its-start-month") {
             rule.onAllNodes(hasTestTag("installment-start")).onFirst().performClick()
             rule.waitForIdle()
-            val year = LocalDate.now().year.toString()
+            val year = java.time.LocalDate.now().year.toString()
             rule.onAllNodes(hasText(year, substring = true) and hasClickAction())
                 .onFirst().performClick()
             rule.waitForIdle()
