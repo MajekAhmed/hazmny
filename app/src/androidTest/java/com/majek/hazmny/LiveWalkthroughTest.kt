@@ -2931,9 +2931,8 @@ class LiveWalkthroughTest {
 
         step("delete1-03-the-delete-button-is-on-the-sheet") {
             awaitText("حذف القسط")
-            // الشيت بيتسكرول، والزرار في آخره: بنوصله زي الصباع ما بيعمل.
-            rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().performScrollTo()
-            rule.waitForIdle()
+            // الزرار بره منطقة الحقول اللي بتتسكرول، فلازم يكون معروض على الشاشة
+            // من غير أي سكرول — ده اللي ماجيك مالوش طريق ليه قبل كده.
             rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().assertIsDisplayed()
         }
 
