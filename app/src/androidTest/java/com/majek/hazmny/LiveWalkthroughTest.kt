@@ -2931,6 +2931,9 @@ class LiveWalkthroughTest {
 
         step("delete1-03-the-delete-button-is-on-the-sheet") {
             awaitText("حذف القسط")
+            // الشيت بيتسكرول، والزرار في آخره: بنوصله زي الصباع ما بيعمل.
+            rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().performScrollTo()
+            rule.waitForIdle()
             rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().assertIsDisplayed()
         }
 
@@ -2959,12 +2962,16 @@ class LiveWalkthroughTest {
         val repository = repository()
         createOpenMonth()
         kotlinx.coroutines.runBlocking {
+            // قسط نهايته جوه نافذة الشهر لكن قبل أول الشهر الميلادي: الشاشة بتعرضه
+            // (بتحسب بنافذة القبض)، وكانت الضغطة عليه تضيع لأن البحث كان بيحسب بالميلادي.
+            val today = java.time.LocalDate.now()
+            val start = today.minusMonths(2).withDayOfMonth(1)
             repository.createInstallment(
                 name = "تكييف قديم",
                 amountPiastres = 128_833L,
                 months = 3,
                 paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD,
-                start = java.time.LocalDate.now().minusMonths(6).withDayOfMonth(1)
+                start = start
             )
         }
         rule.activityRule.scenario.recreate()
@@ -3019,7 +3026,8 @@ class LiveWalkthroughTest {
             rule.onAllNodes(hasText("حذف الالتزام") and hasClickAction()).onFirst().performClick()
             rule.waitForIdle()
             awaitText("تمسح الالتزام؟")
-            runCatching { tapText("حذف") }
+            // زرار التأكيد اسمه «امسح الالتزام»، مش «حذف».
+            rule.onAllNodes(hasTestTag("obligation-delete-confirm")).onFirst().performClick()
             rule.waitForIdle()
             rule.waitUntil(10_000) {
                 rule.onAllNodesWithText("نت فليكس", substring = true).fetchSemanticsNodes().isEmpty()

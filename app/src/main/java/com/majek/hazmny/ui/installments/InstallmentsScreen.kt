@@ -1,6 +1,8 @@
 package com.majek.hazmny.ui.installments
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -293,6 +295,9 @@ fun InstallmentSheetSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // الشيت بيتسكرول: الحقول + «حفظ» + «حذف القسط» أطول من الشاشة على تليفون
+            // صغير، وكان زرار الحذف بيقع تحت الحافة فماجيك ماقدرش يوصله.
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp)
     ) {
