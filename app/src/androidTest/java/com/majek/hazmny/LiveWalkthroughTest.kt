@@ -2892,4 +2892,143 @@ class LiveWalkthroughTest {
         assertNoFailures()
     }
 
+
+    // ==================== الحذف: قسط من كارت المشتريات، والتزام ====================
+
+    /**
+     * ماجيك قال «مبعرفش أمسح أي التزامات أو قسط من كارت المشتريات». الاختبار ده بيعمل
+     * اللي هو بيعمله بالحرف: يفتح كارت المشتريات، يضغط على القسط، ويتأكد إن شيت التعديل
+     * فتح وإن «حذف القسط» موجود، ويضغطه، ويتأكد إن القسط اختفى من القايمة ومن الإجمالي.
+     */
+    @Test
+    fun zzzzzz_fix5_deleteInstallmentFromTheCard() {
+        wipeAppData()
+        val repository = repository()
+        createOpenMonth()
+        val id = kotlinx.coroutines.runBlocking {
+            repository.createInstallment(
+                name = "تكييف اسكندرية",
+                amountPiastres = 128_833L,
+                months = 6,
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD
+            )
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("delete1-01-the-installment-is-on-the-card") {
+            openOnline()
+            tapText("كارت المشتريات")
+            awaitText("إضافة قسط")
+            awaitText("تكييف اسكندرية")
+        }
+
+        step("delete1-02-tapping-it-opens-the-edit-sheet") {
+            tapText("تكييف اسكندرية")
+            awaitText("تعديل القسط")
+        }
+
+        step("delete1-03-the-delete-button-is-on-the-sheet") {
+            awaitText("حذف القسط")
+            rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().assertIsDisplayed()
+        }
+
+        step("delete1-04-it-is-gone-from-the-list-and-the-total") {
+            rule.onAllNodes(hasText("حذف القسط") and hasClickAction()).onFirst().performClick()
+            rule.waitForIdle()
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText("تكييف اسكندرية", substring = true)
+                    .fetchSemanticsNodes().isEmpty()
+            }
+            val left = kotlinx.coroutines.runBlocking { repository.getInstallments() }
+            assertTrue("القسط لسه في الداتا بعد الحذف: ${left.map { it.name }}", left.none { it.id == id })
+            awaitText("مفيش أقساط شغالة على كارت المشتريات")
+        }
+
+        assertNoFailures()
+    }
+
+    /**
+     * نفس الضغطة على قسط خلص: بيبان على كارت المشتريات (الشاشة بتحسب بنافذة القبض)، فلو
+     * الضغط عليه مافتحش الشيت يبقى الحذف مستحيل من الشاشة دي — وده اللي ماجيك شافه.
+     */
+    @Test
+    fun zzzzzz_fix5b_anEndedInstallmentStillOpensForDeleting() {
+        wipeAppData()
+        val repository = repository()
+        createOpenMonth()
+        kotlinx.coroutines.runBlocking {
+            repository.createInstallment(
+                name = "تكييف قديم",
+                amountPiastres = 128_833L,
+                months = 3,
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD,
+                start = java.time.LocalDate.now().minusMonths(6).withDayOfMonth(1)
+            )
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("delete1b-01-it-shows-on-the-card") {
+            openOnline()
+            tapText("كارت المشتريات")
+            awaitText("إضافة قسط")
+            awaitText("تكييف قديم")
+        }
+
+        step("delete1b-02-tapping-it-opens-the-sheet-too") {
+            tapText("تكييف قديم")
+            awaitText("تعديل القسط")
+        }
+
+        assertNoFailures()
+    }
+
+    /** والتزام: من صفحة التزامات الشهر، الضغط على الالتزام بيفتح شيت فيه «حذف الالتزام». */
+    @Test
+    fun zzzzzz_fix6_deleteAnObligation() {
+        wipeAppData()
+        val repository = repository()
+        createOpenMonth()
+        val id = kotlinx.coroutines.runBlocking {
+            repository.createOnlineObligation(
+                name = "نت فليكس",
+                amountPiastres = 30_000L,
+                category = "ترفيه",
+                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD
+            )
+        }
+        rule.activityRule.scenario.recreate()
+        awaitSplashGone()
+        toDashboard()
+
+        step("delete2-01-open-the-obligations-page") {
+            openOnline()
+            awaitText("الالتزامات")
+            awaitText("نت فليكس")
+        }
+
+        step("delete2-02-tapping-it-opens-the-sheet") {
+            tapText("نت فليكس")
+            awaitText("حذف الالتزام")
+        }
+
+        step("delete2-03-delete-and-confirm") {
+            rule.onAllNodes(hasText("حذف الالتزام") and hasClickAction()).onFirst().performClick()
+            rule.waitForIdle()
+            awaitText("تمسح الالتزام؟")
+            runCatching { tapText("حذف") }
+            rule.waitForIdle()
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText("نت فليكس", substring = true).fetchSemanticsNodes().isEmpty()
+            }
+            val left = kotlinx.coroutines.runBlocking { repository.getOnlineObligations() }
+            assertTrue("الالتزام لسه موجود بعد الحذف", left.none { it.id == id })
+        }
+
+        assertNoFailures()
+    }
+
 }
