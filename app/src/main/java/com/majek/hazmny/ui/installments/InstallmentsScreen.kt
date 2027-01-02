@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -296,11 +297,6 @@ fun InstallmentSheetSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // الشيت بيتحدد بارتفاع الشاشة وبعدين بيتسكرول: من غير الحد ده الشيت نفسه
-            // كان بيطلع أطول من الشاشة، فالحقول + «حفظ» + «حذف القسط» بيقعوا تحت الحافة
-            // وماجيك ماقدرش يوصل للحذف خالص.
-            .fillMaxHeight(0.92f)
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp)
     ) {
@@ -334,6 +330,14 @@ fun InstallmentSheetSurface(
             )
         }
         Spacer(Modifier.height(14.dp))
+        // الحقول في منطقة ليها أقصى ارتفاع وبتتسكرول، و«حفظ» و«حذف القسط» تحتها على طول.
+        // قبل كده الشيت كله كان بيطلع أطول من الشاشة، فزرار الحذف كان بره الشاشة خالص.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
         SheetField(
             value = state.nameText,
             onValueChange = onNameChange,
@@ -401,6 +405,7 @@ fun InstallmentSheetSurface(
                 color = HazmnyColors.RedAlert,
                 modifier = Modifier.padding(top = 6.dp)
             )
+        }
         }
         Spacer(Modifier.height(18.dp))
         Box(
