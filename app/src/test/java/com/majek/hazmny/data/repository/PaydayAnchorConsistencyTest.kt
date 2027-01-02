@@ -69,6 +69,29 @@ class PaydayAnchorConsistencyTest {
     }
 
     @Test
+    fun anInstallmentWithNoStartBeginsInTheOpenMonth() = runBlocking {
+        // الواجهة بتبعت الشهر، لكن أي كود بينادي الدالة من غير تاريخ لازم يبدأ من نفس
+        // الشهر المفتوح، مش من أول الشهر الميلادي.
+        val id = repository.createInstallment(
+            name = "قسط من غير تاريخ",
+            amountPiastres = 100_00L,
+            months = 3,
+            paymentTool = "كارت المشتريات"
+        )
+        val obligation = repository.getOnlineObligations().first { it.id == id }
+        assertEquals(
+            "بداية القسط من غير تاريخ = أول شهر نافذة القبض",
+            repository.openMonthAnchor().withDayOfMonth(1),
+            obligation.startDate
+        )
+        assertNotEquals(
+            "مش أول الشهر الميلادي",
+            LocalDate.now().withDayOfMonth(1),
+            obligation.startDate
+        )
+    }
+
+    @Test
     fun theAnchorIsThePaydayWindowNotTheCalendarMonth() = runBlocking {
         assertEquals(
             "المرساة أول يوم في نافذة القبض",

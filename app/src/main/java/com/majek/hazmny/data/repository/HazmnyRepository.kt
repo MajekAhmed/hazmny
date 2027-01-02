@@ -1707,7 +1707,9 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         start: LocalDate? = null
     ): Long {
         require(months in 1..120) { "installment months must be between 1 and 120" }
-        val start = (start ?: LocalDate.now()).withDayOfMonth(1)
+        // لما محدش يبعت تاريخ: الشهر المفتوح (نافذة القبض)، مش الشهر الميلادي — نفس
+        // المرساة اللي كل الشاشات بتحسب بيها، عشان القسط مايبدأش شهر متأخر.
+        val start = (start ?: openMonthAnchor()).withDayOfMonth(1)
         val end = com.majek.hazmny.ui.installments.InstallmentMath.endFor(start, months)
         val id = createOnlineObligation(name, amountPiastres, category, paymentTool)
         val obligation = onlineObligationDao.getById(id) ?: return id
@@ -1735,7 +1737,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     ) {
         require(months in 1..120) { "installment months must be between 1 and 120" }
         val obligation = onlineObligationDao.getById(id) ?: return
-        val start = (start ?: obligation.startDate ?: LocalDate.now()).withDayOfMonth(1)
+        val start = (start ?: obligation.startDate ?: openMonthAnchor()).withDayOfMonth(1)
         onlineObligationDao.update(
             obligation.copy(
                 name = validObligationName(name),
