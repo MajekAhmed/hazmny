@@ -33,10 +33,13 @@ class PaydayAnchorConsistencyTest {
     private val payday = 25
     private var monthId = 0L
 
-    /** القسط: ١,٢٨٨٫٣٣ في الشهر، ٦ شهور، آخر قسط يونيو ٢٠٢٧. */
+    /**
+     * القسط: ١,٢٨٨٫٣٣ في الشهر، ١٢ شهر بدأت أكتوبر ٢٠٢٦، فآخرها سبتمبر ٢٠٢٧.
+     * بدايته قبل نافذة القبض، فمفيش حد أقصى بيمسح الفرق بين المرساتين.
+     */
     private val monthlyPiastres = 128_833L
-    private val start = LocalDate.of(2027, 1, 1)
-    private val end = LocalDate.of(2027, 6, 1)
+    private val start = LocalDate.of(2026, 10, 1)
+    private val end = LocalDate.of(2027, 9, 1)
 
     /** يوم جوه نافذة القبض لكنه في الشهر الميلادي اللي بعده: هنا كان الفرق. */
     private val todayInsideWindow = LocalDate.of(2027, 1, 5)
@@ -53,7 +56,7 @@ class PaydayAnchorConsistencyTest {
         repository.createInstallment(
             name = "تكييف اسكندرية",
             amountPiastres = monthlyPiastres,
-            months = 6,
+            months = 12,
             paymentTool = "كارت المشتريات",
             start = start
         )
@@ -84,9 +87,9 @@ class PaydayAnchorConsistencyTest {
         val anchor = repository.openMonthAnchor(todayInsideWindow)
         val card = repository.getCardSummary(monthId, today = todayInsideWindow)
 
-        // ٢٥ ديسمبر ← ٢٤ يناير، والقسط آخره يونيو: ٧ شهور (ديسمبر counted).
+        // ٢٥ ديسمبر ← ٢٤ يناير، والقسط آخره سبتمبر ٢٠٢٧: ١٠ شهور من ديسمبر.
         val monthsFromAnchor = InstallmentMath.monthsRemaining(start, end, anchor)
-        assertEquals("الشهور المتبقية من نافذة القبض", 7, monthsFromAnchor)
+        assertEquals("الشهور المتبقية من نافذة القبض", 10, monthsFromAnchor)
         assertEquals(
             "المتبقي على الكارت = الشهري × الشهور المتبقية",
             monthlyPiastres * monthsFromAnchor,
@@ -95,7 +98,7 @@ class PaydayAnchorConsistencyTest {
 
         // الحساب القديم (أول الشهر الميلادي) كان هيقول ٦، وده اللي اتغيّر.
         val monthsFromCalendar = InstallmentMath.monthsRemaining(start, end, todayInsideWindow)
-        assertEquals(6, monthsFromCalendar)
+        assertEquals(9, monthsFromCalendar)
         assertNotEquals(
             "الرقم القديم مش هو اللي على الشاشة دلوقتي",
             monthlyPiastres * monthsFromCalendar,
@@ -123,7 +126,7 @@ class PaydayAnchorConsistencyTest {
         val card = repository.getCardSummary(monthId, today = anchor)
 
         assertEquals("قسط واحد شغال", 1, screenMonths.size)
-        assertEquals("كارت المشتريات", 7, screenMonths.first())
+        assertEquals("كارت المشتريات", 10, screenMonths.first())
         assertEquals(
             "الرئيسية بنفس رقم كارت المشتريات",
             monthlyPiastres * screenMonths.first(),

@@ -1380,11 +1380,14 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val monthly = installments.sumOf { it.amount }
         val remaining = installments.sumOf { obligation ->
             val end = obligation.endDate ?: return@sumOf 0L
-            val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
-                anchor.withDayOfMonth(1),
-                end.withDayOfMonth(1)
-            ).toInt() + 1
-            obligation.amount * monthsLeft.coerceAtLeast(0)
+            // نفس دالة الشاشة بالحرف: الشهور من مرساة القبض، ومحدودة بعدد شهور الخطة،
+            // عشان رقم الكارت ورقم «كارت المشتريات» مايختلفوش أبدًا.
+            val monthsLeft = com.majek.hazmny.ui.installments.InstallmentMath.monthsRemaining(
+                start = obligation.startDate ?: anchor,
+                end = end,
+                today = anchor
+            )
+            obligation.amount * monthsLeft
         }
         // An installment already counted in the card's bills is not counted again.
         val inBillsByCard = getOnlinePaymentsWithNames(monthId)
@@ -1441,11 +1444,13 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val lastDate = running.mapNotNull { it.endDate }.maxOrNull()
         val total = running.sumOf { obligation ->
             val end = obligation.endDate ?: return@sumOf 0L
-            val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
-                anchor.withDayOfMonth(1),
-                end.withDayOfMonth(1)
-            ) + 1
-            if (monthsLeft <= 0L) 0L else obligation.amount * monthsLeft
+            // نفس دالة الشاشة: من مرساة القبض ومحدودة بشهور الخطة.
+            val monthsLeft = com.majek.hazmny.ui.installments.InstallmentMath.monthsRemaining(
+                start = obligation.startDate ?: anchor,
+                end = end,
+                today = anchor
+            )
+            obligation.amount * monthsLeft
         }
         return InstallmentsOutstanding(
             totalPiastres = total,
