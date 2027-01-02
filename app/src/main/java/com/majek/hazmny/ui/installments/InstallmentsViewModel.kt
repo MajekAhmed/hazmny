@@ -53,7 +53,7 @@ class InstallmentsViewModel(private val repository: HazmnyRepository) : ViewMode
                         today = anchor
                     )
                 }
-                InstallmentsUiState(isLoading = false, rows = rows)
+                InstallmentsUiState(isLoading = false, rows = rows, anchor = anchor)
             } catch (error: Exception) {
                 _state.value.copy(isLoading = false, hasError = true)
             }
@@ -61,7 +61,9 @@ class InstallmentsViewModel(private val repository: HazmnyRepository) : ViewMode
     }
 
     fun openNew() {
-        val thisMonth = LocalDate.now().withDayOfMonth(1)
+        // شهر البداية الافتراضي هو الشهر المفتوح نفسه (نافذة القبض)، مش الشهر الميلادي:
+        // قسط بيتسجل يوم ٢٧ لازم يبدأ من الشهر اللي هو فيه فعلًا.
+        val thisMonth = _state.value.anchor
         _state.value = _state.value.copy(
             isSheetOpen = true,
             editingInstallmentId = null,

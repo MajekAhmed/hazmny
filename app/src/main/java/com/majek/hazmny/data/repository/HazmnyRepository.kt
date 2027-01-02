@@ -1357,18 +1357,31 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
         val installmentsCount: Int
     )
 
-    suspend fun getCardSummary(monthId: Long): CardSummary {
+    /**
+     * مرساة الشهر المفتوح: أول يوم في نافذة القبض (٢٥ ← ٢٤)، مش أول الشهر الميلادي.
+     *
+     * كل حساب للشهور المتبقية في التطبيق بيمشي على المرساة دي. قبل كده «كارت المشتريات»
+     * كان بيحسب من نافذة القبض، والرئيسية وشاشة الكروت من أول الشهر الميلادي، فنفس القسط
+     * كان يقول رقمين مختلفين في أول أيام النافذة.
+     */
+    suspend fun openMonthAnchor(today: LocalDate = LocalDate.now()): LocalDate {
+        val month = monthDao.getLatestMonth() ?: return today.withDayOfMonth(1)
+        return PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
+    }
+
+    suspend fun getCardSummary(monthId: Long, today: LocalDate? = null): CardSummary {
         val card = cardDao.getActive().firstOrNull()
         val purchases = envelopeEntryDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD) +
             extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD)
         val billsDueOnCard = monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
 
-        val installments = getInstallments()
+        val anchor = today ?: openMonthAnchor()
+        val installments = getInstallments(today = anchor)
         val monthly = installments.sumOf { it.amount }
         val remaining = installments.sumOf { obligation ->
             val end = obligation.endDate ?: return@sumOf 0L
             val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
-                LocalDate.now().withDayOfMonth(1),
+                anchor.withDayOfMonth(1),
                 end.withDayOfMonth(1)
             ).toInt() + 1
             obligation.amount * monthsLeft.coerceAtLeast(0)
@@ -1422,13 +1435,14 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * The monthly figure is the obligation's amount; the months left are the ones from this
      * month to its end date inclusive. An installment that ended already owes nothing.
      */
-    suspend fun getInstallmentsOutstanding(today: LocalDate = LocalDate.now()): InstallmentsOutstanding {
+    suspend fun getInstallmentsOutstanding(today: LocalDate? = null): InstallmentsOutstanding {
+        val anchor = today ?: openMonthAnchor()
         val running = onlineObligationDao.getActive().filter { it.endDate != null }
         val lastDate = running.mapNotNull { it.endDate }.maxOrNull()
         val total = running.sumOf { obligation ->
             val end = obligation.endDate ?: return@sumOf 0L
             val monthsLeft = java.time.temporal.ChronoUnit.MONTHS.between(
-                today.withDayOfMonth(1),
+                anchor.withDayOfMonth(1),
                 end.withDayOfMonth(1)
             ) + 1
             if (monthsLeft <= 0L) 0L else obligation.amount * monthsLeft
@@ -1437,7 +1451,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             totalPiastres = total,
             count = running.count { obligation ->
                 val end = obligation.endDate ?: return@count false
-                !end.isBefore(today.withDayOfMonth(1))
+                !end.isBefore(anchor.withDayOfMonth(1))
             },
             lastDate = lastDate
         )
@@ -1655,10 +1669,10 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             )
         }
 
-    suspend fun getInstallments(today: LocalDate = LocalDate.now()): List<OnlineObligation> {
+    suspend fun getInstallments(today: LocalDate? = null): List<OnlineObligation> {
         // القسط الشغال بس هو اللي عليه فلوس جاية: اللي تاريخ انتهائه عدّى بقى تاريخ على
         // كارت المشتريات، مش التزام شهري مستحق.
-        val monthStart = today.withDayOfMonth(1)
+        val monthStart = (today ?: openMonthAnchor()).withDayOfMonth(1)
         return onlineObligationDao.getActive().filter { obligation ->
             val end = obligation.endDate
             end != null && !end.isBefore(monthStart)
@@ -1666,8 +1680,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
     }
 
     /** الأقساط اللي خلصت: تاريخ، مش استحقاق. */
-    suspend fun getFinishedInstallments(today: LocalDate = LocalDate.now()): List<OnlineObligation> {
-        val monthStart = today.withDayOfMonth(1)
+    suspend fun getFinishedInstallments(today: LocalDate? = null): List<OnlineObligation> {
+        val monthStart = (today ?: openMonthAnchor()).withDayOfMonth(1)
         return onlineObligationDao.getActive().filter { obligation ->
             val end = obligation.endDate
             end != null && end.isBefore(monthStart)

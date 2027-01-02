@@ -1,6 +1,7 @@
 package com.majek.hazmny.ui.installments
 
 import com.majek.hazmny.ui.components.PendingUndo
+import java.time.LocalDate
 
 /** One installment on the purchases card, ready to draw. */
 data class InstallmentRow(
@@ -37,7 +38,12 @@ data class InstallmentsUiState(
     val startMonth: Int = 0,
     val sheetError: Boolean = false,
     /** A just-deleted installment that can still be put back. */
-    val undo: PendingUndo? = null
+    val undo: PendingUndo? = null,
+    /**
+     * مرساة الشهر المفتوح: أول يوم في نافذة القبض. منها بيتحسب «الشهور المتبقية» ومنها
+     * بتبدأ قايمة شهر البداية في الشيت، عشان الاتنين مايختلفوش عن باقي الشاشات.
+     */
+    val anchor: LocalDate = LocalDate.now().withDayOfMonth(1)
 ) {
     val isCreating: Boolean get() = isSheetOpen && editingInstallmentId == null
 

@@ -173,12 +173,14 @@ class DashboardViewModel(private val repository: HazmnyRepository) : ViewModel()
         // أقرب قسط = اللي تاريخ نهايته أقرب. القسط مالوش يوم استحقاق في الموديل،
         // فماينفعش نقول «مستحق يوم كام»؛ بنقول آخر قسط إمتى.
         // أقرب قسط من نفس الأقساط الشغالة اللي فوق: اللي نهايته أقرب، ومش منتهي.
-        val nearestInstallment = runningInstallments
-            .mapNotNull { row -> row.endsOn?.let { row to it } }
-            .filter { (_, end) -> !end.isBefore(today.withDayOfMonth(1)) }
-            .minByOrNull { (_, end) -> end }
+        // مرساة الشهر نافذة القبض، مش أول الشهر الميلادي: نفس اللي كارت المشتريات
+        // وشاشة الالتزامات بيحسبوا بيها، عشان «أقرب قسط» مايخالفش الشاشة التانية.
         val periodStart = PaydayCalendar.startOf(month.year, month.month, month.salaryDay)
         val nextStart = PaydayCalendar.startOfNext(month.year, month.month, month.salaryDay)
+        val nearestInstallment = runningInstallments
+            .mapNotNull { row -> row.endsOn?.let { row to it } }
+            .filter { (_, end) -> !end.isBefore(periodStart.withDayOfMonth(1)) }
+            .minByOrNull { (_, end) -> end }
         val periodEnd = nextStart.minusDays(1)
         val nextYearMonth = PaydayCalendar.nextMonth(month.year, month.month)
         val nextExists = repository.getMonthByMonthYear(nextYearMonth.second, nextYearMonth.first) != null

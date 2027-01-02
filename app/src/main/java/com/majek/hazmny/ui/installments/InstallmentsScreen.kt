@@ -342,8 +342,10 @@ fun InstallmentSheetSurface(
         Spacer(Modifier.height(10.dp))
         // The start month is what makes an existing plan enterable: without it every
         // installment would start counting from the month it was typed in.
+        // من مرساة الشهر المفتوح، مش من أول الشهر الميلادي: أول اختيار لازم يطابق
+        // الشهر اللي الشيت فاتح عليه، وإلا الشهر المختار مايبقاش في القايمة.
         val monthOptions = (0 until 25).map {
-            LocalDate.now().withDayOfMonth(1).minusMonths(it.toLong())
+            state.anchor.minusMonths(it.toLong())
         }
         val startLabel = if (state.startMonth in 1..12) {
             formatMonthYear(state.startMonth, state.startYear, locale)
