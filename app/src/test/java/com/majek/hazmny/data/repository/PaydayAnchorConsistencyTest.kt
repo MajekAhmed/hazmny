@@ -42,7 +42,8 @@ class PaydayAnchorConsistencyTest {
     private val todayInsideWindow = LocalDate.of(2027, 1, 5)
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() {
+        runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -56,6 +57,7 @@ class PaydayAnchorConsistencyTest {
             paymentTool = "كارت المشتريات",
             start = start
         )
+        }
     }
 
     @After

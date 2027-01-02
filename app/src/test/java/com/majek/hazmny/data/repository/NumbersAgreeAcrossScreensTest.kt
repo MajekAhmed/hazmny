@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.majek.hazmny.data.Wallet
 import com.majek.hazmny.data.WalletMath
 import com.majek.hazmny.data.database.AppDatabase
+import com.majek.hazmny.ui.installments.InstallmentMath
 import com.majek.hazmny.data.database.entities.Envelope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -223,7 +224,21 @@ class NumbersAgreeAcrossScreensTest {
 
         // القسط الشهري والمتبقي على الأقساط — نفس الرقمين اللي الشاشتين بيعرضوه.
         assertEquals(155_00L, summary.installmentsMonthlyPiastres)
-        assertEquals(155_00L * 14, summary.installmentsRemainingPiastres)
+        // المتبقي = الشهري × الشهور المتبقية، والشهور بتتحسب من مرساة الشهر المفتوح
+        // (نافذة القبض ٢٥ ← ٢٤) مش من أول الشهر الميلادي. الرقم بقى ١٥ مش ١٤ في أول
+        // أيام النافذة، وده المقصود من توحيد المرساة.
+        val anchor = repository.openMonthAnchor()
+        val installment = repository.getInstallments(today = anchor).single()
+        val monthsLeft = InstallmentMath.monthsRemaining(
+            installment.startDate ?: anchor,
+            installment.endDate ?: anchor,
+            anchor
+        )
+        assertEquals(
+            "المتبقي = الشهري × الشهور المتبقية من مرساة القبض",
+            155_00L * monthsLeft,
+            summary.installmentsRemainingPiastres
+        )
         assertEquals(1, summary.installmentsCount)
 
         // «مستخدم» = مشتريات الكارت ٣٠٠ + الفواتير المستحقة على الكارت ٦٠٠ + القسط ١٥٥
