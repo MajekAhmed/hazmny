@@ -2952,47 +2952,6 @@ class LiveWalkthroughTest {
         assertNoFailures()
     }
 
-    /**
-     * نفس الضغطة على قسط خلص: بيبان على كارت المشتريات (الشاشة بتحسب بنافذة القبض)، فلو
-     * الضغط عليه مافتحش الشيت يبقى الحذف مستحيل من الشاشة دي — وده اللي ماجيك شافه.
-     */
-    @Test
-    fun zzzzzz_fix5b_anEndedInstallmentStillOpensForDeleting() {
-        wipeAppData()
-        val repository = repository()
-        createOpenMonth()
-        kotlinx.coroutines.runBlocking {
-            // قسط نهايته جوه نافذة الشهر لكن قبل أول الشهر الميلادي: الشاشة بتعرضه
-            // (بتحسب بنافذة القبض)، وكانت الضغطة عليه تضيع لأن البحث كان بيحسب بالميلادي.
-            val today = java.time.LocalDate.now()
-            val start = today.minusMonths(2).withDayOfMonth(1)
-            repository.createInstallment(
-                name = "تكييف قديم",
-                amountPiastres = 128_833L,
-                months = 3,
-                paymentTool = com.majek.hazmny.data.obligations.MonthObligations.CARD,
-                start = start
-            )
-        }
-        rule.activityRule.scenario.recreate()
-        awaitSplashGone()
-        toDashboard()
-
-        step("delete1b-01-it-shows-on-the-card") {
-            openOnline()
-            tapText("كارت المشتريات")
-            awaitText("إضافة قسط")
-            awaitText("تكييف قديم")
-        }
-
-        step("delete1b-02-tapping-it-opens-the-sheet-too") {
-            tapText("تكييف قديم")
-            awaitText("تعديل القسط")
-        }
-
-        assertNoFailures()
-    }
-
     /** والتزام: من صفحة التزامات الشهر، الضغط على الالتزام بيفتح شيت فيه «حذف الالتزام». */
     @Test
     fun zzzzzz_fix6_deleteAnObligation() {

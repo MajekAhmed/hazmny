@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -295,8 +296,10 @@ fun InstallmentSheetSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // الشيت بيتسكرول: الحقول + «حفظ» + «حذف القسط» أطول من الشاشة على تليفون
-            // صغير، وكان زرار الحذف بيقع تحت الحافة فماجيك ماقدرش يوصله.
+            // الشيت بيتحدد بارتفاع الشاشة وبعدين بيتسكرول: من غير الحد ده الشيت نفسه
+            // كان بيطلع أطول من الشاشة، فالحقول + «حفظ» + «حذف القسط» بيقعوا تحت الحافة
+            // وماجيك ماقدرش يوصل للحذف خالص.
+            .fillMaxHeight(0.92f)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp)
