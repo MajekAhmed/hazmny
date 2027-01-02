@@ -1375,7 +1375,8 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
             extraExpenseDao.getTotalByPaymentMethod(monthId, PaymentMethod.CARD)
         val billsDueOnCard = monthOnlinePaymentDao.getTotalDueByPaymentMethod(monthId, PaymentMethod.CARD)
 
-        val anchor = today ?: openMonthAnchor()
+        // التاريخ اللي الشاشة واقفة عليه بيتحوّل لمرساة الشهر المفتوح، مش لأول الشهر الميلادي.
+        val anchor = openMonthAnchor(today ?: LocalDate.now())
         val installments = getInstallments(today = anchor)
         val monthly = installments.sumOf { it.amount }
         val remaining = installments.sumOf { obligation ->
@@ -1439,7 +1440,7 @@ class HazmnyRepository(private val appDatabase: AppDatabase) {
      * month to its end date inclusive. An installment that ended already owes nothing.
      */
     suspend fun getInstallmentsOutstanding(today: LocalDate? = null): InstallmentsOutstanding {
-        val anchor = today ?: openMonthAnchor()
+        val anchor = openMonthAnchor(today ?: LocalDate.now())
         val running = onlineObligationDao.getActive().filter { it.endDate != null }
         val lastDate = running.mapNotNull { it.endDate }.maxOrNull()
         val total = running.sumOf { obligation ->
